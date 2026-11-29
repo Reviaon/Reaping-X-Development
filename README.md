@@ -1574,7 +1574,8 @@ Every sound effect lives in `Libraries/SoundLibrary` and plays through `GlobalFu
   - `Weapons/Dagger.luau`'s `Hit` is `Weapons.Dagger.Hit`; the bow's `Impact.Rock` is `Weapons.Bow.Impact.Rock`.
   - Categories: `Footsteps` (by surface), `Weapons` (keyed like `WeaponsLibrary`, so the fists are `Melee`), `Abilities` (`Push`, `Grab` = the chokehold, `Tackle` = the dive), `Mobs` (keyed like `MobLibrary`).
 - **Adding a sound for something already wired** is data only. For example, `Hit` in `Mobs/Wolf.luau` would play at once on the wolf's bites. A new clip cue is a line in `AnimationVisualsHandler/Config.Sounds`.
-  - An entry is `{ Ids = { … } }` plus optional `Volume`, `PlaybackSpeed`, `Looped`, `StartAt`, `Trim`, `RollOffMaxDistance`, `Cycle` (`SoundTypes.Entry`).
+  - An entry is `{ Ids = { … } }` plus optional `Volume`, `PlaybackSpeed`, `Pitch`, `Looped`, `StartAt`, `Trim`, `RollOffMaxDistance`, `Cycle` (`SoundTypes.Entry`).
+  - **`Pitch = 0.08`** makes each play's `PlaybackSpeed` stray up to 8% either way at random (0.92–1.08×, on top of any set speed), so repeats don't sound identical. Player footsteps use it.
   - **`Trim = { [assetId] = seconds }`** starts one variant that far in, for an upload with dead air before its sound (Dagger whiff 2's swoosh lands ~0.4 s in, so it starts at 0.36). Trident hit 3 starts at 0.25 (silent for its first 0.28 s). `StartAt` does the same for every variant.
   - **Picking a variant:** by default each play picks one id at random and never repeats the last one.
     - `Cycle = true` plays them in listed order instead (1, 2, 3, 1, …), for sets made as a sequence. Footsteps (player and wolf) are random by design: the sound engineer made them to be picked at random.
@@ -1618,6 +1619,10 @@ Every sound effect lives in `Libraries/SoundLibrary` and plays through `GlobalFu
 - **Clean-up:** a one-shot destroys itself (and any world-position holder) when it ends. A looped one plays until stopped.
 - **Mixing:** each top-level category plays through a `SoundGroup` of that name in `SoundService`, client-side only (`Config.Groups` volumes). A group already placed there is used instead of making one.
 - **Preloading:** `PreloadHandler` adds `SoundService:PreloadList()` to its batch, so every library id loads with the rest of `Storage`.
+  - **Resident copies keep sounds on time.** A fresh `Sound` of an id with no other copy alive reloads its file and starts ~0.23 s late, two-thirds of a sprint step.
+    - So each client keeps one silent, never-played copy of every id in `SoundService.Resident` (`Config.Resident`): the preloaded ones, plus any id the first time it plays.
+    - With a copy held, a new `Sound` starts within a frame (0.005–0.02 s).
+    - A copy has to sit in the game tree: one held in a script with no parent, or preloaded and then dropped, doesn't help.
 - **Server or client:** it runs on either. A server-played sound replicates to everyone, while a client-played one is heard only by that client. `Find` only sees what its own machine started.
 - **Trying one:** `sound Weapons.Dagger.Hit` in the console plays it on you; `sound stop` silences them.
 
