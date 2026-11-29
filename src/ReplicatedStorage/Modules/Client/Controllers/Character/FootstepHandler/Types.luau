@@ -4,6 +4,7 @@ export type Ground = {
 	Material: Enum.Material,
 	MaterialVariant: string,
 	Color: Color3,
+	Paint: Color3,
 	Kind: string,
 }
 
@@ -34,6 +35,25 @@ export type PebbleSettings = {
 	PoolGrowth: number,
 }
 
+export type MarkSettings = {
+	Materials: { [Enum.Material]: boolean },
+	Scale: Vector2,
+	Shade: number,
+	Transparency: number,
+	Hold: number,
+	Fade: number,
+	Roundness: number,
+	Thickness: number,
+	Lift: number,
+	PixelsPerStud: number,
+	Pool: number,
+}
+
+export type Textures = {
+	Variants: { [string]: Color3 },
+	Surface: Color3,
+}
+
 export type StepSounds = {
 	Kinds: { [string]: string },
 	RunSpeed: number,
@@ -54,8 +74,10 @@ export type Config = {
 	Contact: number,
 	RayUp: number,
 	RayDepth: number,
+	ColorAttribute: string,
 	Sounds: StepSounds,
 	PrintPool: number,
+	Marks: MarkSettings,
 	Pebbles: PebbleSettings,
 }
 
