@@ -2,6 +2,7 @@ export type Entry = {
 	Ids: { number },
 	Volume: number?,
 	PlaybackSpeed: number?,
+	Pitch: number?,
 	Looped: boolean?,
 	StartAt: number?,
 	Trim: { [number]: number }?,
