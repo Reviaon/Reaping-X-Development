@@ -1,12 +1,21 @@
 --[[@
 	**Wolf**: the wolf mob's own sounds, keyed like its `MobLibrary` entry
 	- **Found by:** `Mobs.Wolf.<Name>`
-	- **Walk:** paw steps, played in numbered order per wolf (`Cycle`)
+	- **Walk / Run:** paw steps per gait, a random variant each step, never the one just played (`Cycle = true` brings numbered order back)
+	- **Bite:** the bite combo, one per bite in order (cued per clip with `Number` in `AnimationVisualsHandler/Config.Sounds`)
+	- **Mangle:** looped while the wolf claws a victim pinned on the ground (the maul's `ClawingBitingCombo`)
+	- **Lips / LookAround / Shake:** the idle actions (tongue lick, head turn, head shake); not cued on a clip yet
 ]]
 local SoundTypes = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Effects/SoundTypes")
 
 local Wolf: SoundTypes.Group = {
-	Walk = { Ids = { 92271935423896, 102703608039386 }, Cycle = true }, --@ Wolf walk 3, Wolf walk 4
+	Walk = { Ids = { 108995920947788, 90691444212972, 92271935423896, 102703608039386 } }, --@ Wolf walk 1–4
+	Run = { Ids = { 94184701491677, 123878694046966, 138653561396800 } }, --@ Wolf run 1–3
+	Bite = { Ids = { 103208483695261, 129032071099982, 126821717350145, 126453918406878 } }, --@ Wolf m1, Wolf m2 miss, Wolf m3 miss, wolf m4
+	Mangle = { Ids = { 74715653479313 }, Looped = true }, --@ Wolf Mangle
+	Lips = { Ids = { 119065561119298 } }, --@ Wolf lips
+	LookAround = { Ids = { 73229980015267 } }, --@ Wolf look around
+	Shake = { Ids = { 119728916708731 } }, --@ Wolf shake
 }
 
 return Wolf
