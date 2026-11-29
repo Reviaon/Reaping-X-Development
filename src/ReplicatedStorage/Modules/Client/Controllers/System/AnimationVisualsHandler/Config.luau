@@ -80,17 +80,37 @@ return {
 		},
 	},
 
-	Sounds = { --@ Clip -> SoundLibrary paths cued on it: At (seconds, or a list) or Marker as in Visuals; Hold plays from the clip's start until it stops; Anchor = "Partner" plays from the scene partner
+	Sounds = { --@ Clip -> SoundLibrary paths cued on it: At (seconds, or a list) or Marker as in Visuals; Hold stops the sound with the clip (alone: from the clip's start; with At: restarted each loop); Number picks that numbered variant; Anchor = "Partner" plays from the scene partner
+		["M1s_M1 1"] = {
+			{ At = 0.3, Sound = "Mobs.Wolf.Bite", Number = 1 }, --@ Peak (0.15 s in) on the bite's 29/60 contact at the combo's 1.2 speed
+		},
+
+		["M1s_M1 2"] = {
+			{ At = 0.1, Sound = "Mobs.Wolf.Bite", Number = 2 }, --@ Peak 0.3 s in, contact 28/60
+		},
+
+		["M1s_M1 3"] = {
+			{ At = 0.15, Sound = "Mobs.Wolf.Bite", Number = 3 }, --@ Peak 0.32 s in, contact 32/60
+		},
+
+		["M1s_M1 4"] = {
+			{ At = 0.05, Sound = "Mobs.Wolf.Bite", Number = 4 }, --@ Peak 0.3 s in, contact 24/60
+		},
+
+		ClawingBitingCombo = {
+			{ Hold = true, Sound = "Mobs.Wolf.Mangle" }, --@ Looped under the maul, from the wolf, until the clip stops
+		},
+
 		TackleMiss = {
 			{ Marker = "DiveMiss", Sound = "Abilities.Tackle.Miss" },
 		},
 
 		TackleHitAttackerLoop = {
-			{ Marker = "Hit", Sound = "Abilities.Tackle.FacePunch", Anchor = "Partner" }, --@ The victim's face, on each punch
+			{ At = 0, Hold = true, Sound = "Abilities.Tackle.FacePunch", Anchor = "Partner" }, --@ One 6.15 s take of the whole 6 s loop's punches, from the victim
 		},
 
 		TackleHitVictimBackLoop = {
-			{ At = { 0.3, 0.917, 2.13, 2.7, 4.8 }, Sound = "Abilities.Tackle.FaceSlam" }, --@ Same beats as BackGrappleVariantHit
+			{ At = 0, Hold = true, Sound = "Abilities.Tackle.FaceSlam" }, --@ One take of the whole 5.07 s loop's slams (its last 1.4 s is silence)
 		},
 
 		Push = {
