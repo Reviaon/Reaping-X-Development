@@ -23,8 +23,17 @@ function Ground.Ignore(list: { Instance })
 	params.FilterDescendantsInstances = list
 end
 
+local function probe(position: Vector3): RaycastResult?
+	return workspace:Raycast(position + Vector3.yAxis * Config.RayUp, Vector3.yAxis * -(Config.RayUp + Config.RayDepth), params)
+end
+
+function Ground.Height(position: Vector3): number?
+	local result = probe(position)
+	return if result then result.Position.Y else nil
+end
+
 function Ground.Under(position: Vector3): Types.Ground?
-	local result = workspace:Raycast(position + Vector3.yAxis * Config.RayUp, Vector3.yAxis * -(Config.RayUp + Config.RayDepth), params)
+	local result = probe(position)
 	if not result then return nil end
 
 	local instance = result.Instance
