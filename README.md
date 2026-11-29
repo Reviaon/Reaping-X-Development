@@ -1550,8 +1550,13 @@ own screen.
 
 `Client/Controllers/Character/FootstepHandler` puts a footprint puff under every planted foot, and kicks pebbles up behind sprinters. Each client draws it for every player body near its camera; nothing is networked.
 
-- **When a foot plants** (`Stride`): at heel strike, when the foot's tip stops reaching ahead of its hip along the way the body is moving.
-  - The player clips carry no foot markers, and an R6 leg passes vertical twice a stride, so height can't time it. Reach works for any clip at any speed, backwards and strafing too, and gives one step per swing.
+- **When a foot plants** (`Stride`): the moment it touches down. The lowest corner of a leg that has lifted `Lift` (0.15) studs off the floor comes back to `Contact` (0).
+  - The player clips carry no foot markers, so the leg itself is watched. A walking leg lifts ~0.25 studs mid-swing and lands ~0.08 s before its forward swing peaks.
+  - Measured against touchdown in play: steps now sound within a frame of it, walking forward or backing up. The old reach trigger (the end of the forward swing) was ~0.11 s late and sounded off-beat.
+  - Works for any clip at any speed, backwards and strafing too, and gives one step per lift. `Contact` above 0 sounds a touch earlier.
+  - **Step files start at their impact.** Each footstep entry's `StartAt` (or per-id `Trim`) skips the file's near-silent lead-in, less 10 ms. Without it the impact lagged touchdown by 0.05–0.09 s, which is most noticeable at a sprint's 0.37 s cadence.
+  - Measured in play: walking, sprinting forward and sideways, and backing up, every step sounded within 0.013 s of its touchdown.
+- **Driving movement in Studio tests** (`MovementHandler`, Studio only): `DevMove` (a Vector3 on the character) moves it as if the keys were held, applied just after the control script each frame. `DevSprint` / `DevCrouch` = true/false press and release Shift / C. MCP and command-bar code can't send input to the game, so this is how a sprint gets measured.
   - Only while moving faster than `MinSpeed` with a floor under the humanoid. Bodies without both R6 legs (morphs) are skipped.
 - **What's under it** (`Ground`): one raycast at the foot gives the floor's material, colour and normal.
   - `Config.Materials` maps materials to a kind (`Grass`/`LeafyGrass` → grass, `Sand` → sand); anything else is `Fallback` (ground).
@@ -1568,13 +1573,13 @@ Every sound effect lives in `Libraries/SoundLibrary` and plays through `GlobalFu
 - **The library** is folders of modules, found by path: folders, module name and keys joined by dots.
   - `Weapons/Dagger.luau`'s `Hit` is `Weapons.Dagger.Hit`; the bow's `Impact.Rock` is `Weapons.Bow.Impact.Rock`.
   - Categories: `Footsteps` (by surface), `Weapons` (keyed like `WeaponsLibrary`, so the fists are `Melee`), `Abilities` (`Push`, `Grab` = the chokehold, `Tackle` = the dive), `Mobs` (keyed like `MobLibrary`).
-- **Adding a sound for something already wired** is data only. For example, `Hit` in `Weapons/Sword.luau` plays at once, and so does `Hit` in `Mobs/Wolf.luau`. A new clip cue is a line in `AnimationVisualsHandler/Config.Sounds`.
+- **Adding a sound for something already wired** is data only. For example, `Hit` in `Mobs/Wolf.luau` would play at once on the wolf's bites. A new clip cue is a line in `AnimationVisualsHandler/Config.Sounds`.
   - An entry is `{ Ids = { … } }` plus optional `Volume`, `PlaybackSpeed`, `Looped`, `StartAt`, `Trim`, `RollOffMaxDistance`, `Cycle` (`SoundTypes.Entry`).
-  - **`Trim = { [assetId] = seconds }`** starts one variant that far in, for an upload with dead air before its sound (Dagger whiff 2's swoosh lands ~0.4 s in, so it starts at 0.36). `StartAt` does the same for every variant.
+  - **`Trim = { [assetId] = seconds }`** starts one variant that far in, for an upload with dead air before its sound (Dagger whiff 2's swoosh lands ~0.4 s in, so it starts at 0.36). Trident hit 3 starts at 0.25 (silent for its first 0.28 s). `StartAt` does the same for every variant.
   - **Picking a variant:** by default each play picks one id at random and never repeats the last one.
-    - `Cycle = true` plays them in listed order instead (1, 2, 3, 1, …), for sets made as a sequence, like footsteps.
+    - `Cycle = true` plays them in listed order instead (1, 2, 3, 1, …), for sets made as a sequence. Footsteps (player and wolf) are random by design: the sound engineer made them to be picked at random.
     - Each model keeps its own place in the cycle: the model the sound is parented into, or `Owner` in the play options.
-    - `Number` in the play options plays the variant with that number (weapon sounds pass the combo index). Ids count 1, 2, 3… unless the entry lists their own `Numbers` (e.g. `{ 1, 2, 4 }` for "Scythe whiff 1, 2, 4"). A number with no sound of its own wraps round the list.
+    - `Number` in the play options plays the variant with that number (weapon sounds pass the combo index). Ids count 1, 2, 3… unless the entry lists their own `Numbers` (e.g. `{ 1, 2, 4, 5 }` for "Staff whiff 1, 2, 4, 5"). A number with no sound of its own wraps round the list.
 - **Adding sounds** is data only: an id in a list, a key in a module, or a new module or folder. The service finds it by name.
 - **The utility** (`SoundService:<Method>`):
   - `Play(path, options?)` returns the `Sound`. Options: `Parent` (plays from that part), `Position` (from a point in the world), neither (2D), `Variant`, `Volume`, `PlaybackSpeed`, `Looped`, `StartAt`, `FadeIn`.
@@ -1585,7 +1590,10 @@ Every sound effect lives in `Libraries/SoundLibrary` and plays through `GlobalFu
   - `TryPlay(path?, options?)` is `Play` that stays silent when the path isn't in the library. Convention lookups use it, so a weapon with no `Hit` list yet just plays nothing. `Has(path)` checks.
 - **Where each sound is played:**
   - **Footsteps:** `FootstepHandler/Sounds` plays `Config.Sounds.Kinds[kind]` + `.Walk` / `.Run` from the planted leg (`Run` at `RunSpeed` 22 and up). The `Ground` kind uses the Stone sounds. It mutes Roblox's default `Running` sound (`Config.Sounds.Mute`) on the bodies it watches, so steps aren't doubled.
-  - **Mob steps:** a `footsteps` gait's optional `sound` plays from the mob on every strike (`StepShakeHandler`). The wolf's walk and run both use `Mobs.Wolf.Walk` until run steps are uploaded.
+  - **Mob steps:** a `footsteps` gait's optional `sound` plays from the mob on every strike (`StepShakeHandler`).
+    - The wolf has a gait for every moving clip: walk, both strafes and backing off play `Mobs.Wolf.Walk`; the gallop and its three dashes play `Mobs.Wolf.Run`.
+    - Gaits sharing a path share one sound entry, so giving that entry `Cycle = true` carries one numbered order across directions.
+    - Strike shares are measured where a paw (`Fingers3` front, `BackToes3` hind) drops into its lowest quarter in the clip.
   - **Weapon swings and hits** go through `Effects/Combat/CombatSounds`.
     - `VisualsCore.Attack` plays `Weapons.<WeaponId>.Whiff` from the attacker on the swing VFX frame, every swing.
     - `Hit.Emit` plays `Weapons.<WeaponId>.Hit` at the contact point, or the victim.
@@ -1600,9 +1608,13 @@ Every sound effect lives in `Libraries/SoundLibrary` and plays through `GlobalFu
       - Other archers: going Idle from Drawing/Holding, or from Reloading before its clip ends, counts as a cancel (`Observe`).
     - Arrows landing on the world play `impact.path` + the kind from `impact.materials` (`fallback` Rock).
     - The archer plays these from `ProjectileAttackComponent/Cycle`, others from `Observe` (phase changes under `SoundFreshness` old) and `Shot`.
-  - **Clip-cued sounds** (push whiffs, tackle miss, face punch and slam, the chokehold): `AnimationVisualsHandler/Config.Sounds`, keyed by clip like `Visuals`.
+  - **Clip-cued sounds** (push whiffs, tackle miss, face punch and slam, the chokehold, the wolf's bites and mangle): `AnimationVisualsHandler/Config.Sounds`, keyed by clip like `Visuals`.
+    - `Number` on a cue plays that numbered variant. The wolf's `M1s_M1 1–4` each play their own `Mobs.Wolf.Bite`, started so the sound's peak lands on the bite's contact frame at the combo's 1.2 speed.
+    - `Mobs.Wolf.Mangle` loops from the wolf for as long as the maul's `ClawingBitingCombo` plays.
     - `At` (seconds, or a list) or `Marker` cue a `Sound`; `Anchor = "Partner"` plays it from the scene partner.
-    - `Hold = true` plays it from the clip's start until the clip stops (the choking loop).
+    - `Hold = true` stops the sound with the clip. Alone it plays from the clip's start (the choking loop).
+    - `Hold` with `At` replays it at that time on every loop, cutting off the previous take. Use this for a sound recorded as a whole sequence for its clip: Face punch (6.15 s) over `TackleHitAttackerLoop` (6 s), and Face slam over `TackleHitVictimBackLoop` (5.07 s), both `At = 0`.
+    - **Check a sound's length before cueing it per beat.** A take that already holds every hit, cued on each `Hit` marker, stacks up to five copies at once.
 - **Clean-up:** a one-shot destroys itself (and any world-position holder) when it ends. A looped one plays until stopped.
 - **Mixing:** each top-level category plays through a `SoundGroup` of that name in `SoundService`, client-side only (`Config.Groups` volumes). A group already placed there is used instead of making one.
 - **Preloading:** `PreloadHandler` adds `SoundService:PreloadList()` to its batch, so every library id loads with the rest of `Storage`.
