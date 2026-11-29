@@ -77,7 +77,7 @@ function Pebbles.Kick(ground: Types.Ground, heading: Vector3)
 		part.Size = size
 		part.Material = ground.Material
 		part.MaterialVariant = ground.MaterialVariant
-		part.Color = ground.Color
+		part.Color = ground.Paint
 		part.CFrame = CFrame.new(ground.Position + ground.Normal * settings.Lift)
 			* CFrame.Angles(random:NextNumber(0, 2 * math.pi), random:NextNumber(0, 2 * math.pi), 0)
 
