@@ -1,8 +1,9 @@
 --[[@
 	**FootstepHandler**: footprint puffs under every planted foot, and pebbles kicked up when sprinting
 	- **Who:** every player body with R6 legs (`Config.Legs`) within `Config.Range` of the camera; drawn on each client, nothing is networked
-	- **When** (`Stride`): a foot plants at heel strike, when its tip stops reaching ahead along the way the body moves
+	- **When** (`Stride`): a foot plants the moment it touches down, when the lowest edge of a leg that lifted `Lift` off the floor comes back to `Contact`
 	  - Works for any clip at any speed, walking backwards or strafing too; one swing is one step
+	  - The old trigger (the end of the leg's forward swing) fired ~0.11 s after touchdown, and the step sounded off-beat
 	  - Only while moving faster than `MinSpeed` on the ground
 	- **Ground** (`Ground`): the floor under the foot picks the kind (grass, sand, or ground for anything else) and gives its colour
 	- **Prints** (`Prints`): the kind's part under `MovementVFX.Footstep` is recoloured to the floor's colour and emitted through ForgeVFX
@@ -120,9 +121,17 @@ local function step(watch: Types.Watch)
 	local heading = velocity.Unit
 
 	for _, foot in watch.Feet do
-		if not Stride.Planted(foot, heading) then continue end
+		local tip = Stride.Tip(foot.Leg)
+		local floor = Ground.Height(tip)
 
-		local ground = Ground.Under(Stride.Tip(foot.Leg))
+		if not floor then
+			Stride.Reset(foot)
+			continue
+		end
+
+		if not Stride.Planted(foot, floor) then continue end
+
+		local ground = Ground.Under(tip)
 		if not ground then continue end
 
 		Prints.Step(ground, heading)
