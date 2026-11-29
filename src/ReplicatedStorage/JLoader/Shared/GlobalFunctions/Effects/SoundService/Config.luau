@@ -26,4 +26,5 @@ return {
 	},
 
 	AvoidRepeat = true, --@ A random pick never repeats the variant that path played last
+	Resident = "Resident", --@ Folder in SoundService holding one silent, never-played copy of every id a client has preloaded or played, so a new Sound starts at once (~0.01 s) instead of after reloading the file (~0.23 s)
 }

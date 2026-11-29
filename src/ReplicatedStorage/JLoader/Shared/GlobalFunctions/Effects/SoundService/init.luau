@@ -5,6 +5,7 @@ local SoundTypes = require("./SoundTypes")
 local Registry = require("@self/Registry")
 local Emitter = require("@self/Emitter")
 local Tracker = require("@self/Tracker")
+local Resident = require("@self/Resident")
 local Groups = require("@self/Groups")
 
 local SoundService = {}
@@ -154,18 +155,24 @@ function SoundService:TuneGroup(Category: string, Volume: number, Fade: number?)
 end
 
 function SoundService:PreloadList(Prefix: string?): { Sound }
-	local Seen: { [string]: boolean } = {}
+	local Seen: { [number]: boolean } = {}
 	local List = {}
 
 	for _, Path in Registry.List(Prefix) do
-		for _, Id in Registry.Ids(Path) do
-			if not Seen[Id] then
-				Seen[Id] = true
+		local Entry = Registry.Get(Path)
+		if not Entry then
+			continue
+		end
 
-				local Sound = Instance.new("Sound")
-				Sound.Name = Path
-				Sound.SoundId = Id
-				table.insert(List, Sound)
+		for _, Id in Entry.Ids do
+			if Seen[Id] then
+				continue
+			end
+			Seen[Id] = true
+
+			local Held = Resident.Hold(Id, Path)
+			if Held then
+				table.insert(List, Held)
 			end
 		end
 	end
