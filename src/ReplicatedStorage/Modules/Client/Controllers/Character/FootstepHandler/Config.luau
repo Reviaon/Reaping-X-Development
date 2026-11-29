@@ -20,9 +20,8 @@ return {
 	Legs = { "Left Leg", "Right Leg" }, --@ R6 limbs whose tips plant; a body without them is never watched
 	Range = 120, --@ Studs from the camera characters get footsteps within
 	MinSpeed = 2, --@ Studs/s across the floor a character must move for its feet to plant
-	Reach = 0.25, --@ Studs a foot must swing ahead of its hip, along the way it's moving, before its plant counts
-	Drop = 0.05, --@ Studs a foot must fall back from its furthest reach to plant, so one swing is one step
-	Rearm = 0, --@ The foot must pass back under its hip (this far ahead or less) before it can plant again
+	Lift = 0.15, --@ Studs a foot's lowest edge must rise off the floor before its next touchdown counts, so one swing is one step (a walk lifts it ~0.25)
+	Contact = 0, --@ Studs above the floor the lowest edge of a lifted foot plants at; raise it to sound a touch earlier
 	RayUp = 1, --@ Studs above a foot the floor probe starts
 	RayDepth = 6, --@ Studs the floor probe reaches down
 
