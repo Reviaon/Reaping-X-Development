@@ -24,6 +24,7 @@ return {
 	Contact = 0, --@ Studs above the floor the lowest edge of a lifted foot plants at; raise it to sound a touch earlier
 	RayUp = 1, --@ Studs above a foot the floor probe starts
 	RayDepth = 6, --@ Studs the floor probe reaches down
+	ColorAttribute = "FootstepColor", --@ Color3 attribute on a floor part that sets its print colour outright, over `Textures`
 
 	Sounds = { --@ A step sound from the planted leg, picked by the ground's kind and the speed
 		Kinds = { --@ Kind -> SoundLibrary path the gait name is added to; a kind left out is silent
@@ -36,6 +37,27 @@ return {
 	},
 
 	PrintPool = 8, --@ Copies of each kind's part, used in turn, so a recolour never repaints prints still fading
+
+	Marks = { --@ Faint footprints left in soft ground, sized to the planted leg's sole (an R6 foot is 1 × 1)
+		Materials = { --@ Floor materials that keep a footprint; a new soft ground is a line here
+			[Enum.Material.Sand] = true, --@ Includes the StylizedRock gravel paths (a Sand variant)
+			[Enum.Material.Pebble] = true,
+			[Enum.Material.Ground] = true,
+			[Enum.Material.Mud] = true,
+			[Enum.Material.Snow] = true,
+			[Enum.Material.Salt] = true,
+		},
+		Scale = Vector2.new(1, 1), --@ Multiplies the leg's bottom: X across the foot, Y heel to toe
+		Shade = 0.6, --@ The floor's colour times this, so the print reads as pressed in
+		Transparency = 0.75, --@ How faint a fresh print is (1 = invisible)
+		Hold = 4, --@ Seconds a print stays at full strength
+		Fade = 3, --@ Seconds it then takes to fade out
+		Roundness = 0.35, --@ Corner radius as a share of the sole, so it reads as a foot rather than a tile
+		Thickness = 0.05, --@ Studs; the print is drawn on top of a part this thin
+		Lift = 0.01, --@ Studs between the floor and the print's underside, against flicker
+		PixelsPerStud = 32,
+		Pool = 60, --@ Prints alive at once on this client; past it the oldest is reused
+	},
 
 	Pebbles = { --@ Tiny blocks kicked up behind a sprinting character's planted foot
 		Speed = 22, --@ Studs/s across the floor that counts as sprinting (sprint walks at 30, a walk at most 16)
