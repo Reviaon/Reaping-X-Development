@@ -169,7 +169,7 @@ local function sound(entry, character: Model): Sound?
 	local root = host:FindFirstChild("HumanoidRootPart")
 	if not root then return nil end
 
-	return GlobalFunctions.SoundService:TryPlay(entry.Sound, { Parent = root })
+	return GlobalFunctions.SoundService:TryPlay(entry.Sound, { Parent = root, Number = entry.Number })
 end
 
 local function emit(entry, character: Model, start: CFrame?)
@@ -220,8 +220,21 @@ local function onTrack(character: Model, track: AnimationTrack)
 	local root = character:FindFirstChild("HumanoidRootPart")
 	local connections = {}
 	local pending = {}
+	local held: { [any]: Sound } = {}
 	local rise = -math.huge
 	local full
+
+	local function hold(entry)
+		local playing = sound(entry, character)
+		if not playing then return end
+
+		local previous = held[entry]
+		if previous then
+			GlobalFunctions.SoundService:Stop(previous, Config.HoldFade)
+		end
+
+		held[entry] = playing
+	end
 
 	local function fire(entry)
 		if track.WeightTarget < Config.MinWeight then return end
@@ -236,7 +249,9 @@ local function onTrack(character: Model, track: AnimationTrack)
 			return
 		end
 
-		if entry.Sound then
+		if entry.Sound and entry.Hold then
+			hold(entry)
+		elseif entry.Sound then
 			sound(entry, character)
 		end
 
@@ -259,15 +274,9 @@ local function onTrack(character: Model, track: AnimationTrack)
 		end
 	end
 
-	local held: { Sound } = {}
-
 	for _, entry in entries do
-		if entry.Hold then
-			local playing = entry.Sound and track.WeightTarget >= Config.MinWeight and sound(entry, character)
-
-			if playing then
-				table.insert(held, playing)
-			end
+		if entry.Hold and not entry.Marker and entry.At == nil then
+			fire(entry)
 		elseif entry.Marker then
 			table.insert(connections, track:GetMarkerReachedSignal(entry.Marker):Connect(function()
 				fire(entry)
@@ -311,9 +320,11 @@ local function onTrack(character: Model, track: AnimationTrack)
 			connection:Disconnect()
 		end
 
-		if #held > 0 then
-			GlobalFunctions.SoundService:Stop(held, Config.HoldFade)
+		for _, playing in held do
+			GlobalFunctions.SoundService:Stop(playing, Config.HoldFade)
 		end
+
+		table.clear(held)
 	end))
 end
 

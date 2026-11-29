@@ -56,6 +56,44 @@ local inputActions = {
 	}
 }
 
+local studioHolds = {
+	DevSprint = "SprintComponent",
+	DevCrouch = "CrouchComponent",
+}
+
+local STUDIO_MOVE = "DevMove"
+
+local function bindStudioHolds(controller)
+	if not RunService:IsStudio() then return end
+
+	local Character = controller.Character
+	local Humanoid = controller.Humanoid
+
+	RunService:BindToRenderStep(STUDIO_MOVE, Enum.RenderPriority.Input.Value + 1, function()
+		local direction = Character:GetAttribute(STUDIO_MOVE)
+
+		if Humanoid and typeof(direction) == "Vector3" and direction.Magnitude > 0 then
+			Humanoid:Move(direction, false)
+		end
+	end)
+
+	MovementHandler.Trove:Add(function()
+		RunService:UnbindFromRenderStep(STUDIO_MOVE)
+	end)
+
+	for attribute, name in studioHolds do
+		MovementHandler.Trove:Connect(Character:GetAttributeChangedSignal(attribute), function()
+			local component = MovementHandler.components[name]
+
+			if Character:GetAttribute(attribute) == true then
+				component:Activate(controller)
+			else
+				component:Deactivate(controller)
+			end
+		end)
+	end
+end
+
 --@ Bind Input
 function MovementHandler:Init()
 	InputHandler.Init();
@@ -80,6 +118,8 @@ function MovementHandler:InitCharacter(controller)
 	end)
 
 	local Character = controller.Character
+
+	bindStudioHolds(controller)
 
 	MovementHandler.Trove:Connect(Character.AncestryChanged, function()
 		if not Character:IsDescendantOf(game) and controller.Character == Character then
