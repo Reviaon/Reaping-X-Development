@@ -9,7 +9,6 @@ export type Ground = {
 
 export type Foot = {
 	Leg: BasePart,
-	Peak: number,
 	Armed: boolean,
 }
 
@@ -51,9 +50,8 @@ export type Config = {
 	Legs: { string },
 	Range: number,
 	MinSpeed: number,
-	Reach: number,
-	Drop: number,
-	Rearm: number,
+	Lift: number,
+	Contact: number,
 	RayUp: number,
 	RayDepth: number,
 	Sounds: StepSounds,
