@@ -1555,14 +1555,27 @@ own screen.
   - Measured against touchdown in play: steps now sound within a frame of it, walking forward or backing up. The old reach trigger (the end of the forward swing) was ~0.11 s late and sounded off-beat.
   - Works for any clip at any speed, backwards and strafing too, and gives one step per lift. `Contact` above 0 sounds a touch earlier.
   - **Step files start at their impact.** Each footstep entry's `StartAt` (or per-id `Trim`) skips the file's near-silent lead-in, less 10 ms. Without it the impact lagged touchdown by 0.05–0.09 s, which is most noticeable at a sprint's 0.37 s cadence.
-  - Measured in play: walking, sprinting forward and sideways, and backing up, every step sounded within 0.013 s of its touchdown.
+  - Measured in play: every step fires within 0.013 s of its touchdown, and with SoundService's resident copies (see Sounds → Preloading) its audio starts 0.005–0.02 s after that.
 - **Driving movement in Studio tests** (`MovementHandler`, Studio only): `DevMove` (a Vector3 on the character) moves it as if the keys were held, applied just after the control script each frame. `DevSprint` / `DevCrouch` = true/false press and release Shift / C. MCP and command-bar code can't send input to the game, so this is how a sprint gets measured.
   - Only while moving faster than `MinSpeed` with a floor under the humanoid. Bodies without both R6 legs (morphs) are skipped.
 - **What's under it** (`Ground`): one raycast at the foot gives the floor's material, colour and normal.
   - `Config.Materials` maps materials to a kind (`Grass`/`LeafyGrass` → grass, `Sand` → sand); anything else is `Fallback` (ground).
+  - **The colour is what the floor looks like, not its bare part colour.** Most floors here get their colour from a MaterialVariant or SurfaceAppearance texture.
+    - Example: StylizedSand parts are a grey-white (212,213,220) that draws as tan.
+    - Game scripts can't read those textures (`ColorMap` needs Plugin capability), so `FootstepHandler/Textures` stores each texture's measured average colour.
+    - **Variants:** part colour × the variant's colour, which is how Roblox draws it (checked side by side on StylizedDirt). Sand prints come out tan (159,119,83), dirt brown (46,37,23), grass green (35,73,12).
+    - **SurfaceAppearance floors:** `Textures.Surface` (the map's rock maps average) × the appearance's `Color`.
+    - **A new floor texture** is a line in `Textures.Variants`. A variant that isn't listed falls back to the part colour.
+    - **One-off override:** a `FootstepColor` Color3 attribute on a part (`Config.ColorAttribute`) sets its print colour outright.
+  - **Pebbles** keep the bare part colour (`Paint`). They copy the floor's material and texture, so the texture already tints them.
 - **The print** (`Prints`): that kind's part under `Storage.Particles.MovementVFX.Footstep` (`grass gray`, `sand gray`, `ground gray`) is recoloured to the floor's colour and emitted through ForgeVFX.
   - The parts are authored in grey; each emitter keeps its shade relative to the brightest emitter in its part.
   - `PrintPool` copies per kind are used in turn, so recolouring one never repaints prints still fading on another floor.
+- **Footprints** (`Marks`): soft ground keeps a faint print of each planted foot.
+  - **Where:** floors whose material is in `Config.Marks.Materials`: Sand (which includes the StylizedRock gravel paths), Pebble, Ground (dirt), Mud, Snow and Salt. Grass, rock and wood keep none. A new soft ground is a line there.
+  - **Shape:** the planted leg's sole (`leg.Size` X × Z, so 1 × 1 for R6, scaled by `Scale`), facing the way the foot points, lying flat on the floor. It's a rounded `SurfaceGui` frame on a 0.05-thick invisible part, so no art asset is needed.
+  - **Look:** the floor's visible colour × `Shade` 0.6 at `Transparency` 0.75. It holds `Hold` 4 s, then fades over `Fade` 3 s.
+  - **Pool:** `Pool` 60 prints per client, oldest reused first. They live in `World.Visuals`, which the floor raycast ignores.
 - **Pebbles** (`Pebbles`): at `Pebbles.Speed` studs/s or more (sprint runs at 30; sprint status is client-only, so speed stands in for it), each plant flicks 2–3 tiny blocks cut from `DashGroundDebree.Ground`, in the floor's material and colour, back and up behind the runner. They arc under light gravity, spin, and shrink away within half a second. Pooled with `PartCache`.
 - **A new ground** is a new part under `Footstep` plus lines in `Config.Kinds` and `Config.Materials`.
 
