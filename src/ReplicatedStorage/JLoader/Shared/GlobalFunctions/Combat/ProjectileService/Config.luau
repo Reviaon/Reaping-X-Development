@@ -11,6 +11,7 @@ return {
 	},
 
 	PoolSize = 12,
+	Tip = "Tip", --@ Attachment on a projectile at its point, X axis forward; without one, the middle of its +X face
 	TipRotation = CFrame.Angles(0, math.rad(90), 0),
 
 	PassThrough = { HumanoidRootPart = true },

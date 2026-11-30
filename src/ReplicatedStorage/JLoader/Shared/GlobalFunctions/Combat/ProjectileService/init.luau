@@ -10,6 +10,8 @@ local Config = require("@self/Config")
 local WeaponTiers = require("@game/ReplicatedStorage/Libraries/TierLibrary/WeaponTiers")
 
 local pools = {}
+local stuck: { [string]: () -> () } = {}
+local claimed: { [string]: boolean } = {}
 
 local function visualsFolder(): Instance
 	local world = workspace:FindFirstChild("World")
@@ -19,9 +21,8 @@ end
 local function poolFor(model: string)
 	if pools[model] then return pools[model] end
 
-	local folder = ReplicatedStorage.Storage.Models:FindFirstChild("Projectiles")
-	local template = folder and folder:FindFirstChild(model)
-	if not template or not template:IsA("BasePart") then return nil end
+	local template = ProjectileService.Template(model)
+	if not template then return nil end
 
 	pools[model] = PartCache.new(template, Config.PoolSize, visualsFolder())
 	return pools[model]
@@ -170,6 +171,45 @@ local function orient(position: Vector3, velocity: Vector3): CFrame
 	return CFrame.lookAt(position, position + velocity) * Config.TipRotation
 end
 
+local function tipOf(part: BasePart): CFrame
+	local tip = part:FindFirstChild(Config.Tip)
+	return if tip and tip:IsA("Attachment") then tip.CFrame else CFrame.new(part.Size.X / 2, 0, 0)
+end
+
+function ProjectileService.Tip(part: BasePart): CFrame
+	return part.CFrame * tipOf(part)
+end
+
+function ProjectileService.Place(part: BasePart, position: Vector3, direction: Vector3): CFrame
+	return orient(position, direction) * tipOf(part):Inverse()
+end
+
+function ProjectileService.Stuck(part: BasePart, position: Vector3, direction: Vector3): CFrame
+	local depth = if direction.Magnitude > 0 then direction.Unit * Config.Stick.Depth else Vector3.zero
+	return ProjectileService.Place(part, position + depth, direction)
+end
+
+function ProjectileService.Template(model: string?): BasePart?
+	local folder = ReplicatedStorage.Storage.Models:FindFirstChild("Projectiles")
+	local template = folder and model and folder:FindFirstChild(model)
+
+	return if template and template:IsA("BasePart") then template else nil
+end
+
+function ProjectileService.Claim(id: string)
+	local release = stuck[id]
+
+	if release then
+		release()
+	else
+		claimed[id] = true
+	end
+end
+
+function ProjectileService.Unclaim(id: string)
+	claimed[id] = nil
+end
+
 local function trailOf(part: BasePart?, name: string?): Trail?
 	local trail = part and typeof(name) == "string" and part:FindFirstChild(name, true)
 	return if trail and trail:IsA("Trail") then trail else nil
@@ -231,20 +271,29 @@ local function take(pool): BasePart
 	return part
 end
 
-local function stick(pool, part: BasePart, result: RaycastResult, velocity: Vector3)
-	local reach = part.Size.X / 2 - Config.Stick.Depth
-	local placed = orient(result.Position, velocity)
+local function stick(pool, part: BasePart, result: RaycastResult, velocity: Vector3, id: string?)
+	if id and claimed[id] then
+		claimed[id] = nil
+		giveBack(pool, part)
+		return
+	end
 
-	part.CFrame = placed * CFrame.new(-reach, 0, 0)
+	part.CFrame = ProjectileService.Stuck(part, result.Position, velocity)
 
 	local hit = result.Instance
 	local bone = nearestBone(hit, result.Position)
 	local weld, follow, gone
 	local returned = false
 
-	local function release()
+	local release: () -> ()
+
+	function release()
 		if returned then return end
 		returned = true
+
+		if id and stuck[id] == release then
+			stuck[id] = nil
+		end
 
 		if follow then
 			follow:Disconnect()
@@ -259,6 +308,10 @@ local function stick(pool, part: BasePart, result: RaycastResult, velocity: Vect
 		end
 
 		giveBack(pool, part)
+	end
+
+	if id then
+		stuck[id] = release
 	end
 
 	if bone then
@@ -306,7 +359,7 @@ function ProjectileService.Fire(shot, callbacks)
 	if part then
 		part.CanQuery = false
 		part.CanTouch = false
-		part.CFrame = orient(shot.Origin, shot.Direction)
+		part.CFrame = ProjectileService.Place(part, shot.Origin, shot.Direction)
 	end
 
 	setTrail(trail, true)
@@ -323,7 +376,7 @@ function ProjectileService.Fire(shot, callbacks)
 			setTrail(trail, false)
 
 			if part then
-				stick(pool, part, result, ProjectileService.VelocityAt(shot, at))
+				stick(pool, part, result, ProjectileService.VelocityAt(shot, at), shot.Id)
 			end
 
 			if callbacks.onHit then
@@ -336,7 +389,7 @@ function ProjectileService.Fire(shot, callbacks)
 		last = now
 
 		if part then
-			part.CFrame = orient(reached, ProjectileService.VelocityAt(shot, now))
+			part.CFrame = ProjectileService.Place(part, reached, ProjectileService.VelocityAt(shot, now))
 		end
 
 		if now >= lifetime then
