@@ -2,6 +2,7 @@ local Config = require("./Config")
 local Weapon = require("./Weapon")
 local Aim = require("./Aim")
 local Nock = require("./Nock")
+local Quiver = require("./Quiver")
 local Sounds = require("./Sounds")
 
 local Observe = {}
@@ -57,6 +58,10 @@ function Observe.Step(controller, dt: number)
 				view.phase = nil
 			end
 
+			if view then
+				Quiver.Return(view)
+			end
+
 			if view and view.armSettings and (view.armPitch or 0) ~= 0 then
 				Aim.PitchArms(character, view, view.armSettings, 0, dt)
 			end
@@ -91,6 +96,7 @@ function Observe.Step(controller, dt: number)
 		view.released = phase == "Firing"
 
 		Nock.Update(character, view, projectile)
+		Quiver.Update(character, view)
 	end
 end
 

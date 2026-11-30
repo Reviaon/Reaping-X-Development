@@ -38,7 +38,7 @@ export type PebbleSettings = {
 export type MarkSettings = {
 	Materials: { [Enum.Material]: boolean },
 	Scale: Vector2,
-	Shade: number,
+	Color: Color3,
 	Transparency: number,
 	Hold: number,
 	Fade: number,

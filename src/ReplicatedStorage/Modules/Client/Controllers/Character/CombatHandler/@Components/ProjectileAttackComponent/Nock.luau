@@ -19,6 +19,11 @@ local function pieceOf(Character: Model, state, part: string): BasePart?
 	return nil
 end
 
+local function gripOf(arrow: BasePart): CFrame
+	local grip = arrow:FindFirstChild(Config.Grip)
+	return if grip and grip:IsA("Attachment") then grip.CFrame else CFrame.identity
+end
+
 local function weldFor(state, piece: BasePart, arrow: BasePart, offset: CFrame): Weld
 	local weld = state.weld
 	if weld and weld.Parent == arrow then return weld end
@@ -35,6 +40,7 @@ local function weldFor(state, piece: BasePart, arrow: BasePart, offset: CFrame):
 	weld.Part0 = piece
 	weld.Part1 = arrow
 	weld.C0 = offset
+	weld.C1 = gripOf(arrow)
 	weld.Parent = arrow
 
 	state.weld = weld
@@ -66,6 +72,8 @@ function Nock.Arrow(state, projectile): BasePart?
 end
 
 function Nock.Update(Character: Model, state, projectile)
+	state.shown = false
+
 	local nock = projectile.nock
 	if typeof(nock) ~= "table" or typeof(nock.part) ~= "string" then return end
 
@@ -97,6 +105,7 @@ function Nock.Update(Character: Model, state, projectile)
 		end
 	end
 
+	state.shown = visible
 	arrow.LocalTransparencyModifier = if visible then 0 else 1
 
 	local animated = motor ~= nil and host == piece

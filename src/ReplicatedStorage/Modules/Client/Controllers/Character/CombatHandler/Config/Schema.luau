@@ -32,6 +32,7 @@ Schema.Projectile = {
 	nock = "table",
 	release_at = "number",
 	model = "string",
+	quiver = "string",
 	trail = "string",
 	speed = "number",
 	gravity = "number",

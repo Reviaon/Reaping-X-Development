@@ -12,7 +12,8 @@
 	  - Authored in grey: each emitter keeps its shade relative to the brightest in its part
 	  - Pooled copies are used in turn, so recolouring one never repaints prints still fading
 	- **Footprints** (`Marks`): on soft ground (`Config.Marks.Materials`: sand and its gravel, pebble, dirt, mud, snow, salt) each plant leaves a faint, rounded print the size of the leg's sole, facing the way the foot points
-	  - The floor's colour darkened, held a few seconds then faded; pooled, the oldest reused once `Pool` are out
+	  - Always dark black (`Config.Marks.Color`), held a few seconds then faded; pooled, the oldest reused once `Pool` are out
+	- **`Planted`** fires with the character, the leg and its speed on every plant, so anything else can move in time with the feet (`GearHandler`)
 	- **Sounds** (`Sounds`): each plant plays the kind's `Footsteps` sound from the leg, `Run` at `Config.Sounds.RunSpeed` and over, `Walk` under it
 	- **Pebbles** (`Pebbles`): at sprint speed each plant flicks a few tiny blocks of the floor's material and colour back behind the runner
 	- **A new ground** is a new part under `Footstep` and lines in `Config.Kinds` / `Config.Materials`
@@ -20,6 +21,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Jloader = require(ReplicatedStorage:WaitForChild("JLoader"))
 local FootstepHandler = Jloader.CreateHandler({ Name = script.Name })
+
+FootstepHandler.Planted = Jloader.GlobalFunctions.Signal.new()
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -146,6 +149,8 @@ local function step(watch: Types.Watch)
 		if speed >= Config.Pebbles.Speed then
 			Pebbles.Kick(ground, heading)
 		end
+
+		FootstepHandler.Planted:Fire(watch.Character, foot.Leg, speed)
 	end
 end
 

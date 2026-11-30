@@ -13,6 +13,7 @@ local RangedService = Jloader.CreateService({
 })
 
 local CombatConfig = require("@game/ReplicatedStorage/Modules/Client/Controllers/Character/CombatHandler/Config")
+local AmmoService = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Combat/AmmoService")
 local CorpseLibrary = require("@game/ReplicatedStorage/Libraries/CharacterLibrary/CorpseLibrary")
 
 RangedService.Settings = {
@@ -48,6 +49,13 @@ local combatService = nil
 local function getCombatService()
 	combatService = combatService or Jloader.GetService("CombatService")
 	return combatService
+end
+
+local quiverService = nil
+
+local function getQuiverService()
+	quiverService = quiverService or Jloader.GetService("QuiverService")
+	return quiverService
 end
 
 local function livingFolder()
@@ -191,15 +199,23 @@ function RangedService:HandleShot(player: Player, weaponId, origin, direction, c
 	shots[player] = shots[player] or {}
 	if shots[player][localId] then return end
 
+	local loosed, counted = getQuiverService():Loose(player)
+	if not loosed then return end
+
 	local shot = GlobalFunctions.ProjectileService.NewShot(origin, direction, projectile, character)
 	shot.FiredAt = math.clamp(clientTime, now - settings.MaxClockSkew, now)
 	shot.Weapon = weaponId
+	shot.Id = if counted then AmmoService.ShotId(player, localId) else nil
 
 	shots[player][localId] = shot
 	lastShot[player] = now
 
-	self.Shot:FireExcept(player, character, weaponId, origin, shot.Direction, shot.FiredAt)
+	self.Shot:FireExcept(player, character, weaponId, origin, shot.Direction, shot.FiredAt, shot.Id)
 	self.Fired:Fire(character, origin, shot.Direction)
+
+	if counted then
+		getQuiverService():Track(shot)
+	end
 end
 
 local function limbOf(victim: Model, limbName, hitPosition: Vector3): BasePart?
@@ -357,6 +373,10 @@ function RangedService:HandleHit(player: Player, localId, victim, hitPosition, f
 
 	if not accepted then return refuse(`CombatService refused the hit on {victim.Name} (immune, guarding or dodging)`) end
 
+	if shot.Id then
+		getQuiverService():Lodge(shot, victim)
+	end
+
 	local carry = projectile and projectile.sever_carry
 
 	if limb and alive and humanoid.Health <= 0 and typeof(carry) == "number" then
@@ -382,13 +402,18 @@ function RangedService:HandleAimState(player: Player, phase, nocked)
 	if not character then return end
 	if typeof(phase) ~= "string" or not AIM_PHASES[phase] then return end
 
+	local counted = getQuiverService():Phase(player, phase, nocked == true)
 	local now = os.clock()
 	if lastAimState[player] and now - lastAimState[player] < self.Settings.AimStateCooldown and phase ~= "Idle" then return end
 
 	lastAimState[player] = now
 
 	character:SetAttribute("ProjectileState", phase)
-	character:SetAttribute("ProjectileNocked", nocked == true)
+
+	if not counted then
+		character:SetAttribute("ProjectileNocked", nocked == true)
+	end
+
 	character:SetAttribute("ProjectileStateAt", workspace:GetServerTimeNow())
 end
 

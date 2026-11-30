@@ -1,4 +1,7 @@
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local AmmoService = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Combat/AmmoService")
 
 local Config = require("./Config")
 local Weapon = require("./Weapon")
@@ -8,7 +11,7 @@ local Sounds = require("./Sounds")
 
 local Shot = {}
 
-local shotCounter = 0
+local shotCounter = math.random(0, 2 ^ 24)
 local hitEffects = nil
 
 local function hits()
@@ -57,13 +60,24 @@ local function victimOf(instance: Instance?): Model?
 	return if model and model:IsA("Model") then model else nil
 end
 
+local function muzzle(controller, arrow: BasePart, root: BasePart): Vector3
+	local tip = controller.ProjectileService.Tip(arrow).Position
+	local from = root.Position + Vector3.yAxis * Config.FallbackOriginHeight
+	local reach = tip - from
+	if reach.Magnitude < Config.MinShotDistance then return tip end
+
+	local result = workspace:Raycast(from, reach, controller.ProjectileService.Params({ Shooter = controller.Character }))
+
+	return if result then result.Position - reach.Unit * Config.MuzzleSkin else tip
+end
+
 function Shot.Build(controller, state, projectile)
 	local root = controller.HumanoidRootPart
 	if not root then return nil end
 
 	local arrow = Nock.Arrow(state, projectile)
 	local origin = if arrow
-		then arrow.CFrame * Vector3.new(arrow.Size.X / 2, 0, 0)
+		then muzzle(controller, arrow, root)
 		else root.Position + Vector3.yAxis * Config.FallbackOriginHeight
 
 	local direction = (state.aimPoint or Aim.Point(controller, projectile)) - origin
@@ -84,6 +98,7 @@ function Shot.Fire(controller, state, projectile)
 	local id = shotCounter
 	local relay = controller.RangedRelay
 
+	shot.Id = AmmoService.ShotId(Players.LocalPlayer, id)
 	state.lastShot = shot
 
 	if relay then
@@ -103,7 +118,7 @@ function Shot.Fire(controller, state, projectile)
 	})
 end
 
-function Shot.Observe(controller, shooter, weaponId, origin, direction, firedAt)
+function Shot.Observe(controller, shooter, weaponId, origin, direction, firedAt, id)
 	if shooter == controller.Character then return end
 	if typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3" or typeof(firedAt) ~= "number" then return end
 
@@ -113,6 +128,7 @@ function Shot.Observe(controller, shooter, weaponId, origin, direction, firedAt)
 
 	local shot = controller.ProjectileService.NewShot(origin, direction, data.projectile, if typeof(shooter) == "Instance" then shooter else nil)
 	shot.FiredAt = firedAt
+	shot.Id = if typeof(id) == "string" then id else nil
 
 	controller.ProjectileService.Fire(shot, {
 		elapsed = math.clamp(workspace:GetServerTimeNow() - firedAt, 0, Config.MaxCatchUp),

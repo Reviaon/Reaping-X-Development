@@ -1,11 +1,14 @@
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local AmmoService = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Combat/AmmoService")
+
 local Config = require("@self/Config")
 local Weapon = require("@self/Weapon")
 local Cycle = require("@self/Cycle")
 local Aim = require("@self/Aim")
 local Nock = require("@self/Nock")
+local Quiver = require("@self/Quiver")
 local Shot = require("@self/Shot")
 local Observe = require("@self/Observe")
 local Line = require("@self/Line")
@@ -44,8 +47,15 @@ local function step(controller, dt: number)
 		Cycle.Advance(controller, state, projectile)
 	end
 
+	if state.phase == "Idle" and os.clock() - (state.settledAt or 0) > Config.NockSettle then
+		state.nocked = AmmoService.Nocked(controller.Character)
+	end
+
 	if projectile and controller.Character then
 		Nock.Update(controller.Character, state, projectile)
+		Quiver.Update(controller.Character, state)
+	else
+		Quiver.Return(state)
 	end
 
 	Observe.Step(controller, dt)
@@ -76,15 +86,18 @@ local function aimStep(controller, state, dt: number)
 	end
 end
 
-function ProjectileAttackComponent:ObserveShot(controller, shooter, weaponId, origin, direction, firedAt)
-	Shot.Observe(controller, shooter, weaponId, origin, direction, firedAt)
+function ProjectileAttackComponent:ObserveShot(controller, ...)
+	Shot.Observe(controller, ...)
 end
 
 function ProjectileAttackComponent:CanActivate(controller, _combatState): boolean
 	if not controller.Character then return false end
 
 	local _, projectile = Weapon.Of(controller)
-	if not projectile or stateOf(controller).blocked then return false end
+	local state = stateOf(controller)
+
+	if not projectile or state.blocked then return false end
+	if not state.nocked and not AmmoService.CanDraw(controller.Character) then return false end
 
 	return not Weapon.Cancelled(controller)
 end
@@ -175,11 +188,13 @@ function ProjectileAttackComponent.Reset(controller)
 	end
 
 	Nock.Reset(state)
+	Quiver.Return(state)
 	Line.Destroy(state)
 	Aim.RestoreArms(state)
 	Aim.HoldFov(nil, false)
 
 	state.phase = "Idle"
+	state.settledAt = nil
 	state.nocked = true
 	state.held = false
 	state.blocked = false

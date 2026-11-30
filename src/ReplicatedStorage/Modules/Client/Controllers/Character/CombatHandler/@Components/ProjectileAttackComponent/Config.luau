@@ -4,6 +4,10 @@ return {
 	Priority = Enum.AnimationPriority.Action3,
 	CancelOn = { IsBlocking = true, IsRagdolled = true, IsDiving = true },
 	NockWeld = "@NockWeld",
+	Grip = "Grip", --@ Attachment on an arrow whose frame the nock points and clips place; without one, the arrow's own centre
+	NockSettle = 1, --@ Seconds idle before the server's word on whether an arrow is on the string replaces this client's
+	QuiverCommit = 1, --@ Most seconds a reloaded arrow stays out of the quiver while the server confirms it
+	MuzzleSkin = 0.1, --@ Studs short of whatever the arrow's tip is already through that the shot starts
 
 	Fades = {
 		Draw = 0.1,

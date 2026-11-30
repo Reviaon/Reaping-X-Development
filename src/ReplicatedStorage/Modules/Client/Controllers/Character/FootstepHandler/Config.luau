@@ -48,7 +48,7 @@ return {
 			[Enum.Material.Salt] = true,
 		},
 		Scale = Vector2.new(1, 1), --@ Multiplies the leg's bottom: X across the foot, Y heel to toe
-		Shade = 0.6, --@ The floor's colour times this, so the print reads as pressed in
+		Color = Color3.fromRGB(10, 10, 10), --@ Every print's colour, whatever the floor
 		Transparency = 0.75, --@ How faint a fresh print is (1 = invisible)
 		Hold = 4, --@ Seconds a print stays at full strength
 		Fade = 3, --@ Seconds it then takes to fade out

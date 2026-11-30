@@ -78,10 +78,6 @@ local function take(): Mark?
 	return pool[nextIndex]
 end
 
-local function shade(color: Color3, by: number): Color3
-	return Color3.new(color.R * by, color.G * by, color.B * by)
-end
-
 function Marks.Leave(leg: BasePart, ground: Types.Ground, heading: Vector3)
 	local settings = Config.Marks
 	if not settings.Materials[ground.Material] then return end
@@ -112,7 +108,7 @@ function Marks.Leave(leg: BasePart, ground: Types.Ground, heading: Vector3)
 	end
 
 	local sole = mark.Sole
-	sole.BackgroundColor3 = shade(ground.Color, settings.Shade)
+	sole.BackgroundColor3 = settings.Color
 	sole.BackgroundTransparency = settings.Transparency
 
 	local tween = TweenService:Create(sole, TweenInfo.new(settings.Fade, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, settings.Hold), { BackgroundTransparency = 1 })

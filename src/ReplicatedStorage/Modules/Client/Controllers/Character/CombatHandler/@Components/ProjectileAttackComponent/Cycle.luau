@@ -1,3 +1,5 @@
+local AmmoService = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Combat/AmmoService")
+
 local Config = require("./Config")
 local Weapon = require("./Weapon")
 local Aim = require("./Aim")
@@ -133,6 +135,7 @@ function Cycle.Finish(controller, state)
 	Cycle.StopTracks(state, Config.Fades.Stop)
 
 	state.phase = "Idle"
+	state.settledAt = os.clock()
 	state.held = false
 	state.queued = false
 	state.aimPoint = nil
@@ -174,7 +177,7 @@ function Cycle.Advance(controller, state, projectile)
 			release(controller, state, projectile)
 		end
 
-		if state.held then
+		if state.held and AmmoService.CanDraw(controller.Character) then
 			Cycle.Enter(controller, state, "Reloading")
 		else
 			Cycle.Finish(controller, state)

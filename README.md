@@ -327,6 +327,9 @@ only runs on equip, so it silently never runs at all.
 
 `WeaponsLibrary` is resolved with `GetDescendants`, so weapons may be grouped into subfolders.
 
+To show the weapon on the body while it's stowed, add a model named after it to
+`Storage.Models.Sheathes` (see "Sheathes and worn gear").
+
 ```lua
 return {
     Rig = "SwordRig",              --@ Model under Storage.Rigs. nil = no geometry
@@ -437,6 +440,60 @@ Notes that are not obvious:
   - The Iron rig's AnimSaves carry the `AssetId`/`AnimKey` stamps.
   - The old rig and tier meshes are in `ServerStorage.Archive` (`IronBowRig_2026-11-14`, `BowTiers_2026-11-14`).
   - The replaced IDs were `BowAim` 72786093703458, `BowAimIdle` 95380297507336 and `BowFire` 125503774287908.
+
+### Arrows and quivers
+
+- **The arrow** is one mesh in three kinds of place: `Storage.Models.Projectiles.Arrow` (in flight and on the ground), under the rig's `Bow`, and under each bow tier. It runs along its Y axis with the head at -Y, so two attachments describe it and no code assumes its shape:
+  - **`Tip`:** the arrowhead, X axis forward. Shots start there, flight follows it, and it's the end that sticks in (`ProjectileService.Tip` / `Place` / `Stuck`). Without one, the middle of the part's +X face is used.
+  - **`Grip`:** the frame the clips and nock points place. It's `ArrowMotor`'s C1 and the reload weld's C1. It sits where the old arrow's centre was, so the nock end still meets the string and the clips play unchanged.
+  - The old arrows are in `ServerStorage.Archive.Arrows_2026-11-29`. The authoring pieces are `Workspace.NEWARROWEXAMPLE` and `QUIVEREXAMPLE`.
+- **A shot that starts inside something** begins just in front of it (`Shot`'s `muzzle`, `MuzzleSkin`). At full draw the arrow's tip is 4.7 studs from the root, so a point-blank shot would otherwise start behind its target.
+- **Quivers** are Models in `Storage.Models.Quivers`; a weapon names one in `projectile.quiver`. A new quiver is a new model, no code:
+  - It's a gear model (see "Sheathes and worn gear"). `Bag` sways with the arrows riding in it, and every other part (`Belt`) is fixed to the limb.
+  - `Arrows` holds `Arrow1` to `ArrowN`. The number of slots is the capacity, and the highest filled slot is drawn first. `Quiver` has 12: Jae's 7 example arrows (slots 1-7) and 5 placed between them.
+  - It opens over the right shoulder, the side of the hand that reloads. The version that opened on the left is `ServerStorage.Archive.Quiver_2026-11-29`.
+- **`QuiverService`** (server) owns the count. `AmmoService` (shared) reads it from attributes on the character: `QuiverArrows`, `QuiverCapacity`, `QuiverDrawn` and `ProjectileNocked`.
+  - **Worn** while the weapon is anywhere on the player, held or stowed. Taking the weapon away removes the quiver, and getting it back restores the same count. Morphs don't wear one.
+  - **A life starts** with a full quiver and one arrow on the string. Only a death refills it.
+  - **Shooting** spends the arrow on the string; the server refuses a shot without one.
+  - **Reloading** moves one arrow from the quiver to the string, counted when the reload finishes. A cancelled reload costs nothing.
+  - **Empty:** the bow won't start a reload.
+  - A weapon without `projectile.quiver` never runs out, and its arrows can't be picked up.
+- **In the hand** (`ProjectileAttackComponent/Quiver`): the top arrow hides in the quiver on the frame the reload's arrow appears in the hand, on every client. It stays hidden until the server's count catches up (`QuiverCommit` at most), so it never flickers back.
+- **Landing:** the server follows every counted shot through the world (`Landing`) and leaves a real arrow where it lands, `Settle` 0.5 s later.
+  - It keeps following past `max_range`, up to `MaxFlight` 8 s, so an arrow that flies out of sight still comes down. One that falls into the void is lost.
+  - **No duplicates:** when the server's arrow reaches a client, that client's own stuck copy is removed (`QuiverHandler`, `ProjectileService.Claim`). The two are matched by the shot's id.
+  - **Body hits** stay in the victim, then drop flat beside them after `LodgeTime` 10 s, or `DeathDelay` 1.5 s after the victim dies.
+  - Arrows lie in the world for `Lifetime` 300 s.
+- **Picking up** (`Prompt`, a ProximityPrompt for now): any living player wearing a quiver with room can take an arrow, not only the one who shot it. Each client hides the prompt when its player can't take one, and the server checks reach and room again.
+
+### Sheathes and worn gear
+
+- **Weapons a player carries but isn't holding** show on their body (`SheatheService`, server):
+  - Drawing one takes it off the body, and putting it away hangs it back. Nothing else is rebuilt.
+  - Each shows in its own tier's mesh. Nocked arrows and effects are left off.
+  - Every weapon shows, flat against its limb. Overlapping clothing, the quiver or other weapons is fine.
+  - Two of the same weapon show once: the one held last.
+  - Morphs show none. A dead body keeps what it wore.
+- **Sheathes** are Models in `Storage.Models.Sheathes`, named after their weapon. A new one is a new model, no code; a weapon without one isn't shown while stowed:
+  - `Centre` stands exactly where the limb goes (`Limb` attribute, the torso without one).
+  - `Weapon` is the weapon's rig mesh, placed where it's worn. Tiers line up with it as they do in the hand, so any tier's model can stand in for it. Move it to move the weapon.
+  - An optional `Pivot` attachment on `Weapon` is the point it sways around (the hilt, on the leg weapons).
+  - `Sway` attribute: how it moves (below). Without one it stays still.
+  - `Slot` attribute (optional, unused so far): weapons naming the same one take turns, and the one held last shows.
+- **Current places**, from Jae's `BACKSHEATHEEXAMPLE`, `BOWBACKSHEATHEEXAMPLE` and `LEGSHEATHEEXAMPLE`:
+  - **Back:** Spear and Scythe at the example's pose. Staff and Trident are the same pose, 0.8 studs up the shaft, so their ends clear the ground.
+  - **Bow:** the example's angle, moved up so its visible end matches. The example is the old 5.19-stud mesh; the real bow is 4.48.
+  - **Left leg:** Dagger at the example's pose. Sword keeps the same hilt position but hangs flatter (60° from upright, not 47°), because at the dagger's angle its tip goes below the floor.
+- **`GearService`** (shared) hangs quivers and sheathes alike:
+  - `Hang` joins a part to a limb, or to another hung part: a fixed `Weld`, or with a `Sway`, a tagged `Motor6D` lined up with the limb.
+  - `Carried.Follow` calls back whenever the tools a player has change.
+- **The shuffle** (`GearHandler`, client) moves only the player's own gear, on their own client. It writes `Motor6D.Transform`, which never replicates, so to other players the gear stays still.
+  - **Steps:** each footfall (`FootstepHandler.Planted`) kicks every piece down and rocks it, alternating with the foot. It's stronger the faster you move (`Slow` 10 to `Fast` 22).
+  - **Starts, stops, jumps and landings:** gear lags behind changes in velocity.
+  - **Arrows** also rattle inside the bag.
+  - **At rest:** a settled piece goes back to exactly where it was and isn't touched until something kicks it.
+  - **Tuning:** `GearHandler/Config` has a profile per kind (`Quiver`, `Arrow`, `Back`, `Leg`); gear names one in `Sway`. For a stronger or weaker shuffle, change `Bounce`, `Rock` and `Scatter`. `MaxMove` and `MaxTurn` are the limits.
 
 ---
 
@@ -1548,7 +1605,7 @@ own screen.
 
 ### Footsteps
 
-`Client/Controllers/Character/FootstepHandler` puts a footprint puff under every planted foot, and kicks pebbles up behind sprinters. Each client draws it for every player body near its camera; nothing is networked.
+`Client/Controllers/Character/FootstepHandler` puts a footprint puff under every planted foot, and kicks pebbles up behind sprinters. Each client draws it for every player body near its camera; nothing is networked. `FootstepHandler.Planted` fires with the character, leg and speed on every plant.
 
 - **When a foot plants** (`Stride`): the moment it touches down. The lowest corner of a leg that has lifted `Lift` (0.15) studs off the floor comes back to `Contact` (0).
   - The player clips carry no foot markers, so the leg itself is watched. A walking leg lifts ~0.25 studs mid-swing and lands ~0.08 s before its forward swing peaks.
@@ -1574,7 +1631,7 @@ own screen.
 - **Footprints** (`Marks`): soft ground keeps a faint print of each planted foot.
   - **Where:** floors whose material is in `Config.Marks.Materials`: Sand (which includes the StylizedRock gravel paths), Pebble, Ground (dirt), Mud, Snow and Salt. Grass, rock and wood keep none. A new soft ground is a line there.
   - **Shape:** the planted leg's sole (`leg.Size` X × Z, so 1 × 1 for R6, scaled by `Scale`), facing the way the foot points, lying flat on the floor. It's a rounded `SurfaceGui` frame on a 0.05-thick invisible part, so no art asset is needed.
-  - **Look:** the floor's visible colour × `Shade` 0.6 at `Transparency` 0.75. It holds `Hold` 4 s, then fades over `Fade` 3 s.
+  - **Look:** always dark black (`Color`, 10, 10, 10) whatever the floor, at `Transparency` 0.75. It holds `Hold` 4 s, then fades over `Fade` 3 s.
   - **Pool:** `Pool` 60 prints per client, oldest reused first. They live in `World.Visuals`, which the floor raycast ignores.
 - **Pebbles** (`Pebbles`): at `Pebbles.Speed` studs/s or more (sprint runs at 30; sprint status is client-only, so speed stands in for it), each plant flicks 2–3 tiny blocks cut from `DashGroundDebree.Ground`, in the floor's material and colour, back and up behind the runner. They arc under light gravity, spin, and shrink away within half a second. Pooled with `PartCache`.
 - **A new ground** is a new part under `Footstep` plus lines in `Config.Kinds` and `Config.Materials`.

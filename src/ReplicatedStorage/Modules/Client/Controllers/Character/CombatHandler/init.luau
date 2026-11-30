@@ -168,11 +168,11 @@ function CombatHandler:InitCharacter(controller)
 	controller.RangedRelay = getRangedRelay()
 
 	if not shotConnection and controller.RangedRelay then
-		shotConnection = controller.RangedRelay.Shot:Connect(function(shooter, weaponId, origin, direction, firedAt)
+		shotConnection = controller.RangedRelay.Shot:Connect(function(...)
 			local projectile = CombatHandler.components["ProjectileAttackComponent"]
 
 			if projectile then
-				projectile:ObserveShot(ClientController, shooter, weaponId, origin, direction, firedAt)
+				projectile:ObserveShot(ClientController, ...)
 			end
 		end)
 	end

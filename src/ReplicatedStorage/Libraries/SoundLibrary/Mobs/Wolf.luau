@@ -12,10 +12,10 @@ local Wolf: SoundTypes.Group = {
 	Walk = { Ids = { 108995920947788, 90691444212972, 92271935423896, 102703608039386 }, Pitch = 0.08 }, --@ Wolf walk 1–4
 	Run = { Ids = { 94184701491677, 123878694046966, 138653561396800 }, Pitch = 0.08 }, --@ Wolf run 1–3
 	Bite = { Ids = { 103208483695261, 129032071099982, 126821717350145, 126453918406878 } }, --@ Wolf m1, Wolf m2 miss, Wolf m3 miss, wolf m4
-	Mangle = { Ids = { 74715653479313 }, Looped = true }, --@ Wolf Mangle
+	Mangle = { Ids = { 119728916708731 }, Looped = true }, --@ Wolf Mangle -- 74715653479313
 	Lips = { Ids = { 119065561119298 } }, --@ Wolf lips
 	LookAround = { Ids = { 73229980015267 } }, --@ Wolf look around
-	Shake = { Ids = { 119728916708731 } }, --@ Wolf shake
+	Shake = { Ids = { 74715653479313 } }, --@ Wolf shake -- 119728916708731
 }
 
 return Wolf
