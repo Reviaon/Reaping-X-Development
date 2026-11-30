@@ -31,6 +31,7 @@ return {
 
 		release_at = 0,
 		model = "Arrow",
+		quiver = "Quiver", --@ `Storage.Models.Quivers` model worn while this weapon is owned; its arrow slots are the ammo. Left out, arrows never run out
 		trail = "ArrowTrail",
 		
 		speed = 250,
