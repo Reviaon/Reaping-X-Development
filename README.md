@@ -195,9 +195,11 @@ JLoader/Shared/GlobalFunctions/
   Controllers/   ClientController, ServerController, InputHandler
   Combat/        AttackService, HitboxService, KnockbackService, ProjectileService, PairSceneService,
                  RagdollService, CooldownService, TrajectoryService, AimLineService
-  Character/     CharacterService, AnimatorService, StatusService, StatusResolver
+  Character/     CharacterService, AnimatorService, StatusService, StatusResolver, GearService,
+                 WeaponModelService
   Effects/       EffectService, ForgeVFX (vendored), CastVisualsService, SoundService, CameraShaker
-  World/         PhysicsService, PositionService, RaycastService, PartCache, WorldConstants, DestructionConstants
+  World/         PhysicsService, PositionService, RaycastService, PartCache, PickupRules, WorldConstants,
+                 DestructionConstants
   Debug/         DebugService
   Utility/       Signal, Trove, Spring, Bezier, MathService, TableUtil, ValueObjectUtils, GetPath, Net,
                  MouseModule, Components
@@ -328,7 +330,7 @@ only runs on equip, so it silently never runs at all.
 `WeaponsLibrary` is resolved with `GetDescendants`, so weapons may be grouped into subfolders.
 
 To show the weapon on the body while it's stowed, add a model named after it to
-`Storage.Models.Sheathes` (see "Sheathes and worn gear").
+`Storage.Models.Sheathes` (see "Sheathes and worn gear"). Any weapon with a rig can already be a pickup (see "Pickups").
 
 ```lua
 return {
@@ -465,7 +467,71 @@ Notes that are not obvious:
   - **No duplicates:** when the server's arrow reaches a client, that client's own stuck copy is removed (`QuiverHandler`, `ProjectileService.Claim`). The two are matched by the shot's id.
   - **Body hits** stay in the victim, then drop flat beside them after `LodgeTime` 10 s, or `DeathDelay` 1.5 s after the victim dies.
   - Arrows lie in the world for `Lifetime` 300 s.
-- **Picking up** (`Prompt`, a ProximityPrompt for now): any living player wearing a quiver with room can take an arrow, not only the one who shot it. Each client hides the prompt when its player can't take one, and the server checks reach and room again.
+- **Picking up:** spent arrows are offered through `PickupService` as its `Arrow` kind (see "Pickups"). Any living player wearing a quiver with room can take one, not only the one who shot it.
+
+### Pickups
+
+Anything lying in the world that a player can pick up: spent arrows, weapons, and whatever items come later. The arena centre will be filled with it.
+
+- **Who does what:**
+  - **`PickupService`** (server) places pickups, checks whoever triggers one, and hands it over once.
+  - **`Kinds/<Kind>`** (in `PickupService`) build one kind's items and hand them over. Today: `Weapon` (any rigged weapon, in any tier) and `Arrow`.
+  - **`Libraries/PickupLibrary/<Kind>`** (shared, optional) is the kind's rule: who may take it. Without one, anyone can.
+  - **`PickupRules`** (shared) reads those rules, so the server and every client use the same answer.
+  - **`PickupHandler`** (client) hides the prompts its player can't use. The server still checks every one.
+- **The prompt** is Roblox's own ProximityPrompt (Jae, 2026-11-30).
+  - Its text, reach and hold time are `PickupRules/Config.Prompt`. A kind's rule can override them in its own `Prompt`.
+  - Roblox shows one prompt per key, so a pile of items shows one at a time.
+  - The kind, item and details are attributes on the prompt itself, so with streaming a client never has a prompt without them.
+- **Taking one:** the player must be alive, not a morph, within reach (plus `Slack` 4 for lag), not stunned or held, and allowed by the rule.
+  - Only one player can take it, even if two press at once. If handing it over fails or errors, it stays on the ground.
+  - `PickupService.Taken` fires with the player and the offer, for sounds, announcements or stats.
+- **Weapons:** taking one puts it in the backpack, so it shows on the body like any stowed weapon. You can't take a weapon and tier you already carry, but a different tier is fine (carry both).
+- **Filling the arena (no code):** add a Part, tag it `PickupSpot`, and give it attributes:
+  - `Kind` and `Item`, such as `Weapon` and `Sword`.
+  - `Respawn` (optional): seconds after it's taken until it comes back. Without it, it doesn't.
+  - Any other attribute goes to the kind as a detail, such as a weapon's `Tier` (Wooden without one).
+  - **Placement:** the item lies on the part's bottom face with its longest side along the part's front. Tilt the part to tilt the item, such as for a rack. The part is hidden in play.
+  - Spots fill when the game starts, or when they're added to Workspace. Cloning in a map works, but **moving** one from ServerStorage while the game runs doesn't. Removing a spot removes its item.
+  - A wrong tier, or a missing `Kind` or `Item`, warns in the output.
+- **From code:** `PickupService` has
+  - `Place(kind, item, surface, details?, lifetime?)`: lays one on a surface (a CFrame whose up is the surface's normal).
+  - `Drop(kind, item, near, details?, lifetime?)`: lays one on the ground near a point (dropped loot, for example).
+  - `Offer(instance, offer)`: puts a prompt on something already in place, as spent arrows do.
+- **To try one:** `pickup <kind> <item> [tier]` in the console drops it in front of you, e.g. `pickup Weapon Sword Stone`.
+
+**Adding a kind** (food, medicine, a backpack...) takes one server module in `PickupService/Kinds`. One kind can cover many items. Spots and the console find it by name:
+
+```lua
+local Types = require("../Types")
+
+local Medicine = {}
+
+function Medicine.Items(): { string }
+	return { "Bandage" }
+end
+
+function Medicine.Make(item: string, details: Types.Details): Types.Made?
+	local model = -- a copy of the item's Part or Model, or return nil if there's no such item
+
+	return {
+		Instance = model,
+		Label = item,
+		Give = function(player: Player, character: Model): boolean
+			-- hand it over, and return whether they got it
+			return true
+		end,
+	}
+end
+
+return Medicine
+```
+
+- `Items` is what the console lists. `Make` gets the spot's extra attributes in `details`; returning its own `Details` replaces the ones written on the prompt.
+- **If not everyone can take it,** add `Libraries/PickupLibrary/Medicine` with `Allowed(player, offer)`.
+  - It runs on both sides, so read only what both can see (attributes, tools).
+  - List the character attributes it reads in `Watch`, so prompts update when one changes. They already update when tools change.
+- **Not built yet:** an inventory for items that aren't weapons, random loot, dropping or swapping weapons, and refilling every spot for a new match.
 
 ### Sheathes and worn gear
 
@@ -485,9 +551,10 @@ Notes that are not obvious:
   - **Back:** Spear and Scythe at the example's pose. Staff and Trident are the same pose, 0.8 studs up the shaft, so their ends clear the ground.
   - **Bow:** the example's angle, moved up so its visible end matches. The example is the old 5.19-stud mesh; the real bow is 4.48.
   - **Left leg:** Dagger at the example's pose. Sword keeps the same hilt position but hangs flatter (60° from upright, not 47°), because at the dagger's angle its tip goes below the floor.
+- **`WeaponModelService`** (server) makes the copy of a weapon's mesh, in its own tier. Pickups use it too.
 - **`GearService`** (shared) hangs quivers and sheathes alike:
   - `Hang` joins a part to a limb, or to another hung part: a fixed `Weld`, or with a `Sway`, a tagged `Motor6D` lined up with the limb.
-  - `Carried.Follow` calls back whenever the tools a player has change.
+  - `Carried.Follow` calls back whenever the tools any player has change; `Carried.Track` follows one player.
 - **The shuffle** (`GearHandler`, client) moves only the player's own gear, on their own client. It writes `Motor6D.Transform`, which never replicates, so to other players the gear stays still.
   - **Steps:** each footfall (`FootstepHandler.Planted`) kicks every piece down and rocks it, alternating with the foot. It's stronger the faster you move (`Slow` 10 to `Fast` 22).
   - **Starts, stops, jumps and landings:** gear lags behind changes in velocity.
@@ -1710,6 +1777,7 @@ debug [on|off|toggle]      aggro [on|off|toggle]
 arm <weapon>               mob [name] [count]
 ai [section|verb] [all]    morph <mob|off> [target]
 unmorph [target]           outfit <set|off> [target]
+pickup <kind> <item> [tier]
 ```
 
 `spawn Dummy Sword 2` drops two sword dummies; `arm` re-equips every NPC in `World.Live` (Melee
