@@ -53,19 +53,7 @@ return {
 			quick = "Weapons.Bow.QuickFire", --@ Loosed straight out of the draw
 			charged = "Weapons.Bow.ChargedShot", --@ Loosed from a held, full draw
 			impact = {
-				path = "Weapons.Bow.Impact", --@ The struck surface's kind is added to this
-				fallback = "Rock", --@ Kind for any material not listed
-				materials = {
-					[Enum.Material.Wood] = "Wood",
-					[Enum.Material.WoodPlanks] = "Wood",
-					[Enum.Material.Sand] = "Sand",
-					[Enum.Material.Grass] = "Sand",
-					[Enum.Material.LeafyGrass] = "Sand",
-					[Enum.Material.Ground] = "Sand",
-					[Enum.Material.Mud] = "Sand",
-					[Enum.Material.Snow] = "Sand",
-					[Enum.Material.Salt] = "Sand",
-				},
+				path = "Weapons.Bow.Impact", --@ The struck surface's kind is added to this (`ProjectileAttackComponent/Config.Impact`)
 			},
 		},
 		aim_fov = -8,
