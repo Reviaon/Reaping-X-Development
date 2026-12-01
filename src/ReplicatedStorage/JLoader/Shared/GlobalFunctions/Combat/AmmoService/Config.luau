@@ -10,8 +10,7 @@ return {
 	Slot = "QuiverArrow", --@ Worn arrow names, followed by their slot number; the highest filled slot is drawn first
 
 	Pickup = {
-		Tag = "ArrowPickup", --@ CollectionService tag on every arrow lying in the world
+		Tag = "ArrowPickup", --@ CollectionService tag on every spent arrow lying in the world
 		Shot = "ArrowShot", --@ Attribute naming the shot it came from, so clients drop their own copy of it
-		Anchor = "PickupPrompt", --@ Attachment its prompt sits on
 	},
 }
