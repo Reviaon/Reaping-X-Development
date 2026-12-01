@@ -26,7 +26,7 @@ local function whole(character: Model): boolean
 	return true
 end
 
-local function track(player: Player, refresh: Refresh, embodied: Embodied?)
+function Carried.Track(player: Player, refresh: Refresh, embodied: Embodied?)
 	local function changed()
 		task.defer(function()
 			if player.Parent then
@@ -68,7 +68,7 @@ end
 
 function Carried.Follow(refresh: Refresh, embodied: Embodied?)
 	local function follow(player: Player)
-		track(player, refresh, embodied)
+		Carried.Track(player, refresh, embodied)
 	end
 
 	Players.PlayerAdded:Connect(follow)
