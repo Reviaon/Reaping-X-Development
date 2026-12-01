@@ -1,7 +1,8 @@
 local GearService = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/GearService")
+local WeaponModelService = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/WeaponModelService")
+local WeaponTiers = require("@game/ReplicatedStorage/Libraries/TierLibrary/WeaponTiers")
 
 local Config = require("./Config")
-local Display = require("./Display")
 local Types = require("./Types")
 
 local Stowed = {}
@@ -10,7 +11,7 @@ local held: { [Player]: { [string]: number } } = {}
 local turn = 0
 
 local function idOf(tool: Tool): string
-	return `{tool.Name}/{(Display.Tier(tool))}`
+	return `{tool.Name}/{(WeaponModelService.Tier(tool.Name, tool:GetAttribute(WeaponTiers.Attribute)))}`
 end
 
 function Stowed.Hold(player: Player, character: Model)

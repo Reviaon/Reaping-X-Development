@@ -20,21 +20,13 @@ export type Shot = {
 	Taken: boolean?,
 }
 
-export type PromptSettings = {
-	Action: string,
-	Object: string,
-	Reach: number,
-	Slack: number,
-	Hold: number,
-}
-
 export type Config = {
 	Quivers: { string },
 	Bag: string,
 	Arrows: string,
 	ArrowName: string,
 	Sway: { Bag: string, Arrow: string },
-	PickupFolder: { string },
+	Pickup: string,
 	Unstickable: { { string } },
 	Step: number,
 	MaxFlight: number,
@@ -43,10 +35,7 @@ export type Config = {
 	LodgeTime: number,
 	DeathDelay: number,
 	DropScatter: number,
-	DropUp: number,
-	DropDepth: number,
 	DropLift: number,
-	Prompt: PromptSettings,
 }
 
 return {}

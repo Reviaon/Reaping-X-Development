@@ -1,7 +1,8 @@
 local GearService = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/GearService")
+local WeaponModelService = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/WeaponModelService")
+local WeaponTiers = require("@game/ReplicatedStorage/Libraries/TierLibrary/WeaponTiers")
 
 local Config = require("./Config")
-local Display = require("./Display")
 local Types = require("./Types")
 
 local Rack = {}
@@ -24,7 +25,8 @@ local function hang(character: Model, container: Model, sheathed: Types.Sheathed
 	local limb = GearService.Limb(character, sheathed.Model)
 	if not centre or not limb then return end
 
-	local piece, offset = Display.Build(sheathed.Tool)
+	local tool = sheathed.Tool
+	local piece, offset = WeaponModelService.Build(tool.Name, tool:GetAttribute(WeaponTiers.Attribute))
 	if not piece then return end
 
 	local pose = sheathed.Pose
@@ -35,9 +37,9 @@ local function hang(character: Model, container: Model, sheathed: Types.Sheathed
 
 	GearService.Hang({
 		Piece = piece,
-		Name = Config.Prefix .. sheathed.Tool.Name,
+		Name = Config.Prefix .. tool.Name,
 		Limb = limb,
-		Offset = placed * Display.Offset(pose):Inverse() * offset,
+		Offset = placed * WeaponModelService.Offset(pose):Inverse() * offset,
 		Container = container,
 		Pivot = GearService.Pivot(pose, placed),
 		Sway = if typeof(sway) == "string" then sway else nil,

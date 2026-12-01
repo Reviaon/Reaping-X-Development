@@ -9,21 +9,10 @@ local Types = require("./Types")
 
 return {
 	Sheathes = { "Storage", "Models", "Sheathes" }, --@ Under ReplicatedStorage
-	Rigs = { "Storage", "Rigs" }, --@ Under ReplicatedStorage; a native tier's mesh comes from its weapon's rig
 	Weapon = "Weapon",
 	SlotAttribute = "Slot",
 	SwayAttribute = "Sway",
 
 	Sheathed = "Sheathed", --@ Model inside the character holding every sheathed weapon
 	Prefix = "Sheathed", --@ Worn part names, followed by the weapon's, so nothing looking for the held weapon finds one
-	OffsetAttribute = "RigOffset", --@ On a tier's model: its offset from the rig's mesh, as in the hand
-	Limbs = { --@ Rig parts that are never the weapon
-		Head = true,
-		Torso = true,
-		["Left Arm"] = true,
-		["Right Arm"] = true,
-		["Left Leg"] = true,
-		["Right Leg"] = true,
-	},
-	Kept = { "SurfaceAppearance", "Bone", "DataModelMesh", "Decal" }, --@ Classes a sheathed copy keeps; nocked arrows, effects and joints go
 } :: Types.Config

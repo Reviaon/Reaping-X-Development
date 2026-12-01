@@ -1,12 +1,10 @@
 local CollectionService = game:GetService("CollectionService")
-local Debris = game:GetService("Debris")
 
+local Jloader = require("@game/ReplicatedStorage/JLoader")
 local AmmoService = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Combat/AmmoService")
 local ProjectileService = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Combat/ProjectileService")
 
 local Config = require("./Config")
-local Landing = require("./Landing")
-local Prompt = require("./Prompt")
 local Types = require("./Types")
 
 type Shot = Types.Shot
@@ -15,17 +13,6 @@ type Take = (player: Player) -> boolean
 local Pickups = {}
 
 local lying: { [Shot]: BasePart } = {}
-local random = Random.new()
-
-local function folder(): Instance
-	local found: Instance = workspace
-
-	for _, segment in Config.PickupFolder do
-		found = found:FindFirstChild(segment) or found
-	end
-
-	return found
-end
 
 function Pickups.Remove(shot: Shot)
 	local arrow = lying[shot]
@@ -52,15 +39,6 @@ local function lay(shot: Shot, take: Take, place: (arrow: BasePart) -> CFrame): 
 	arrow.CFrame = place(arrow)
 	arrow:SetAttribute(pickup.Shot, shot.Id)
 
-	Prompt.Offer(arrow, function(player: Player)
-		local character = player.Character
-		if shot.Taken or not character or lying[shot] ~= arrow or not Prompt.InReach(arrow, character) then return end
-		if not take(player) then return end
-
-		shot.Taken = true
-		Pickups.Remove(shot)
-	end)
-
 	lying[shot] = arrow
 
 	arrow.Destroying:Once(function()
@@ -70,21 +48,30 @@ local function lay(shot: Shot, take: Take, place: (arrow: BasePart) -> CFrame): 
 	end)
 
 	CollectionService:AddTag(arrow, pickup.Tag)
-	arrow.Parent = folder()
-	Debris:AddItem(arrow, Config.Lifetime)
+
+	Jloader.GetService("PickupService"):Offer(arrow, {
+		Kind = Config.Pickup,
+		Item = template.Name,
+		Lifetime = Config.Lifetime,
+
+		Give = function(player: Player): boolean
+			if shot.Taken or lying[shot] ~= arrow or not take(player) then return false end
+
+			shot.Taken = true
+
+			return true
+		end,
+	})
 
 	return arrow
 end
 
 function Pickups.Drop(shot: Shot, position: Vector3, take: Take)
-	local angle = random:NextNumber(0, 2 * math.pi)
-	local side = Vector3.new(math.cos(angle), 0, math.sin(angle))
-	local ground = Landing.Ground(position + side * random:NextNumber(0, Config.DropScatter))
+	local ground = Jloader.GetService("PickupService"):Ground(position, Config.DropScatter)
 	if not ground then return end
 
-	local across = side:Cross(ground.Normal)
-	local along = if across.Magnitude > 1e-3 then across.Unit else Vector3.xAxis
-	local centre = ground.Position + ground.Normal * Config.DropLift
+	local along = ground.LookVector
+	local centre = ground.Position + ground.UpVector * Config.DropLift
 
 	lay(shot, take, function(arrow: BasePart): CFrame
 		local half = math.max(arrow.Size.X, arrow.Size.Y, arrow.Size.Z) / 2

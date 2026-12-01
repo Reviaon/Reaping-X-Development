@@ -8,7 +8,7 @@
 	- **Landing:** `Track` follows each shot through the world (`Landing`) and leaves a real arrow where it lands (`Pickups`)
 	  - Each client drops its own copy of that arrow once the real one reaches it (`QuiverHandler`)
 	  - An arrow that hit a body (`Lodge`) falls to the ground beside them when they die, or after `LodgeTime`
-	- **Picking up** (`Prompt`): any living player wearing a quiver with room, not only the shooter
+	- **Picking up** goes through `PickupService`, as its `Arrow` kind: any living player wearing a quiver with room, not only the shooter
 ]]
 local Players = game:GetService("Players")
 
@@ -63,11 +63,15 @@ end
 local function take(player: Player): boolean
 	local pool, character = wornPool(player)
 	if not pool or not character or not living(character) then return false end
-	if GlobalFunctions.StatusService:IsHitYielded(character) or not Ammo.Add(pool) then return false end
+	if not Ammo.Add(pool) then return false end
 
 	show(character, pool)
 
 	return true
+end
+
+function QuiverService:Take(player: Player): boolean
+	return take(player)
 end
 
 function QuiverService:Loose(player: Player): (boolean, boolean)

@@ -38,13 +38,4 @@ function Landing.Find(shot: Types.Shot): (RaycastResult?, number)
 	return nil, t
 end
 
-function Landing.Ground(position: Vector3): RaycastResult?
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = ignored()
-	params.RespectCanCollide = true
-
-	return workspace:Raycast(position + Vector3.yAxis * Config.DropUp, Vector3.yAxis * -(Config.DropUp + Config.DropDepth), params)
-end
-
 return Landing

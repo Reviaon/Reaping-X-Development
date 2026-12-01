@@ -1,6 +1,6 @@
 --[[@
 	**SheatheService**: shows the weapons players carry but aren't holding, on their backs and legs
-	- **What shows:** a weapon in the backpack with a model in `Storage.Models.Sheathes` (`Config`), in its own tier's mesh (`Display`)
+	- **What shows:** a weapon in the backpack with a model in `Storage.Models.Sheathes` (`Config`), in its own tier's mesh (`WeaponModelService`)
 	  - Drawing it takes it off the body; putting it away hangs it back (`Rack`). Only what changed is rebuilt
 	- **Overlap is fine:** every weapon hangs in its authored place, through clothing, the quiver or each other
 	- **Sharing a place** (`Stowed`): two of the same weapon, or weapons naming the same `Slot`, take turns, and the one held last shows
