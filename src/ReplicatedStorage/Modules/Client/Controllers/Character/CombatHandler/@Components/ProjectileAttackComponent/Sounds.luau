@@ -57,13 +57,22 @@ function Sounds.Phase(character: Model?, projectile, phase: string, previous: st
 	end
 end
 
+function Sounds.Release(character: Model?, projectile)
+	local sounds = projectile and projectile.sounds
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+
+	if typeof(sounds) == "table" and root then
+		play(sounds.release, { Parent = root })
+	end
+end
+
 function Sounds.Impact(projectile, result: RaycastResult)
 	local sounds = projectile and projectile.sounds
 	local impact = typeof(sounds) == "table" and sounds.impact
 	if typeof(impact) ~= "table" or typeof(impact.path) ~= "string" then return end
 
-	local materials = if typeof(impact.materials) == "table" then impact.materials else {}
-	local kind = materials[result.Material] or impact.fallback
+	local materials = if typeof(impact.materials) == "table" then impact.materials else Config.Impact.Materials
+	local kind = materials[result.Material] or impact.fallback or Config.Impact.Fallback
 	if typeof(kind) ~= "string" then return end
 
 	play(`{impact.path}.{kind}`, { Position = result.Position })
