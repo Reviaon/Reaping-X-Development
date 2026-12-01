@@ -1,5 +1,3 @@
-local AmmoService = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Combat/AmmoService")
-
 local Config = require("./Config")
 local Weapon = require("./Weapon")
 local Aim = require("./Aim")
@@ -69,10 +67,12 @@ end
 
 local function release(controller, state, projectile)
 	state.released = true
-	state.nocked = false
 
 	Aim.Release(projectile)
+	Sounds.Release(controller.Character, projectile)
 	Shot.Fire(controller, state, projectile)
+
+	state.style.Loosed(controller, state)
 end
 
 function Cycle.StopTracks(state, fade: number)
@@ -92,8 +92,8 @@ function Cycle.Unwatch(state)
 end
 
 function Cycle.Enter(controller, state, phase: string)
-	local id, projectile = Weapon.Of(controller)
-	if not projectile then return end
+	local id, projectile = Weapon.Current(controller, state)
+	if not id or not projectile then return end
 
 	local fades = Config.Fades
 
@@ -109,6 +109,7 @@ function Cycle.Enter(controller, state, phase: string)
 		stopTrack(state, "reload", fades.Draw)
 		state.clipLength = play(controller, state, id, projectile, "draw", false, fades.Draw)
 		Aim.HoldFov(projectile, true)
+		Aim.HoldLock(projectile, true)
 	elseif phase == "Holding" then
 		play(controller, state, id, projectile, "hold", true, fades.Hold)
 		stopTrack(state, "draw", fades.Hold)
@@ -135,6 +136,8 @@ function Cycle.Finish(controller, state)
 	Cycle.StopTracks(state, Config.Fades.Stop)
 
 	state.phase = "Idle"
+	state.style = nil
+	state.kept = nil
 	state.settledAt = os.clock()
 	state.held = false
 	state.queued = false
@@ -147,6 +150,7 @@ function Cycle.Finish(controller, state)
 
 	state.savedAutoRotate = nil
 	Aim.HoldFov(nil, false)
+	Aim.HoldLock(nil, false)
 
 	if controller.Character then
 		controller.StatusService:RemoveStatus(controller.Character, Config.Status)
@@ -157,6 +161,14 @@ function Cycle.Finish(controller, state)
 	end
 
 	broadcast(controller, state)
+end
+
+function Cycle.Cancel(controller, state)
+	if state.phase == "Idle" then return end
+
+	state.style.Stopped(state)
+	Sounds.Cancel(controller.Character)
+	Cycle.Finish(controller, state)
 end
 
 function Cycle.Advance(controller, state, projectile)
@@ -172,21 +184,15 @@ function Cycle.Advance(controller, state, projectile)
 	if state.phase == "Drawing" then
 		Cycle.Enter(controller, state, if state.queued then "Firing" else "Holding")
 		state.queued = false
-	elseif state.phase == "Firing" then
-		if not state.released then
+	elseif state.phase == "Firing" or state.phase == "Reloading" then
+		if state.phase == "Firing" and not state.released then
 			release(controller, state, projectile)
 		end
 
-		if state.held and AmmoService.CanDraw(controller.Character) then
-			Cycle.Enter(controller, state, "Reloading")
-		else
-			Cycle.Finish(controller, state)
-		end
-	elseif state.phase == "Reloading" then
-		state.nocked = true
+		local nextPhase = state.style.Next(controller, state)
 
-		if state.held then
-			Cycle.Enter(controller, state, "Drawing")
+		if nextPhase then
+			Cycle.Enter(controller, state, nextPhase)
 		else
 			Cycle.Finish(controller, state)
 		end

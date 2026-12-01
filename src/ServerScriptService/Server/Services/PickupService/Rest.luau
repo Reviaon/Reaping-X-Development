@@ -36,7 +36,7 @@ function Rest.Bounds(instance: PVInstance): (CFrame, Vector3)
 	return instance:GetPivot(), Vector3.zero
 end
 
-function Rest.Lay(instance: PVInstance, surface: CFrame)
+function Rest.Still(instance: PVInstance)
 	if instance:IsA("BasePart") then
 		still(instance)
 	end
@@ -46,6 +46,10 @@ function Rest.Lay(instance: PVInstance, surface: CFrame)
 			still(part)
 		end
 	end
+end
+
+function Rest.Lay(instance: PVInstance, surface: CFrame)
+	Rest.Still(instance)
 
 	local bounds, size = Rest.Bounds(instance)
 	local up, look, thickness = axesOf(size)

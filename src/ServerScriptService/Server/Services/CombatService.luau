@@ -309,15 +309,18 @@ function CombatService:BroadcastHit(attacker: Model, victim: Model, weaponId: st
 end
 
 --@ The weapon's base damage, multiplied by the tier of what the attacker is holding. The tier is the
---@ attribute the server set on equip, so a client can't claim a better one.
-function CombatService:ApplyDamage(attacker: Model, victim: Model, weaponId: string, comboIndex: number): number
+--@ attribute the server set on equip, so a client can't claim a better one. A shot lands after its
+--@ attacker may have switched or thrown that weapon, so it brings its own Tier (and Damage) as `strike`.
+function CombatService:ApplyDamage(attacker: Model, victim: Model, weaponId: string, comboIndex: number, strike: { Tier: string?, Damage: number? }?): number
 	local weaponConfig = CombatConfig.WeaponConfig[weaponId]
 	local humanoid = victim:FindFirstChildOfClass("Humanoid")
 
 	if not weaponConfig or not humanoid then return 0 end
 
-	local tier = WeaponTiers.Tiers[attacker:GetAttribute(WeaponTiers.EquippedAttribute)]
-	local damage = CombatConfig:ResolveAttackTiming(nil, comboIndex, weaponConfig).damage * (tier and tier.Damage or 1)
+	local tierName = if strike then strike.Tier else attacker:GetAttribute(WeaponTiers.EquippedAttribute)
+	local tier = if tierName ~= nil then WeaponTiers.Tiers[tierName] else nil
+	local base = strike and strike.Damage or CombatConfig:ResolveAttackTiming(nil, comboIndex, weaponConfig).damage
+	local damage = base * (tier and tier.Damage or 1)
 
 	if damage > 0 then
 		humanoid:TakeDamage(damage)
@@ -326,10 +329,10 @@ function CombatService:ApplyDamage(attacker: Model, victim: Model, weaponId: str
 	return damage
 end
 
-function CombatService:LandHit(attacker: Model, victim: Model, profile, weaponId: string, comboIndex: number, except: Player?, contact, unblockable: boolean?)
+function CombatService:LandHit(attacker: Model, victim: Model, profile, weaponId: string, comboIndex: number, except: Player?, contact, unblockable: boolean?, strike: { Tier: string?, Damage: number? }?)
 	if not self:ApplyKnockback(attacker, victim, profile, weaponId, comboIndex, nil, unblockable) then return false end
 
-	local damage = self:ApplyDamage(attacker, victim, weaponId, comboIndex)
+	local damage = self:ApplyDamage(attacker, victim, weaponId, comboIndex, strike)
 
 	local recovery = self.Settings.RecoveryStatus
 

@@ -1,8 +1,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local AmmoService = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Combat/AmmoService")
-
 local Config = require("./Config")
 local Weapon = require("./Weapon")
 local Aim = require("./Aim")
@@ -60,8 +58,7 @@ local function victimOf(instance: Instance?): Model?
 	return if model and model:IsA("Model") then model else nil
 end
 
-local function muzzle(controller, arrow: BasePart, root: BasePart): Vector3
-	local tip = controller.ProjectileService.Tip(arrow).Position
+local function clear(controller, root: BasePart, tip: Vector3): Vector3
 	local from = root.Position + Vector3.yAxis * Config.FallbackOriginHeight
 	local reach = tip - from
 	if reach.Magnitude < Config.MinShotDistance then return tip end
@@ -71,14 +68,25 @@ local function muzzle(controller, arrow: BasePart, root: BasePart): Vector3
 	return if result then result.Position - reach.Unit * Config.MuzzleSkin else tip
 end
 
+local function originOf(controller, state, projectile, root: BasePart): Vector3
+	if typeof(projectile.from) == "Vector3" then
+		local shoulder = Vector3.yAxis * Config.Pitch.ShoulderHeight
+		local pitched = CFrame.Angles(state.armPitch or 0, 0, 0) * (projectile.from - shoulder) + shoulder
+
+		return clear(controller, root, root.CFrame * pitched)
+	end
+
+	local arrow = Nock.Arrow(state, projectile)
+	if arrow then return clear(controller, root, controller.ProjectileService.Tip(arrow).Position) end
+
+	return root.Position + Vector3.yAxis * Config.FallbackOriginHeight
+end
+
 function Shot.Build(controller, state, projectile)
 	local root = controller.HumanoidRootPart
 	if not root then return nil end
 
-	local arrow = Nock.Arrow(state, projectile)
-	local origin = if arrow
-		then muzzle(controller, arrow, root)
-		else root.Position + Vector3.yAxis * Config.FallbackOriginHeight
+	local origin = originOf(controller, state, projectile, root)
 
 	local direction = (state.aimPoint or Aim.Point(controller, projectile)) - origin
 
@@ -98,7 +106,7 @@ function Shot.Fire(controller, state, projectile)
 	local id = shotCounter
 	local relay = controller.RangedRelay
 
-	shot.Id = AmmoService.ShotId(Players.LocalPlayer, id)
+	shot.Id = controller.ProjectileService.ShotId(Players.LocalPlayer, id)
 	state.lastShot = shot
 
 	if relay then
@@ -118,15 +126,19 @@ function Shot.Fire(controller, state, projectile)
 	})
 end
 
-function Shot.Observe(controller, shooter, weaponId, origin, direction, firedAt, id)
+function Shot.Observe(controller, shooter, weaponId, origin, direction, firedAt, id, tier)
 	if shooter == controller.Character then return end
 	if typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3" or typeof(firedAt) ~= "number" then return end
 
 	local config = controller.CombatConfig
-	local data = config and typeof(weaponId) == "string" and config.WeaponConfig[weaponId]
-	if not data or not data.projectile then return end
+	local projectile = config and config:ResolveRanged(weaponId)
+	if not projectile then return end
 
-	local shot = controller.ProjectileService.NewShot(origin, direction, data.projectile, if typeof(shooter) == "Instance" then shooter else nil)
+	local thrower = if typeof(shooter) == "Instance" then shooter else nil
+	local shot = controller.ProjectileService.NewShot(origin, direction, projectile, thrower, if typeof(tier) == "string" then tier else nil)
+
+	Sounds.Release(thrower, projectile)
+
 	shot.FiredAt = firedAt
 	shot.Id = if typeof(id) == "string" then id else nil
 
@@ -134,7 +146,7 @@ function Shot.Observe(controller, shooter, weaponId, origin, direction, firedAt,
 		elapsed = math.clamp(workspace:GetServerTimeNow() - firedAt, 0, Config.MaxCatchUp),
 		onHit = function(result: RaycastResult)
 			if not victimOf(result.Instance) then
-				spawnObstacle(data.projectile, result)
+				spawnObstacle(projectile, result)
 			end
 		end,
 	})

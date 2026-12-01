@@ -22,9 +22,27 @@ end
 function Weapon.Of(controller)
 	local config = controller.CombatConfig
 	local id = config and config:ResolveEquippedWeapon(controller)
-	local data = id and config.WeaponConfig[id]
+	if not id then return nil, nil, nil end
 
-	return id, data and data.projectile
+	return id, config:ResolveRanged(id)
+end
+
+function Weapon.Keep(controller, state)
+	local id, settings = Weapon.Of(controller)
+
+	if settings then
+		state.kept = { Id = id, Settings = settings }
+	end
+end
+
+function Weapon.Current(controller, state)
+	local id, settings = Weapon.Of(controller)
+
+	if not id and state.kept then
+		return state.kept.Id, state.kept.Settings
+	end
+
+	return id, settings
 end
 
 function Weapon.Start(projectile, key: string): number

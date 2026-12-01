@@ -1,20 +1,36 @@
+--[[@
+	**Projectile attack**: everything players launch, from drawing the bow to throwing a weapon
+	- **Styles** (`Styles/<Style>`) own the controls and what happens after a launch; the weapon's settings pick one (`CombatConfig:ResolveRanged`)
+	- **Shared by every style:** the phases and their clips (`Cycle`), aiming (`Aim`, `Line`), the shot itself (`Shot`), its sounds (`Sounds`), and other players' aiming (`Observe`)
+	- **Buttons** all come through `Press`, `Release` and `Poll`
+	  - `Press` returns whether this component used the click; if not, it does what it normally does
+	  - `Release` returns whether that was only a tap, which the button's normal action should have
+]]
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local AmmoService = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Combat/AmmoService")
 
 local Config = require("@self/Config")
+local Types = require("@self/Types")
 local Weapon = require("@self/Weapon")
 local Cycle = require("@self/Cycle")
 local Aim = require("@self/Aim")
+local Hand = require("@self/Hand")
 local Nock = require("@self/Nock")
 local Quiver = require("@self/Quiver")
 local Shot = require("@self/Shot")
 local Observe = require("@self/Observe")
 local Line = require("@self/Line")
-local Sounds = require("@self/Sounds")
 
 local ProjectileAttackComponent = {}
+
+local styles: { [string]: Types.Style } = {}
+
+for _, module in script:WaitForChild("Styles"):GetChildren() do
+	if module:IsA("ModuleScript") then
+		styles[module.Name] = require(module) :: any
+	end
+end
 
 local function stateOf(controller)
 	local state = controller:Scope(Config.Scope)
@@ -30,9 +46,14 @@ local function stateOf(controller)
 	return state
 end
 
+local function heldStyle(controller): Types.Style?
+	local _, _, name = Weapon.Of(controller)
+	return if name then styles[name] else nil
+end
+
 local function step(controller, dt: number)
 	local state = stateOf(controller)
-	local _, projectile = Weapon.Of(controller)
+	local _, projectile = Weapon.Current(controller, state)
 
 	if state.phase ~= "Idle" then
 		if not projectile or Weapon.Cancelled(controller) then
@@ -40,11 +61,11 @@ local function step(controller, dt: number)
 			return
 		end
 
-		if state.held and not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
-			ProjectileAttackComponent:Release(controller)
-		end
+		state.style.Step(controller, state)
 
-		Cycle.Advance(controller, state, projectile)
+		if state.phase ~= "Idle" then
+			Cycle.Advance(controller, state, projectile)
+		end
 	end
 
 	if state.phase == "Idle" and os.clock() - (state.settledAt or 0) > Config.NockSettle then
@@ -58,6 +79,7 @@ local function step(controller, dt: number)
 		Quiver.Return(state)
 	end
 
+	Hand.Update(state)
 	Observe.Step(controller, dt)
 end
 
@@ -65,7 +87,7 @@ local function aimStep(controller, state, dt: number)
 	local Character = controller.Character
 	if not Character then return end
 
-	local _, projectile = Weapon.Of(controller)
+	local _, projectile = Weapon.Current(controller, state)
 	local active = state.phase ~= "Idle" and projectile ~= nil
 
 	if active then
@@ -90,70 +112,63 @@ function ProjectileAttackComponent:ObserveShot(controller, ...)
 	Shot.Observe(controller, ...)
 end
 
-function ProjectileAttackComponent:CanActivate(controller, _combatState): boolean
-	if not controller.Character then return false end
-
-	local _, projectile = Weapon.Of(controller)
+function ProjectileAttackComponent:Press(controller, button: Types.Button, begin: Types.Begin): boolean
 	local state = stateOf(controller)
+	local style = state.style or heldStyle(controller)
 
-	if not projectile or state.blocked then return false end
-	if not state.nocked and not AmmoService.CanDraw(controller.Character) then return false end
+	return style ~= nil and style.Press(controller, state, button, begin)
+end
+
+function ProjectileAttackComponent:Release(controller, button: Types.Button): boolean
+	local state = stateOf(controller)
+	local tapped = false
+
+	for _, style in styles do
+		if style.Release(controller, state, button) then
+			tapped = true
+		end
+	end
+
+	return tapped
+end
+
+function ProjectileAttackComponent:Poll(controller, begin: Types.Begin)
+	local style = heldStyle(controller)
+
+	if style and style.Poll then
+		style.Poll(controller, stateOf(controller), begin)
+	end
+end
+
+function ProjectileAttackComponent:Thrown(controller): boolean
+	return stateOf(controller).kept ~= nil
+end
+
+function ProjectileAttackComponent:CanActivate(controller, _combatState): boolean
+	local state = stateOf(controller)
+	local style = heldStyle(controller)
+
+	if not controller.Character or not style or state.phase ~= "Idle" then return false end
+	if not style.Ready(controller, state) then return false end
 
 	return not Weapon.Cancelled(controller)
 end
 
 function ProjectileAttackComponent:Activate(controller, combatState)
-	ProjectileAttackComponent:Press(controller, combatState)
-end
-
-function ProjectileAttackComponent:Press(controller, combatState)
 	local state = stateOf(controller)
+	local style = heldStyle(controller)
+	if not style or state.phase ~= "Idle" then return end
 
-	state.held = true
-	state.combat = combatState or state.combat
-
-	if state.phase ~= "Idle" then return end
-
+	state.style = style
+	state.combat = combatState
 	state.savedAutoRotate = controller.Humanoid and controller.Humanoid.AutoRotate
+
 	controller.StatusService:SetStatus(controller.Character, Config.Status, true)
-	Cycle.Enter(controller, state, if state.nocked then "Drawing" else "Reloading")
-end
-
-function ProjectileAttackComponent:Release(controller, _combatState)
-	local state = stateOf(controller)
-
-	state.held = false
-	state.blocked = false
-
-	if state.phase == "Drawing" then
-		state.queued = true
-	elseif state.phase == "Holding" then
-		Cycle.Enter(controller, state, "Firing")
-	end
+	Cycle.Enter(controller, state, style.Start(state))
 end
 
 function ProjectileAttackComponent:Deactivate(controller, _combatState)
-	local state = stateOf(controller)
-	if state.phase == "Idle" then return end
-
-	if state.phase == "Firing" and not state.released then
-		state.nocked = true
-	elseif state.phase == "Reloading" then
-		state.nocked = false
-	end
-
-	Sounds.Cancel(controller.Character)
-	Cycle.Finish(controller, state)
-end
-
-function ProjectileAttackComponent:Cancel(controller, combatState): boolean
-	local state = stateOf(controller)
-	if state.phase == "Idle" then return false end
-
-	state.blocked = state.held
-	ProjectileAttackComponent:Deactivate(controller, combatState)
-
-	return true
+	Cycle.Cancel(controller, stateOf(controller))
 end
 
 function ProjectileAttackComponent:Init(controller)
@@ -189,16 +204,22 @@ function ProjectileAttackComponent.Reset(controller)
 
 	Nock.Reset(state)
 	Quiver.Return(state)
+	Hand.Reset(state)
 	Line.Destroy(state)
 	Aim.RestoreArms(state)
 	Aim.HoldFov(nil, false)
+	Aim.HoldLock(nil, false)
 
 	state.phase = "Idle"
+	state.style = nil
+	state.kept = nil
 	state.settledAt = nil
 	state.nocked = true
 	state.held = false
 	state.blocked = false
 	state.queued = false
+	state.wanted = nil
+	state.fresh = false
 	state.combat = nil
 end
 

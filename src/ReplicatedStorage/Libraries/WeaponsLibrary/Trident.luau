@@ -43,4 +43,10 @@ return{
 		max_targets = -1,
 		effect = "BladeHit", --@ Impact particle under CombatVFX.Hit
 	},
+
+	throw = { --@ Hold right click to aim, left click to throw; everything left out comes from `Defaults.Throw`
+		damage = 22,
+		speed = 120,
+		gravity = 0.5,
+	},
 }

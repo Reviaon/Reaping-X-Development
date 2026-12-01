@@ -72,6 +72,7 @@ heldFov.Speed = DynamicLibrary.HoldFovSpeed
 heldFov.Damper = 1
 
 local fovHolds = {}
+local lockHolds: { [any]: boolean? } = {}
 
 local kickToken = 0
 
@@ -116,6 +117,14 @@ local inputActions = {
 function CameraHandler:Init()
 	InputHandler.Init();
 	InputHandler.BindInput(inputActions, inputConnections, ClientController);
+end
+
+local function applyLock()
+	local locked = shiftLockEnabled or next(lockHolds) ~= nil
+
+	UserInputService.MouseBehavior = locked and Enum.MouseBehavior.LockCenter or Enum.MouseBehavior.Default
+	CameraHandler.cameraOffsetSpring.Speed = locked and TRANSITION_IN_SPEED or TRANSITION_OUT_SPEED
+	CameraHandler.cameraOffsetSpring.Target = locked and SHIFT_LOCK_OFFSET or Vector3.zero
 end
 
 local originCache = nil
@@ -256,6 +265,8 @@ function CameraHandler:Cleanup(controller)
 	kickToken += 1
 
 	table.clear(fovHolds)
+	table.clear(lockHolds)
+	applyLock()
 
 	for _, spring in { punchFov, punchRoll, sceneFov, swayRoll, kickFov, heldFov } do
 		spring.Target = 0
@@ -335,6 +346,15 @@ function CameraHandler:HoldFov(key: any, fov: number?)
 	end
 
 	heldFov.Target = total
+end
+
+--@ ShiftLock's view without ShiftLock itself: while anything holds it, the mouse turns the camera
+--@ from the middle of the screen. Letting go goes back to whatever ShiftLock was.
+function CameraHandler:HoldLock(key: any, held: boolean)
+	if (lockHolds[key] == true) == held then return end
+
+	lockHolds[key] = if held then true else nil
+	applyLock()
 end
 
 function CameraHandler:Kick(name: string)
@@ -417,9 +437,7 @@ function CameraHandler:ToggleShiftLock(state, controller)
 	if state and not (Humanoid and HumanoidRootPart) then return end
 
 	shiftLockEnabled = state
-	UserInputService.MouseBehavior = state and Enum.MouseBehavior.LockCenter or Enum.MouseBehavior.Default
-	CameraHandler.cameraOffsetSpring.Speed = state and TRANSITION_IN_SPEED or TRANSITION_OUT_SPEED
-	CameraHandler.cameraOffsetSpring.Target = state and SHIFT_LOCK_OFFSET or Vector3.zero
+	applyLock()
 
 	if state then
 		controller.StatusService:SetStatus(Character, 
@@ -548,6 +566,11 @@ end
 function CameraHandler:UpdateCamera(DeltaTime, controller)
 	if not (Camera and controller.Character) then
 		return
+	end
+
+	--@ Roblox's camera freezes the cursor where it is on every frame right click is held
+	if next(lockHolds) ~= nil then
+		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 	end
 
 	local drift = Vector3.zero

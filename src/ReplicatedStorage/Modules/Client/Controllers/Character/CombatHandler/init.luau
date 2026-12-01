@@ -78,11 +78,9 @@ local inputActions = {
 		[Enum.UserInputType.MouseButton2] = {
 			canHold = false,
 			action = function(controller)
-				if CombatHandler:CancelProjectile(controller) then return end
+				if CombatHandler:PressRanged(controller, Enum.UserInputType.MouseButton2) then return end
 
-				if controller and controller.StatusService:CheckStatuses(controller.Character, { ShiftLock = true }) then 
-					CombatHandler:TryPush(controller)
-				end
+				CombatHandler:TryShove(controller)
 			end,
 		},
 		[Enum.KeyCode.R] = {
@@ -103,7 +101,15 @@ local inputActions = {
 		[Enum.UserInputType.MouseButton1] = {
 			canHold = false,
 			action = function(controller)
-				CombatHandler:ReleaseProjectile(controller)
+				CombatHandler:ReleaseRanged(controller, Enum.UserInputType.MouseButton1)
+			end,
+		},
+		[Enum.UserInputType.MouseButton2] = {
+			canHold = false,
+			action = function(controller)
+				if CombatHandler:ReleaseRanged(controller, Enum.UserInputType.MouseButton2) then
+					CombatHandler:TryShove(controller)
+				end
 			end,
 		},
 		[Enum.KeyCode.F] = {
@@ -188,6 +194,7 @@ function CombatHandler:InitCharacter(controller)
 	CombatHandler.Trove:Connect(RunService.Heartbeat, function()
 		CombatHandler:UpdateComboTimeout(controller)
 		CombatHandler:ConsumeQueuedBranch(controller)
+		CombatHandler:PollRanged(controller)
 	end)
 
 	CombatHandler.Trove:Connect(Character.AncestryChanged, function()
@@ -225,8 +232,11 @@ function CombatHandler:InitCharacter(controller)
 	end)
 
 	CombatConfig:WeaponListener(controller, CombatHandler.Trove, function(weaponId)
-		if controller.StatusService:CheckStatuses(Character, { IsAttacking = true })
-			or CombatHandler:StateFor(controller).CurrentBranch == "Projectile" then
+		local ranged = CombatHandler.components["ProjectileAttackComponent"]
+		local threw = weaponId == CombatConfig.DefaultWeapon and ranged ~= nil and ranged:Thrown(controller)
+
+		if not threw and (controller.StatusService:CheckStatuses(Character, { IsAttacking = true })
+			or CombatHandler:StateFor(controller).CurrentBranch == "Projectile") then
 			CombatHandler:Interrupt(controller)
 		end
 
@@ -245,39 +255,38 @@ function CombatHandler:InitCharacter(controller)
 end
 
 function CombatHandler:TryLightAttack(controller)
-	if CombatConfig:ResolveWeaponConfig(controller).projectile then
-		CombatHandler:TryProjectile(controller)
-		return
-	end
+	if CombatHandler:PressRanged(controller, Enum.UserInputType.MouseButton1) then return end
 
 	CombatHandler:TryAttackBranch(controller, "Light")
 end
 
-function CombatHandler:TryProjectile(controller)
-	local state = CombatHandler:StateFor(controller)
+function CombatHandler:PressRanged(controller, button: Enum.UserInputType): boolean
 	local component = CombatHandler.components["ProjectileAttackComponent"]
 
-	if component and state.CurrentBranch == "Projectile" then
-		component:Press(controller, state)
-		return
-	end
-
-	CombatHandler:TryAttackBranch(controller, "Projectile")
+	return component ~= nil and component:Press(controller, button, function()
+		CombatHandler:TryAttackBranch(controller, "Projectile")
+	end)
 end
 
-function CombatHandler:ReleaseProjectile(controller)
+function CombatHandler:ReleaseRanged(controller, button: Enum.UserInputType): boolean
 	local component = CombatHandler.components["ProjectileAttackComponent"]
 
-	if component then
-		component:Release(controller, CombatHandler:StateFor(controller))
-	end
+	return component ~= nil and component:Release(controller, button)
 end
 
-function CombatHandler:CancelProjectile(controller): boolean
-	local state = CombatHandler:StateFor(controller)
+function CombatHandler:PollRanged(controller)
 	local component = CombatHandler.components["ProjectileAttackComponent"]
+	if not component then return end
 
-	return component ~= nil and state.CurrentBranch == "Projectile" and component:Cancel(controller, state)
+	component:Poll(controller, function()
+		CombatHandler:TryAttackBranch(controller, "Projectile")
+	end)
+end
+
+function CombatHandler:TryShove(controller)
+	if controller and controller.StatusService:CheckStatuses(controller.Character, { ShiftLock = true }) then
+		CombatHandler:TryPush(controller)
+	end
 end
 
 function CombatHandler:TryHeavyAttack(controller)

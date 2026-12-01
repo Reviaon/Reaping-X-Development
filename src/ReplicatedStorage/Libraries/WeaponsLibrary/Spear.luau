@@ -55,4 +55,10 @@ return{
 			[3] = { size = Vector3.new(6, 4.5, 8.5), offset = Vector3.new(0, 0, -4.75) },
 		},
 	},
+
+	throw = { --@ Hold right click to aim, left click to throw; everything left out comes from `Defaults.Throw`
+		damage = 18,
+		speed = 140,
+		gravity = 0.4,
+	},
 }

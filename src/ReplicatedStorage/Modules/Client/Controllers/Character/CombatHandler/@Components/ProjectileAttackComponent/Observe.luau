@@ -48,8 +48,7 @@ function Observe.Step(controller, dt: number)
 
 		local phase = character:GetAttribute("ProjectileState")
 		local id = character:GetAttribute("EquippedWeapon")
-		local data = typeof(phase) == "string" and typeof(id) == "string" and config.WeaponConfig[id]
-		local projectile = data and data.projectile
+		local projectile = if typeof(phase) == "string" then config:ResolveRanged(id) else nil
 		local view = views[character]
 
 		if not projectile then

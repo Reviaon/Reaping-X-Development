@@ -3,6 +3,7 @@ return {
 	Status = "IsAiming",
 	Priority = Enum.AnimationPriority.Action3,
 	CancelOn = { IsBlocking = true, IsRagdolled = true, IsDiving = true },
+	RigPart = "RigPart", --@ Attribute the server puts on a held weapon's parts
 	NockWeld = "@NockWeld",
 	Grip = "Grip", --@ Attachment on an arrow whose frame the nock points and clips place; without one, the arrow's own centre
 	NockSettle = 1, --@ Seconds idle before the server's word on whether an arrow is on the string replaces this client's
@@ -46,13 +47,33 @@ return {
 	SoundFreshness = 0.5, --@ Seconds old another archer's phase change may be and still play its sound
 	SoundCancelFade = 0.08, --@ Fade on a draw or reload sound cut short by a cancel, or the draw sound by the string's release
 
+	Impact = { --@ Which impact sound each material makes, unless a weapon lists its own
+		Fallback = "Rock", --@ Kind for any material not listed
+		Materials = {
+			[Enum.Material.Wood] = "Wood",
+			[Enum.Material.WoodPlanks] = "Wood",
+			[Enum.Material.Sand] = "Sand",
+			[Enum.Material.Grass] = "Sand",
+			[Enum.Material.LeafyGrass] = "Sand",
+			[Enum.Material.Ground] = "Sand",
+			[Enum.Material.Mud] = "Sand",
+			[Enum.Material.Snow] = "Sand",
+			[Enum.Material.Salt] = "Sand",
+		},
+	},
+
+	Throw = {
+		Tap = 0.15, --@ With ShiftLock on, seconds right click is held before the windup starts; let go sooner and it's a push or tackle
+		Confirm = 1.5, --@ Seconds a thrown weapon stays hidden in the hand while the server takes it, before it counts as refused
+	},
+
 	Facing = {
 		Step = "ProjectileFacing",
 		Priority = Enum.RenderPriority.Camera.Value + 3,
 		MinDistance = 0.05,
 	},
 
-	FovKey = "ProjectileAim",
+	AimKey = "ProjectileAim", --@ What this component's camera holds are named
 
 	Pitch = {
 		ShoulderHeight = 0.5,

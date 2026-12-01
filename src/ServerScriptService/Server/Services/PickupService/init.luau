@@ -2,6 +2,7 @@
 	**PickupService**: anything lying in the world that a player can pick up
 	- **Offer** puts a prompt on something already in place (a landed arrow)
 	- **Place** builds an item of a kind and lays it on a surface; **Drop** lays it on the ground near a point
+	- **Make**, **Lay** and **Still** are its steps on their own, for anything that places an item itself (`LandingService`)
 	- **Spots** are parts tagged `PickupSpot` in the place, each filled with the pickup its attributes name (`Spots`)
 	- **Kinds** (`Kinds/<Kind>`) build an item and hand it over; `Libraries/PickupLibrary/<Kind>` (optional) says who may take it. A new kind is a new module, no change here
 	- **Taking** (`Offers`): the first player allowed to, in reach and not stunned or held gets it, once. `Taken` fires with the player and the offer
@@ -24,7 +25,7 @@ function PickupService:Offer(instance: PVInstance, offer: Types.Offer): boolean
 	return Offers.Put(instance, offer)
 end
 
-function PickupService:Place(kind: string, item: string, surface: CFrame, details: Types.Details?, lifetime: number?): PVInstance?
+function PickupService:Make(kind: string, item: string, details: Types.Details?): Types.Made?
 	local maker = Registry.Find(kind)
 
 	if not maker then
@@ -36,8 +37,22 @@ function PickupService:Place(kind: string, item: string, surface: CFrame, detail
 
 	if not made then
 		warn(`[PickupService] "{kind}" has no item "{item}"`)
-		return nil
 	end
+
+	return made
+end
+
+function PickupService:Lay(instance: PVInstance, surface: CFrame)
+	Rest.Lay(instance, surface)
+end
+
+function PickupService:Still(instance: PVInstance)
+	Rest.Still(instance)
+end
+
+function PickupService:Place(kind: string, item: string, surface: CFrame, details: Types.Details?, lifetime: number?): PVInstance?
+	local made = self:Make(kind, item, details)
+	if not made then return nil end
 
 	Rest.Lay(made.Instance, surface)
 

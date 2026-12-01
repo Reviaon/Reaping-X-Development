@@ -3,6 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local WeaponsLibrary = ReplicatedStorage:WaitForChild("Libraries"):WaitForChild("WeaponsLibrary")
 
 local Defaults = require("@self/Defaults")
+local Ranged = require("@self/Ranged")
 local Scaling = require("@self/Scaling")
 local Schema = require("@self/Schema")
 
@@ -23,6 +24,7 @@ local function BuildWeaponConfig()
 		end
 
 		Schema.Validate(module.Name, data)
+		Ranged.Prepare(module.Name, data)
 		config[module.Name] = data
 	end
 
@@ -154,6 +156,10 @@ function CombatConfig:ResolveWeaponConfig(controller)
 	local weaponId = self:ResolveWeaponId(controller)
 
 	return self.WeaponConfig[weaponId] or {}
+end
+
+function CombatConfig:ResolveRanged(weaponId: any): ({ [string]: any }?, string?)
+	return Ranged.Of(if typeof(weaponId) == "string" then self.WeaponConfig[weaponId] else nil)
 end
 
 function CombatConfig:ResolveWeaponVisuals(weaponId: string): string?

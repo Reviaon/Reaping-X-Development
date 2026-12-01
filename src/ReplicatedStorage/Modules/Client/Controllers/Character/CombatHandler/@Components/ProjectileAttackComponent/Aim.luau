@@ -25,7 +25,15 @@ function Aim.HoldFov(projectile, held: boolean)
 	local handler = camera()
 	if not handler or typeof(handler.HoldFov) ~= "function" then return end
 
-	handler:HoldFov(Config.FovKey, if held and typeof(projectile.aim_fov) == "number" then projectile.aim_fov else nil)
+	handler:HoldFov(Config.AimKey, if held and typeof(projectile.aim_fov) == "number" then projectile.aim_fov else nil)
+end
+
+function Aim.HoldLock(projectile, held: boolean)
+	local handler = camera()
+
+	if handler then
+		handler:HoldLock(Config.AimKey, held and projectile.aim_lock == true)
+	end
 end
 
 function Aim.Release(projectile)
@@ -40,8 +48,8 @@ end
 
 function Aim.Point(controller, projectile): Vector3
 	local view = workspace.CurrentCamera
-	local mouse = UserInputService:GetMouseLocation()
-	local ray = view:ViewportPointToRay(mouse.X, mouse.Y)
+	local from = if projectile.aim_lock then view.ViewportSize / 2 else UserInputService:GetMouseLocation()
+	local ray = view:ViewportPointToRay(from.X, from.Y)
 	local range = if typeof(projectile.max_range) == "number" then projectile.max_range else Config.FallbackRange
 
 	local ignore = { controller.Character }

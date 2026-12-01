@@ -45,6 +45,7 @@ local Libraries = ReplicatedStorage:WaitForChild("Libraries")
 
 local AttributesLibrary = require(Libraries.CharacterLibrary.AttributesLibrary)
 local WeaponTiers = require(Libraries:WaitForChild("TierLibrary"):WaitForChild("WeaponTiers"))
+local ResolveTier = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/WeaponModelService/Tiers").Resolve
 
 --@ WeaponsLibrary is a FOLDER of one ModuleScript per weapon, not a single table.
 --@ The module NAME is the weapon id and must match the Tool's name exactly.
@@ -53,7 +54,6 @@ local WeaponsLibrary = Libraries:WaitForChild("WeaponsLibrary")
 local Storage = ReplicatedStorage.Storage
 local Other = Storage.Other
 local Models = Storage.Models
-local Weapons = Models.Weapons
 local RigParts = Models.RigParts
 local Rigs = Storage.Rigs
 
@@ -76,31 +76,6 @@ local function GetWeaponData(WeaponName : string)
 	end
 
 	return Data
-end
-
---@ The tier a weapon ends up as, and the model that tier swaps onto the rig (nil for the rig's own
---@ mesh). A tier the weapon has no model for falls back to the default, then to the rig's own.
-local function ResolveTier(WeaponName : string, Requested : string?)
-	local Folder = Weapons:FindFirstChild(WeaponName)
-	local Candidates = { WeaponTiers.Default }
-
-	if typeof(Requested) == "string" then
-		table.insert(Candidates, 1, Requested)
-	end
-
-	for _, Tier in Candidates do
-		if not WeaponTiers.Tiers[Tier] then continue end
-
-		local Model = Folder and Folder:FindFirstChild(Tier)
-
-		if Model and Model:IsA("BasePart") then
-			return Tier, Model
-		end
-
-		if Tier == WeaponTiers.Native then return Tier, nil end
-	end
-
-	return WeaponTiers.Native, nil
 end
 
 --========================================================================

@@ -51,7 +51,15 @@ local function idlePriority(weapon): Enum.AnimationPriority
 	return ok and priority or IDLE_PRIORITY
 end
 
-local function shouldIdle(controller, weapon): boolean
+local function pausedByAim(controller, equipped: string): boolean
+	local ranged = controller.CombatConfig:ResolveRanged(equipped)
+
+	return ranged ~= nil
+		and ranged.pause_idle == true
+		and controller.StatusService:CheckStatuses(controller.Character, { IsAiming = true })
+end
+
+local function shouldIdle(controller, equipped: string, weapon): boolean
 	local Character = controller.Character
 	local Humanoid = controller.Humanoid
 
@@ -69,6 +77,8 @@ local function shouldIdle(controller, weapon): boolean
 		end
 	end
 
+	if pausedByAim(controller, equipped) then return false end
+
 	return not controller.PairSceneService.IsInScene(Character)
 end
 
@@ -78,7 +88,7 @@ local function update(controller)
 	local equipped = config and config:ResolveEquippedWeapon(controller)
 	local weapon = equipped and config.WeaponConfig[equipped]
 
-	if not equipped or not shouldIdle(controller, weapon) then
+	if not equipped or not shouldIdle(controller, equipped, weapon) then
 		stopIdle(controller)
 		return
 	end

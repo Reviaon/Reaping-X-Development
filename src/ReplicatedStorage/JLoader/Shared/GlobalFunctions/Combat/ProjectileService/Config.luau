@@ -7,7 +7,12 @@ return {
 
 	Stick = {
 		Time = 10,
-		Depth = 0.8,
+		Depth = 0.8, --@ Studs the tip sinks in, unless the shot's settings give a `stick_depth`
+	},
+
+	Landed = { --@ On the real thing the server leaves where a shot lands, so each client drops its own copy
+		Tag = "LandedShot",
+		Shot = "ShotId",
 	},
 
 	PoolSize = 12,

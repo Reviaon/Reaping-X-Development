@@ -22,6 +22,7 @@ Schema.Weapon = {
 	idle_while_moving = "boolean",
 	idle_priority = "string",
 	projectile = "table",
+	throw = "table",
 }
 
 Schema.Projectile = {
@@ -43,12 +44,23 @@ Schema.Projectile = {
 	markers = "table",
 	obstacle_effect = "string",
 	aim_fov = "number",
+	aim_lock = "boolean",
+	pause_idle = "boolean",
 	release_shake = "string",
 	sever_carry = "number",
 	unblockable = "boolean",
 	arm_pitch = "table",
 	aim_line = "string",
+	stick_depth = "number",
 }
+
+Schema.Throw = table.clone(Schema.Projectile)
+Schema.Throw.nock = nil
+Schema.Throw.model = nil
+Schema.Throw.quiver = nil
+Schema.Throw.from = "Vector3"
+Schema.Throw.damage = "number"
+Schema.Throw.lodge_time = "number"
 
 Schema.ProjectileArmPitch = {
 	joints = "table",
@@ -86,6 +98,7 @@ Schema.ProjectileSounds = {
 	reload = "string",
 	quick = "string",
 	charged = "string",
+	release = "string",
 	impact = "table",
 }
 
@@ -246,6 +259,51 @@ local function validateEntries(weapon: string, label: string, entries, schema)
 	end
 end
 
+local function validateRanged(weapon: string, label: string, ranged, schema)
+	validateShape(weapon, label, ranged, schema)
+
+	if typeof(ranged.animations) == "table" then
+		validateShape(weapon, `{label}animations.`, ranged.animations, Schema.ProjectileAnimations)
+	end
+
+	if typeof(ranged.starts) == "table" then
+		validateShape(weapon, `{label}starts.`, ranged.starts, Schema.ProjectileStarts)
+	end
+
+	if typeof(ranged.speeds) == "table" then
+		validateShape(weapon, `{label}speeds.`, ranged.speeds, Schema.ProjectileStarts)
+	end
+
+	local sounds = ranged.sounds
+	if typeof(sounds) == "table" then
+		validateShape(weapon, `{label}sounds.`, sounds, Schema.ProjectileSounds)
+
+		if typeof(sounds.impact) == "table" then
+			validateShape(weapon, `{label}sounds.impact.`, sounds.impact, Schema.ProjectileImpact)
+		end
+	end
+
+	if typeof(ranged.nock) == "table" then
+		validateShape(weapon, `{label}nock.`, ranged.nock, Schema.ProjectileNock)
+	end
+
+	if typeof(ranged.arm_pitch) == "table" then
+		validateShape(weapon, `{label}arm_pitch.`, ranged.arm_pitch, Schema.ProjectileArmPitch)
+	end
+
+	if typeof(ranged.tiers) == "table" then
+		for tier, entry in ranged.tiers do
+			if typeof(entry) == "table" then
+				validateShape(weapon, `{label}tiers.{tier}.`, entry, Schema.ProjectileTier)
+			end
+		end
+	end
+
+	if typeof(ranged.markers) == "table" then
+		validateShape(weapon, `{label}markers.`, ranged.markers, Schema.ProjectileMarkers)
+	end
+end
+
 function Schema.Validate(weapon: string, data)
 	if typeof(data) ~= "table" then
 		warn(`[CombatConfig] Weapon module "{weapon}" did not return a table.`)
@@ -285,50 +343,16 @@ function Schema.Validate(weapon: string, data)
 		warn(`[CombatConfig] {weapon}.idle_priority "{data.idle_priority}" is not an AnimationPriority.`)
 	end
 
-	local projectile = data.projectile
-	if typeof(projectile) == "table" then
-		validateShape(weapon, "projectile.", projectile, Schema.Projectile)
+	if typeof(data.projectile) == "table" then
+		validateRanged(weapon, "projectile.", data.projectile, Schema.Projectile)
+	end
 
-		if typeof(projectile.animations) == "table" then
-			validateShape(weapon, "projectile.animations.", projectile.animations, Schema.ProjectileAnimations)
-		end
+	if typeof(data.throw) == "table" then
+		validateRanged(weapon, "throw.", data.throw, Schema.Throw)
+	end
 
-		if typeof(projectile.starts) == "table" then
-			validateShape(weapon, "projectile.starts.", projectile.starts, Schema.ProjectileStarts)
-		end
-
-		if typeof(projectile.speeds) == "table" then
-			validateShape(weapon, "projectile.speeds.", projectile.speeds, Schema.ProjectileStarts)
-		end
-
-		local sounds = projectile.sounds
-		if typeof(sounds) == "table" then
-			validateShape(weapon, "projectile.sounds.", sounds, Schema.ProjectileSounds)
-
-			if typeof(sounds.impact) == "table" then
-				validateShape(weapon, "projectile.sounds.impact.", sounds.impact, Schema.ProjectileImpact)
-			end
-		end
-
-		if typeof(projectile.nock) == "table" then
-			validateShape(weapon, "projectile.nock.", projectile.nock, Schema.ProjectileNock)
-		end
-
-		if typeof(projectile.arm_pitch) == "table" then
-			validateShape(weapon, "projectile.arm_pitch.", projectile.arm_pitch, Schema.ProjectileArmPitch)
-		end
-
-		if typeof(projectile.tiers) == "table" then
-			for tier, entry in projectile.tiers do
-				if typeof(entry) == "table" then
-					validateShape(weapon, `projectile.tiers.{tier}.`, entry, Schema.ProjectileTier)
-				end
-			end
-		end
-
-		if typeof(projectile.markers) == "table" then
-			validateShape(weapon, "projectile.markers.", projectile.markers, Schema.ProjectileMarkers)
-		end
+	if typeof(data.projectile) == "table" and typeof(data.throw) == "table" then
+		warn(`[CombatConfig] {weapon} has both projectile and throw, but a weapon is launched one way.`)
 	end
 
 	local hitbox = data.hitbox

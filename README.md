@@ -331,6 +331,7 @@ only runs on equip, so it silently never runs at all.
 
 To show the weapon on the body while it's stowed, add a model named after it to
 `Storage.Models.Sheathes` (see "Sheathes and worn gear"). Any weapon with a rig can already be a pickup (see "Pickups").
+To make it throwable, see "Throwing weapons".
 
 ```lua
 return {
@@ -449,7 +450,7 @@ Notes that are not obvious:
   - **`Tip`:** the arrowhead, X axis forward. Shots start there, flight follows it, and it's the end that sticks in (`ProjectileService.Tip` / `Place` / `Stuck`). Without one, the middle of the part's +X face is used.
   - **`Grip`:** the frame the clips and nock points place. It's `ArrowMotor`'s C1 and the reload weld's C1. It sits where the old arrow's centre was, so the nock end still meets the string and the clips play unchanged.
   - The old arrows are in `ServerStorage.Archive.Arrows_2026-11-29`. The authoring pieces are `Workspace.NEWARROWEXAMPLE` and `QUIVEREXAMPLE`.
-- **A shot that starts inside something** begins just in front of it (`Shot`'s `muzzle`, `MuzzleSkin`). At full draw the arrow's tip is 4.7 studs from the root, so a point-blank shot would otherwise start behind its target.
+- **A shot that starts inside something** begins just in front of it (`Shot`'s `clear`, `MuzzleSkin`). At full draw the arrow's tip is 4.7 studs from the root, so a point-blank shot would otherwise start behind its target.
 - **Quivers** are Models in `Storage.Models.Quivers`; a weapon names one in `projectile.quiver`. A new quiver is a new model, no code:
   - It's a gear model (see "Sheathes and worn gear"). `Bag` sways with the arrows riding in it, and every other part (`Belt`) is fixed to the limb.
   - `Arrows` holds `Arrow1` to `ArrowN`. The number of slots is the capacity, and the highest filled slot is drawn first. `Quiver` has 12: Jae's 7 example arrows (slots 1-7) and 5 placed between them.
@@ -462,12 +463,62 @@ Notes that are not obvious:
   - **Empty:** the bow won't start a reload.
   - A weapon without `projectile.quiver` never runs out, and its arrows can't be picked up.
 - **In the hand** (`ProjectileAttackComponent/Quiver`): the top arrow hides in the quiver on the frame the reload's arrow appears in the hand, on every client. It stays hidden until the server's count catches up (`QuiverCommit` at most), so it never flickers back.
-- **Landing:** the server follows every counted shot through the world (`Landing`) and leaves a real arrow where it lands, `Settle` 0.5 s later.
-  - It keeps following past `max_range`, up to `MaxFlight` 8 s, so an arrow that flies out of sight still comes down. One that falls into the void is lost.
-  - **No duplicates:** when the server's arrow reaches a client, that client's own stuck copy is removed (`QuiverHandler`, `ProjectileService.Claim`). The two are matched by the shot's id.
-  - **Body hits** stay in the victim, then drop flat beside them after `LodgeTime` 10 s, or `DeathDelay` 1.5 s after the victim dies.
-  - Arrows lie in the world for `Lifetime` 300 s.
-- **Picking up:** spent arrows are offered through `PickupService` as its `Arrow` kind (see "Pickups"). Any living player wearing a quiver with room can take one, not only the one who shot it.
+- **Landing:** every counted shot leaves a real arrow where it lands (see "Where shots land"). Arrows lie in the world for `Lifetime` 300 s, and one that falls into the void is lost.
+- **Picking up:** spent arrows are `PickupService`'s `Arrow` kind (see "Pickups"). Any living player wearing a quiver with room can take one, not only the one who shot it.
+
+### Throwing weapons
+
+The Spear and Trident can be thrown. A thrown weapon leaves its owner's inventory, flies as itself, and becomes a pickup where it lands.
+
+- **Controls** (`ProjectileAttackComponent/Styles/Throw`):
+  - **Hold right click** to wind up, then hold the aim. Let go to cancel, and the weapon swings as usual. Pressed mid-swing or while stunned, it winds up once that's over, if it's still held.
+  - **Left click** throws. Clicked mid-windup, it throws as the windup ends. After that click, letting go of right click doesn't cancel.
+  - It has to be a new click, so a left click still held from swinging never throws.
+  - Blocking, diving, a stun, a ragdoll or a pair scene cancels it, like the bow.
+  - **Right click is also push:** with ShiftLock on, a tap under `Config.Throw.Tap` (0.15 s) still pushes or tackles. The windup waits that long first.
+- **Aiming** (`aim_lock`): while aiming, the camera uses ShiftLock's view (`CameraHandler:HoldLock`), even with ShiftLock off, and the weapon goes to the middle of the screen. Afterwards, ShiftLock is back to whatever it was.
+  - Without it, Roblox freezes the cursor wherever it is for as long as right click is held, so the throw went to wherever the cursor was. Roblox's camera does this every frame, so `UpdateCamera` sets it back after it.
+- **Legs** (`pause_idle`): the throw clips leave the legs off so walking can move them. `<Weapon>Idle` has its legs on, so `IdleComponent` pauses it for the whole throw. Otherwise its legs show through.
+  - Standing still, the feet still slide up to 0.17 studs, because R6 legs hang from the swaying torso. Roblox's rarer default idle (180435792, 1 in 10) also turns the legs by about 5°.
+  - The source clip's own leg poses (off) cancel the sway: with them on, the feet don't move.
+- **The throw:**
+  - **It leaves the hand** `release_at` (4/60 s) into the release clip. The thrower's own client hides it right away (`Hand`), and the server takes the Tool. If the server refuses, it shows again after `Config.Throw.Confirm`.
+  - The rest of the clip plays out with the weapon gone (`Weapon.Keep`), unless another weapon is equipped.
+  - **It starts from `from`**, a fixed point in front of the thrower that turns with the aim's pitch, not from the weapon's animated tip. At release, the tip moves about 4 studs a frame, so on a slow frame it could start past the server's `OriginTolerance` (8) and be refused.
+  - **It flies** as its own mesh in its own tier, led by its `Tip`.
+- **Damage** is `throw.damage` times the tier's multiplier. The shot carries the tier it was launched with, because the thrower's hands are empty when it lands. Arrows do too, so switching weapons mid-flight doesn't change their damage.
+- **Throws ignore blocks** (`unblockable`), as arrows do.
+- **The quiver isn't touched** by a throw (`RangedService/Spend`).
+- **Where it lands:** see "Where shots land". Thrown weapons are `Kept`, so they never despawn or get lost. `lodge_time` (3 s) is how long one stays in a body, or too high to reach, before it falls.
+
+**Making a weapon throwable:**
+
+1. **Clips:** three `Animation`s: `<Weapon>ThrowWindup`, `<Weapon>ThrowHold` and `<Weapon>ThrowRelease` (or name others in `throw.animations`).
+   - They have to animate that weapon's own part (the spear's is `blade`, the trident's is `diamond trident`), so each weapon needs its own set.
+   - In the release clip, keep the weapon gripped after `release_at`. If the clip flies it away, other players can briefly see a second one.
+2. **`Tip`:** an attachment on the weapon's point, X axis forward, on its rig mesh **and every tier's model**. The output warns if one's missing.
+3. **`throw = {}`** in its `WeaponsLibrary` entry. Anything you leave out comes from `Defaults.Throw` (CombatHandler `Config`), with `%s` replaced by the weapon's name. Spear and Trident only set `damage`, `speed` and `gravity`.
+
+| Weapon | Damage (Wooden / Stone / Diamond) | Speed | Gravity | Windup | Hold | Release |
+|---|---|---|---|---|---|---|
+| Spear | 18 / 27 / 36 | 140 | 0.4 | 106920310329451 | 111506171269176 | 98282560820538 |
+| Trident | 22 / 33 / 44 | 120 | 0.5 | 122708308535262 | 84783072024983 | 95378681822892 |
+
+- **Source:** `Workspace["SPEAR&TRIDENTTHROWEXAMPLE"]` (`ThrowWindup`, `ThrowHoldLoop`, `ThrowRelease`). The spear's clips move the weapon's poses to `blade`. Both release clips hold the weapon's frame-4 pose to the end (the original flies it 16 studs ahead).
+- **A new way to launch something** is a new key in `CombatHandler/Config/Ranged`, its checks in `Schema`, and the style that key names in `ProjectileAttackComponent/Styles` (`Types.Style`). `projectile` uses `Draw` (the bow), and `throw` uses `Throw`.
+
+### Where shots land
+
+`LandingService` (server) follows a shot to where it lands and leaves a real pickup there. Arrows and thrown weapons both use it.
+
+- **A shot's `Drop`** names what it leaves: a `PickupService` `Kind`, its `Item` and `Details`. Optional: `Lifetime`, `LodgeTime` and `Kept`. `RangedService/Spend` picks it when the shot is launched.
+- **In the world:** it sticks where it hit, `Settle` 0.5 s later, and is welded to anything that moves. If what it's in is removed, it falls.
+  - Shots are followed past `max_range`, for up to `MaxFlight` 8 s.
+- **In a body:** it stays there for its `LodgeTime` (10 s without one), or until `DeathDelay` 1.5 s after the victim dies, whichever is first. Then it drops flat beside them.
+- **`Kept` drops are never lost:**
+  - Stuck more than `MaxHeight` 8 studs up, one falls after its `LodgeTime`.
+  - One that lands nowhere, or has no ground below it, falls where it was launched from.
+- **No duplicates:** the real one is tagged `LandedShot` with the shot's id. When it reaches a client, that client's own stuck copy is removed (`LandedHandler`, `ProjectileService.Claim`).
 
 ### Pickups
 
@@ -497,7 +548,8 @@ Anything lying in the world that a player can pick up: spent arrows, weapons, an
 - **From code:** `PickupService` has
   - `Place(kind, item, surface, details?, lifetime?)`: lays one on a surface (a CFrame whose up is the surface's normal).
   - `Drop(kind, item, near, details?, lifetime?)`: lays one on the ground near a point (dropped loot, for example).
-  - `Offer(instance, offer)`: puts a prompt on something already in place, as spent arrows do.
+  - `Offer(instance, offer)`: puts a prompt on something already in place, as landed arrows and thrown weapons do.
+  - `Make(kind, item, details?)`, `Lay(instance, surface)` and `Still(instance)`: the steps inside `Place`, for anything that places an item itself (`LandingService`).
 - **To try one:** `pickup <kind> <item> [tier]` in the console drops it in front of you, e.g. `pickup Weapon Sword Stone`.
 
 **Adding a kind** (food, medicine, a backpack...) takes one server module in `PickupService/Kinds`. One kind can cover many items. Spots and the console find it by name:
@@ -551,7 +603,7 @@ return Medicine
   - **Back:** Spear and Scythe at the example's pose. Staff and Trident are the same pose, 0.8 studs up the shaft, so their ends clear the ground.
   - **Bow:** the example's angle, moved up so its visible end matches. The example is the old 5.19-stud mesh; the real bow is 4.48.
   - **Left leg:** Dagger at the example's pose. Sword keeps the same hilt position but hangs flatter (60° from upright, not 47°), because at the dagger's angle its tip goes below the floor.
-- **`WeaponModelService`** (server) makes the copy of a weapon's mesh, in its own tier. Pickups use it too.
+- **`WeaponModelService`** (shared) makes the copy of a weapon's mesh, in its own tier. Pickups and thrown weapons use it too, and `WeaponModelService/Tiers` picks which tier a weapon ends up as.
 - **`GearService`** (shared) hangs quivers and sheathes alike:
   - `Hang` joins a part to a limb, or to another hung part: a fixed `Weld`, or with a `Sway`, a tagged `Motor6D` lined up with the limb.
   - `Carried.Follow` calls back whenever the tools any player has change; `Carried.Track` follows one player.
@@ -1524,7 +1576,7 @@ A dead or yielded character can't raise it, and neither can one under `GuardBrok
 
 **Block health.** Characters spawn with `BlockHealth` and `MaxBlockHealth` attributes (100, seeded
 from `AttributesLibrary`). `CombatService:ApplyKnockback` asks `BlockService:Absorb` right after the
-immunity and yield checks, unless the hit is unblockable (the bow's arrows, the wolf's grab bite). A guarded victim takes no knockback, stun or finisher, and
+immunity and yield checks, unless the hit is unblockable (the bow's arrows, thrown weapons, the wolf's grab bite). A guarded victim takes no knockback, stun or finisher, and
 loses `HitCost` (20) block health instead, so the fifth blocked hit breaks the guard: `IsGuarding`
 is removed and `GuardBroken` applied for `BreakLockout` seconds, after which block health is full
 again. Otherwise block health refills at `RegenRate` per second, starting `RegenDelay` seconds
@@ -1744,8 +1796,9 @@ Every sound effect lives in `Libraries/SoundLibrary` and plays through `GlobalFu
     - A tier's `draw` multiplier speeds the clip and plays the draw and reload sounds at the same `PlaybackSpeed`, so they stay together.
     - **Cut short with the action:** a cancel (RMB, stun, unequip) fades out the draw and reload sounds (`SoundCancelFade`, 0.08 s). Loosing the string ends the draw creak too. Shot sounds always ring out.
       - Other archers: going Idle from Drawing/Holding, or from Reloading before its clip ends, counts as a cancel (`Observe`).
-    - Arrows landing on the world play `impact.path` + the kind from `impact.materials` (`fallback` Rock).
+    - Arrows landing on the world play `impact.path` + the kind the surface's material gives (`ProjectileAttackComponent/Config.Impact`). A weapon can list its own `impact.materials` and `fallback`.
     - The archer plays these from `ProjectileAttackComponent/Cycle`, others from `Observe` (phase changes under `SoundFreshness` old) and `Shot`.
+  - **Throws:** `throw.sounds.release` plays the weapon's own whiff as it leaves the hand, on every client. Hits on a body play its `Hit` 1, and hits on the world play the bow's impacts until thrown weapons have their own.
   - **Clip-cued sounds** (push whiffs, tackle miss, face punch and slam, the chokehold, the wolf's bites and mangle): `AnimationVisualsHandler/Config.Sounds`, keyed by clip like `Visuals`.
     - `Number` on a cue plays that numbered variant. The wolf's `M1s_M1 1–4` each play their own `Mobs.Wolf.Bite`, started so the sound's peak lands on the bite's contact frame at the combo's 1.2 speed.
     - `Mobs.Wolf.Mangle` loops from the wolf for as long as the maul's `ClawingBitingCombo` plays.

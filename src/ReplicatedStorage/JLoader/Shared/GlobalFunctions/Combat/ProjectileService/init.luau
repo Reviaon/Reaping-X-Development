@@ -1,5 +1,3 @@
-local ProjectileService = {}
-
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -7,7 +5,10 @@ local RunService = game:GetService("RunService")
 local PartCache = require("../World/PartCache")
 local DebugService = require("../Debug/DebugService")
 local Config = require("@self/Config")
+local WeaponModelService = require("../Character/WeaponModelService")
 local WeaponTiers = require("@game/ReplicatedStorage/Libraries/TierLibrary/WeaponTiers")
+
+local ProjectileService = { Config = Config }
 
 local pools = {}
 local stuck: { [string]: () -> () } = {}
@@ -18,14 +19,29 @@ local function visualsFolder(): Instance
 	return world and world:FindFirstChild("Visuals") or workspace
 end
 
-local function poolFor(model: string)
-	if pools[model] then return pools[model] end
+local function thrownTemplate(weapon: string, tier: string?): BasePart?
+	local piece = WeaponModelService.Build(weapon, tier)
 
-	local template = ProjectileService.Template(model)
+	if piece and not piece:FindFirstChild(Config.Tip) then
+		warn(`[ProjectileService] {weapon}'s {tier} model has no "{Config.Tip}" attachment, so it will fly sideways`)
+	end
+
+	return piece
+end
+
+local function poolFor(shot)
+	local key = if shot.Thrown then `{shot.Thrown}/{shot.Tier}` else shot.Model
+	if not key then return nil end
+	if pools[key] then return pools[key] end
+
+	local template = if shot.Thrown then thrownTemplate(shot.Thrown, shot.Tier) else ProjectileService.Template(shot.Model)
 	if not template then return nil end
 
-	pools[model] = PartCache.new(template, Config.PoolSize, visualsFolder())
-	return pools[model]
+	local pool = PartCache.new(template, Config.PoolSize, visualsFolder())
+	pool.ExpansionSize = Config.PoolSize
+	pools[key] = pool
+
+	return pool
 end
 
 local function debugSegment(a: Vector3, b: Vector3, color: Color3)
@@ -57,15 +73,23 @@ local function pick(tier, projectile, key: string, fallback: number): number
 	return if typeof(projectile[key]) == "number" then projectile[key] else fallback
 end
 
-function ProjectileService.Tier(projectile, shooter: Model?)
-	local tiers = projectile.tiers
+function ProjectileService.TierName(shooter: Model?): string?
 	local name = shooter and shooter:GetAttribute(WeaponTiers.EquippedAttribute)
+	return if typeof(name) == "string" then name else nil
+end
 
+local function tierSettings(projectile, name: string?)
+	local tiers = projectile.tiers
 	return if typeof(tiers) == "table" and name ~= nil then tiers[name] else nil
 end
 
-function ProjectileService.NewShot(origin: Vector3, direction: Vector3, projectile, shooter: Model?)
-	local tier = ProjectileService.Tier(projectile, shooter)
+function ProjectileService.Tier(projectile, shooter: Model?)
+	return tierSettings(projectile, ProjectileService.TierName(shooter))
+end
+
+function ProjectileService.NewShot(origin: Vector3, direction: Vector3, projectile, shooter: Model?, tierName: string?)
+	local name = tierName or ProjectileService.TierName(shooter)
+	local tier = tierSettings(projectile, name)
 	local gravity = pick(tier, projectile, "gravity", Config.Defaults.Gravity)
 
 	return {
@@ -75,6 +99,9 @@ function ProjectileService.NewShot(origin: Vector3, direction: Vector3, projecti
 		Gravity = Vector3.new(0, -workspace.Gravity * gravity, 0),
 		MaxRange = if typeof(projectile.max_range) == "number" then projectile.max_range else Config.Defaults.Range,
 		Model = projectile.model,
+		Thrown = projectile.thrown,
+		Tier = name,
+		Depth = projectile.stick_depth,
 		Trail = projectile.trail,
 		Shooter = shooter,
 		FiredAt = workspace:GetServerTimeNow(),
@@ -184,8 +211,8 @@ function ProjectileService.Place(part: BasePart, position: Vector3, direction: V
 	return orient(position, direction) * tipOf(part):Inverse()
 end
 
-function ProjectileService.Stuck(part: BasePart, position: Vector3, direction: Vector3): CFrame
-	local depth = if direction.Magnitude > 0 then direction.Unit * Config.Stick.Depth else Vector3.zero
+function ProjectileService.Stuck(part: BasePart, position: Vector3, direction: Vector3, depthOf: number?): CFrame
+	local depth = if direction.Magnitude > 0 then direction.Unit * (depthOf or Config.Stick.Depth) else Vector3.zero
 	return ProjectileService.Place(part, position + depth, direction)
 end
 
@@ -194,6 +221,10 @@ function ProjectileService.Template(model: string?): BasePart?
 	local template = folder and model and folder:FindFirstChild(model)
 
 	return if template and template:IsA("BasePart") then template else nil
+end
+
+function ProjectileService.ShotId(player: Player, localId: number): string
+	return `{player.UserId}:{localId}`
 end
 
 function ProjectileService.Claim(id: string)
@@ -271,14 +302,16 @@ local function take(pool): BasePart
 	return part
 end
 
-local function stick(pool, part: BasePart, result: RaycastResult, velocity: Vector3, id: string?)
+local function stick(pool, part: BasePart, result: RaycastResult, velocity: Vector3, shot)
+	local id: string? = shot.Id
+
 	if id and claimed[id] then
 		claimed[id] = nil
 		giveBack(pool, part)
 		return
 	end
 
-	part.CFrame = ProjectileService.Stuck(part, result.Position, velocity)
+	part.CFrame = ProjectileService.Stuck(part, result.Position, velocity, shot.Depth)
 
 	local hit = result.Instance
 	local bone = nearestBone(hit, result.Position)
@@ -347,7 +380,7 @@ end
 function ProjectileService.Fire(shot, callbacks)
 	callbacks = callbacks or {}
 
-	local pool = shot.Model and poolFor(shot.Model)
+	local pool = poolFor(shot)
 	local part = pool and take(pool)
 	local params = ProjectileService.Params(shot, callbacks.ignore)
 	local lifetime = ProjectileService.Lifetime(shot)
@@ -376,7 +409,7 @@ function ProjectileService.Fire(shot, callbacks)
 			setTrail(trail, false)
 
 			if part then
-				stick(pool, part, result, ProjectileService.VelocityAt(shot, at), shot.Id)
+				stick(pool, part, result, ProjectileService.VelocityAt(shot, at), shot)
 			end
 
 			if callbacks.onHit then
