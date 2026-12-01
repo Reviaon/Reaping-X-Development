@@ -1,14 +1,14 @@
 --[[@
-	**WeaponModelService** (server): copies of a weapon's own mesh, for showing it outside the hand
-	- **Used by** `SheatheService` (worn on the body) and `PickupService` (lying in the world)
-	- **Tier:** each tier has its own mesh, and the native tier's comes from the weapon's rig
+	**WeaponModelService** (shared): copies of a weapon's own mesh, for showing it outside the hand
+	- **Used by** `SheatheService` (worn on the body), `PickupService` (lying in the world) and `ProjectileService` (thrown)
+	- **Tier:** each tier has its own mesh, and the native tier's comes from the weapon's rig (`Tiers`)
 	- **Build** keeps only what draws the mesh (`Config.Kept`), and returns its offset from the rig's mesh, as in the hand
 ]]
 local CombatConfig = require("@game/ReplicatedStorage/Modules/Client/Controllers/Character/CombatHandler/Config")
 local GearService = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/GearService")
-local ServerController = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Controllers/ServerController")
 
 local Config = require("@self/Config")
+local Tiers = require("@self/Tiers")
 
 local WeaponModelService = { Config = Config }
 
@@ -28,6 +28,8 @@ local function native(weapon: string): BasePart?
 end
 
 local function kept(child: Instance): boolean
+	if Config.KeptNames[child.Name] then return true end
+
 	for _, class in Config.Kept do
 		if child:IsA(class) then return true end
 	end
@@ -41,7 +43,7 @@ function WeaponModelService.Offset(source: BasePart): CFrame
 end
 
 function WeaponModelService.Tier(weapon: string, requested: any): (string, BasePart?)
-	return ServerController.CharacterProfile.ResolveTier(weapon, requested)
+	return Tiers.Resolve(weapon, requested)
 end
 
 function WeaponModelService.Build(weapon: string, requested: any): (BasePart?, CFrame)
