@@ -36,6 +36,45 @@ return {
 		gravity = 1, --@ Share of gravity the ragdoll falls with while airborne; RagdollR6's own default is 0.55
 	},
 
+	Throw = { --@ What a weapon's `throw` leaves out; `%s` becomes the weapon's id
+		animations = {
+			draw = "%sThrowWindup",
+			hold = "%sThrowHold",
+			fire = "%sThrowRelease",
+		},
+
+		release_at = 4 / 60, --@ Seconds into the release clip the weapon leaves the hand; the uploaded clips keep it gripped from there, since the projectile takes over
+		from = Vector3.new(2, 1, -4.5), --@ Where its tip starts, from the thrower's root (-Z forward), turned with the aim's pitch; keep it well inside RangedService's `OriginTolerance`
+
+		damage = 18, --@ Health taken before the tier's multiplier
+		speed = 130,
+		gravity = 0.45,
+		max_range = 250,
+		fire_interval = 0.6,
+		stick_depth = 1.2, --@ Studs the tip sinks into what it hits
+		lodge_time = 3, --@ Seconds it stays in a body, or too high up to reach, before it falls
+
+		sounds = { --@ SoundLibrary paths
+			release = "Weapons.%s.Whiff",
+			impact = { path = "Weapons.Bow.Impact" }, --@ The arrow's, until thrown weapons have their own
+		},
+
+		obstacle_effect = "ProjectileHitObstacle",
+		aim_fov = -8,
+		aim_lock = true, --@ Aims from the middle of the screen with ShiftLock's view, even with ShiftLock off; Roblox freezes the cursor while right click is held
+		pause_idle = true, --@ Pauses the weapon's idle for the whole throw; the throw clips leave the legs alone, so its legs would show through
+		aim_line = "Subtle",
+		release_shake = "BowRelease",
+		sever_carry = 0.35,
+		unblockable = true, --@ Lands through a block and a counter, as arrows do
+
+		arm_pitch = {
+			joints = { "Right Shoulder", "Left Shoulder" },
+			max = 35,
+			rate = 14,
+		},
+	},
+
 	Visuals = {
 		Suffix = "Visuals",
 		Path = "Combat.Weapons.",
