@@ -40,6 +40,9 @@ KonsoleService.Settings = {
 	--@ Studs in front of the caller a forced mob lands, and between mobs spawned together.
 	MobSpawnDistance = 24,
 	MobSpacing = 8,
+
+	--@ Studs in front of the caller a pickup lands.
+	PickupDistance = 5,
 }
 
 local function weaponNames()
@@ -387,6 +390,39 @@ function Implementations.giveAllServer(context)
 	end
 
 	return context.reply(("gave %s to %s"):format(summary, target.Name))
+end
+
+function Implementations.pickupServer(context)
+	local PickupService = Jloader.GetService("PickupService")
+	local character = context.entity.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+
+	if not root then
+		return context.err("no-character", "you have no body to drop it in front of")
+	end
+
+	local tier, rest = tierOf(argumentsOf(context))
+	local kind, why = resolve(table.remove(rest, 1), PickupService:Kinds())
+
+	if not kind then
+		return context.err("unknown-kind", why)
+	end
+
+	local item
+	item, why = resolve(table.concat(rest, " "), PickupService:Items(kind))
+
+	if not item then
+		return context.err("unknown-item", why)
+	end
+
+	local ahead = root.Position + root.CFrame.LookVector * KonsoleService.Settings.PickupDistance
+	local details = if tier then { [WeaponTiers.Attribute] = tier } else nil
+
+	if not PickupService:Drop(kind, item, ahead, details) then
+		return context.err("no-ground", "nothing there for it to lie on")
+	end
+
+	return context.reply(("%s is on the ground in front of you"):format(item))
 end
 
 function Implementations.clearWeaponsServer(context)
@@ -868,6 +904,44 @@ function KonsoleService:Init()
 				name = "target",
 				type = "string",
 				required = false,
+			},
+		},
+	})
+
+	local PickupService = Jloader.GetService("PickupService")
+	local pickupKinds = PickupService:Kinds()
+	local pickupItems = {}
+
+	for _, kind in pickupKinds do
+		for _, item in PickupService:Items(kind) do
+			table.insert(pickupItems, item)
+		end
+	end
+
+	Konsole.define({
+		name = "pickup",
+		rank = settings.CommandRank,
+		aliases = { "droppickup" },
+		description = "Drops something to pick up in front of you: its kind, which item, and a tier for a weapon (pickup Weapon Sword Stone).",
+		server = "pickupServer",
+		args = {
+			{
+				name = "kind",
+				type = "string",
+				required = true,
+				suggestions = pickupKinds,
+			},
+			{
+				name = "item",
+				type = "string",
+				required = true,
+				suggestions = pickupItems,
+			},
+			{
+				name = "tier",
+				type = "string",
+				required = false,
+				suggestions = WeaponTiers.Order,
 			},
 		},
 	})
