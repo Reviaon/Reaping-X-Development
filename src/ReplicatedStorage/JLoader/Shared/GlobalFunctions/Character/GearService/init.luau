@@ -6,7 +6,7 @@
 	- **`Hang`** (server) joins a part to the limb, or to another hung part (`Host`)
 	  - Without a `Sway` it's a fixed `Weld`
 	  - With one it's a tagged `Motor6D` whose frame lines up with the limb, so the wearer's own client (`GearHandler`) can move it through `Transform`, which never replicates
-	- **`Carried`** (server) calls back whenever the tools a player has, held or stowed, change (`Follow`)
+	- **`Carried`** calls back whenever the tools a player has, held or stowed, change: every player's on the server (`Follow`), or one player's (`Track`)
 ]]
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
