@@ -1,6 +1,6 @@
 --[[@
 	**Arrow**: one arrow for the quiver, from any model in `Storage.Models.Projectiles`
-	- Spent arrows don't come through here: `QuiverService` offers them where they land, under this same kind
+	- Spent arrows are these too, left where they land by `LandingService`
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 

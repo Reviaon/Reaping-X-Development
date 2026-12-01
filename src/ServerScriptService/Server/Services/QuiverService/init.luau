@@ -1,14 +1,12 @@
 --[[@
-	**QuiverService**: players' quivers, the arrows in them, and the spent arrows they pick back up
+	**QuiverService**: players' quivers, and the arrows in them
 	- **Worn** (`Wear`) while the player has a weapon with `projectile.quiver` anywhere on them, held or stowed (`Owned`)
 	- **Counted here** (`Ammo`), published as attributes that `AmmoService` reads
 	  - A life starts with a full quiver and one arrow on the string; losing and regaining the bow, or morphing, keeps the count
 	  - `Loose` spends the arrow on the string; a shot without one is refused
 	  - `Phase` moves one from the quiver to the string when a reload finishes; a cancelled reload takes nothing
-	- **Landing:** `Track` follows each shot through the world (`Landing`) and leaves a real arrow where it lands (`Pickups`)
-	  - Each client drops its own copy of that arrow once the real one reaches it (`QuiverHandler`)
-	  - An arrow that hit a body (`Lodge`) falls to the ground beside them when they die, or after `LodgeTime`
-	- **Picking up** goes through `PickupService`, as its `Arrow` kind: any living player wearing a quiver with room, not only the shooter
+	- **Spent arrows:** `Spent` is what each one becomes, left where it lands by `LandingService`
+	- **Picking up** goes through `PickupService`, as its `Arrow` kind (`Take`): any living player wearing a quiver with room, not only the shooter
 ]]
 local Players = game:GetService("Players")
 
@@ -16,11 +14,11 @@ local Jloader = require("@game/ReplicatedStorage/JLoader")
 
 local Ammo = require("@self/Ammo")
 local Config = require("@self/Config")
-local Landing = require("@self/Landing")
 local Owned = require("@self/Owned")
-local Pickups = require("@self/Pickups")
 local Types = require("@self/Types")
 local Wear = require("@self/Wear")
+
+local LandingTypes = require("./LandingService/Types")
 
 local QuiverService = Jloader.CreateService({ Name = script.Name })
 
@@ -60,7 +58,7 @@ local function refresh(player: Player)
 	show(character, Ammo.Equip(player, capacity))
 end
 
-local function take(player: Player): boolean
+function QuiverService:Take(player: Player): boolean
 	local pool, character = wornPool(player)
 	if not pool or not character or not living(character) then return false end
 	if not Ammo.Add(pool) then return false end
@@ -68,10 +66,6 @@ local function take(player: Player): boolean
 	show(character, pool)
 
 	return true
-end
-
-function QuiverService:Take(player: Player): boolean
-	return take(player)
 end
 
 function QuiverService:Loose(player: Player): (boolean, boolean)
@@ -102,47 +96,8 @@ function QuiverService:Phase(player: Player, phase: string, nocked: boolean): bo
 	return true
 end
 
-function QuiverService:Track(shot: Types.Shot)
-	local result, at = Landing.Find(shot)
-	if not result then return end
-
-	local remaining = shot.FiredAt + at - workspace:GetServerTimeNow()
-
-	task.delay(math.max(remaining, 0) + Config.Settle, function()
-		if not shot.Lodged then
-			Pickups.Stick(shot, result, at, take)
-		end
-	end)
-end
-
-function QuiverService:Lodge(shot: Types.Shot, victim: Model)
-	if shot.Lodged or shot.Taken then return end
-
-	shot.Lodged = true
-	Pickups.Remove(shot)
-
-	local root = victim:FindFirstChild("HumanoidRootPart")
-	local humanoid = victim:FindFirstChildOfClass("Humanoid")
-	if not root or not root:IsA("BasePart") or not humanoid then return end
-
-	local fallen = false
-
-	local function fall()
-		if fallen then return end
-		fallen = true
-
-		Pickups.Drop(shot, root.Position, take)
-	end
-
-	task.delay(Config.LodgeTime, fall)
-
-	if humanoid.Health <= 0 then
-		task.delay(Config.DeathDelay, fall)
-	else
-		humanoid.Died:Once(function()
-			task.delay(Config.DeathDelay, fall)
-		end)
-	end
+function QuiverService:Spent(arrow: string): LandingTypes.Drop
+	return { Kind = Config.Pickup, Item = arrow, Lifetime = Config.Lifetime }
 end
 
 function QuiverService:Init()
