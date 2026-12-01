@@ -8,9 +8,4 @@ return {
 
 	Worn = "Quiver", --@ Model inside the character holding the worn quiver
 	Slot = "QuiverArrow", --@ Worn arrow names, followed by their slot number; the highest filled slot is drawn first
-
-	Pickup = {
-		Tag = "ArrowPickup", --@ CollectionService tag on every spent arrow lying in the world
-		Shot = "ArrowShot", --@ Attribute naming the shot it came from, so clients drop their own copy of it
-	},
 }

@@ -43,8 +43,4 @@ function AmmoService.Slot(character: Model?, index: number): BasePart?
 	return if part and part:IsA("BasePart") then part else nil
 end
 
-function AmmoService.ShotId(player: Player, localId: number): string
-	return `{player.UserId}:{localId}`
-end
-
 return AmmoService
