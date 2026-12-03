@@ -4,7 +4,8 @@
 	- **Walk / Run:** paw steps per gait, a random variant each step, never the one just played (`Cycle = true` brings numbered order back), its pitch strayed up to 8% either way (`Pitch`)
 	- **Bite:** the bite combo, one per bite in order (cued per clip with `Number` in `AnimationVisualsHandler/Config.Sounds`)
 	- **Mangle:** looped while the wolf claws a victim pinned on the ground (the maul's `ClawingBitingCombo`)
-	- **Lips / LookAround / Shake:** the idle actions (tongue lick, head turn, head shake); not cued on a clip yet
+	- **Shake:** a grabbed victim shaken in the jaws, on `M1s_Grab n throw` inside the grab scene only
+	- **Lips / LookAround:** the idle actions (tongue lick, head turn); not cued on a clip yet
 ]]
 local SoundTypes = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Effects/SoundTypes")
 
