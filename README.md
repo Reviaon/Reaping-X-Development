@@ -507,6 +507,38 @@ The Spear and Trident can be thrown. A thrown weapon leaves its owner's inventor
 - **Source:** `Workspace["SPEAR&TRIDENTTHROWEXAMPLE"]` (`ThrowWindup`, `ThrowHoldLoop`, `ThrowRelease`). The spear's clips move the weapon's poses to `blade`. Both release clips hold the weapon's frame-4 pose to the end (the original flies it 16 studs ahead).
 - **A new way to launch something** is a new key in `CombatHandler/Config/Ranged`, its checks in `Schema`, and the style that key names in `ProjectileAttackComponent/Styles` (`Types.Style`). `projectile` uses `Draw` (the bow), and `throw` uses `Throw`.
 
+### Cursor and hit markers
+
+`Interface/CursorHandler` owns the mouse cursor for the whole game.
+
+- **The dot:** whenever nothing presents a sight, the cursor shows the `Config.Rest` sheet, `dot` (Cursor_Dot, image 108889544818492; its decal id 86134953702831 doesn't load as an image). It is drawn in the same `Sight` frame as the weapon sheets, so it matches the reticle's own aim dot exactly. The image is that dot in the same 128 px cell. Roblox's native `MouseIcon` would draw the 128 px image at full size, so it isn't used. While the cursor shows, the OS mouse icon is kept off, and the template draws above every other UI (`DisplayOrder` 10000; the Konsole is 8241).
+- **Hit markers:** every hit the local player lands on someone plays `target_hit_overlay` on the cursor: on the dot, or on a weapon's sight while one shows.
+  - The signal is `Effects/Combat/Hit.Dealt`, fired by `Hit.Emit` when the local character is the attacker. Melee hits fire it as soon as this client draws them (predicted). Projectiles fire it only when the server lands the hit.
+  - A projectile's reported hit (`CursorHandler:Expect`) can carry a fixed screen point: a throw's marker stays where it was aimed, since the weapon is gone. Without one, the marker rides the cursor.
+  - World hits mark nothing (`SurfaceFlash = false`). Set it to `true` to play `surface_hit_overlay` on an own shot hitting the world.
+- **Sights:** anything can show an animated sheet in place of the dot by calling `CursorHandler:Present({ Sheet, Token, Progress, OnDone })` every frame from a render step before `Config.Priority` (Camera + 4). Present nothing, and the dot is back.
+  - Loops restart only when the sheet changes. One-shots and progress sheets also restart when `Token` changes.
+  - The sheet library (Open Notch, 128 px cells) is `Config.Images` + `Config.Sheets`. Sights stay off until every required sheet has an id.
+- **Where it sits:** always at `UserInputService:GetMouseLocation()`. When the camera locks (`aim_lock`, `equip_lock`, ShiftLock), that is the middle of the screen.
+  - The sight fades in over `Reveal` (0.12 s) when it appears, or when the camera locking or unlocking jumps it (`RevealJump` 24 px within `RevealWindow` 0.15 s). It never travels.
+- **Template:** `Storage.UIFolder.RangedCursorUI` (place-only), cloned once per client.
+  - `Sight` and `Contact` are square frames sized by screen height (`0.09`, about 97 px at 1080p).
+  - Every `ImageLabel` inside a frame shows the same frame of the sheet; stack more for opacity. Each label's own `ImageTransparency` is its resting opacity.
+
+#### The bow and throws' sight
+
+`ProjectileAttackComponent/Cursor` presents the held weapon's sheet from the aim render step. It only reads the real weapon state and never times anything itself.
+
+- **Which sheet:** `Cursor/Config.Styles.<Style>` maps each phase to a sheet. A new style is a new entry there.
+  - **Bow (`Draw`):**
+    - Resting: `idle_ready` with an arrow nocked, `idle_unnocked` without one, `empty_quiver` when none is nocked and none can be drawn.
+    - `drawing` and `reloading` follow the phase's own progress (`phaseStart` / `phaseLength`, so tiers' draw speeds carry over).
+    - `full_draw` while holding.
+    - `released` once per shot (0.25 s), then whatever the bow is really doing.
+  - **Throws (`Throw`):** `idle_throw` at rest, then `drawing` and `full_draw` while aiming. After the throw, `released` plays, then the dot returns, since the weapon is gone.
+- **Aiming:** `aim_lock` (bow and throws) aims from the middle of the screen with ShiftLock's view once a draw or windup starts. `equip_lock` (the bow) keeps that view the whole time the weapon is in hand (camera hold `Config.EquipKey`), so the sight stays centred and late hit markers still land on it.
+- **Facing:** while aiming, `Aim.Face` turns the archer so the held arrow (or a throw's `from` point) points straight down the aim line. The muzzle sits to one side of the root (`Shot.Lateral`), so it adds `asin(side / distance)` to the turn toward the aim point.
+
 ### Where shots land
 
 `LandingService` (server) follows a shot to where it lands and leaves a real pickup there. Arrows and thrown weapons both use it.
@@ -1799,12 +1831,14 @@ Every sound effect lives in `Libraries/SoundLibrary` and plays through `GlobalFu
     - Arrows landing on the world play `impact.path` + the kind the surface's material gives (`ProjectileAttackComponent/Config.Impact`). A weapon can list its own `impact.materials` and `fallback`.
     - The archer plays these from `ProjectileAttackComponent/Cycle`, others from `Observe` (phase changes under `SoundFreshness` old) and `Shot`.
   - **Throws:** `throw.sounds.release` plays the weapon's own whiff as it leaves the hand, on every client. Hits on a body play its `Hit` 1, and hits on the world play the bow's impacts until thrown weapons have their own.
-  - **Clip-cued sounds** (push whiffs, tackle miss, face punch and slam, the chokehold, the wolf's bites and mangle): `AnimationVisualsHandler/Config.Sounds`, keyed by clip like `Visuals`.
+  - **Clip-cued sounds** (push whiffs, tackle miss, face punch and slam, the chokehold, the wolf's bites, shake and mangle): `AnimationVisualsHandler/Config.Sounds`, keyed by clip like `Visuals`.
     - `Number` on a cue plays that numbered variant. The wolf's `M1s_M1 1–4` each play their own `Mobs.Wolf.Bite`, started so the sound's peak lands on the bite's contact frame at the combo's 1.2 speed.
+    - `Mobs.Wolf.Shake` (2.23 s) plays over the grab scene's `M1s_Grab n throw` (2.27 s), the clip whose jaw swings side to side until the throw. A fourth bite that lands reaches it after the 1 s `Grab` hold, so it always follows the bite's 0.81 s sound. `InScene = true` keeps it silent when the clip plays outside a pair scene (the morph's `GrabThrow` shot).
     - `Mobs.Wolf.Mangle` loops from the wolf for as long as the maul's `ClawingBitingCombo` plays.
     - `At` (seconds, or a list) or `Marker` cue a `Sound`; `Anchor = "Partner"` plays it from the scene partner.
     - `Hold = true` stops the sound with the clip. Alone it plays from the clip's start (the choking loop).
-    - `Hold` with `At` replays it at that time on every loop, cutting off the previous take. Use this for a sound recorded as a whole sequence for its clip: Face punch (6.15 s) over `TackleHitAttackerLoop` (6 s), and Face slam over `TackleHitVictimBackLoop` (5.07 s), both `At = 0`.
+    - `Hold` with `At` replays it at that time on every loop, cutting off the previous take.
+    - `Hold = "Scene"` plays from the clip's start and stops when the character's pair scene ends, through every intro and loop after it. The dive grapples use it: Face punch (6.15 s) from `TackleHitAttacker`'s first frame, Face slam (6.46 s) from `TackleHitAttackerBack`'s. Both play from the diver, whose client starts them on its predicted intro. These two takes are the only sounds cued on the grapples (scene strikes are `Still` hits, which play no hit sound).
     - **Check a sound's length before cueing it per beat.** A take that already holds every hit, cued on each `Hit` marker, stacks up to five copies at once.
 - **Clean-up:** a one-shot destroys itself (and any world-position holder) when it ends. A looped one plays until stopped.
 - **Mixing:** each top-level category plays through a `SoundGroup` of that name in `SoundService`, client-side only (`Config.Groups` volumes). A group already placed there is used instead of making one.
