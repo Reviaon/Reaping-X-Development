@@ -3,6 +3,7 @@ local Weapon = require("./Weapon")
 local Aim = require("./Aim")
 local Shot = require("./Shot")
 local Sounds = require("./Sounds")
+local Cursor = require("./Cursor")
 
 local Cycle = {}
 
@@ -68,6 +69,7 @@ end
 local function release(controller, state, projectile)
 	state.released = true
 
+	Cursor.Loosed(controller, state)
 	Aim.Release(projectile)
 	Sounds.Release(controller.Character, projectile)
 	Shot.Fire(controller, state, projectile)

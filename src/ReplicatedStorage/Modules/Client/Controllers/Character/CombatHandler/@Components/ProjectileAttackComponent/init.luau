@@ -21,6 +21,7 @@ local Quiver = require("@self/Quiver")
 local Shot = require("@self/Shot")
 local Observe = require("@self/Observe")
 local Line = require("@self/Line")
+local Cursor = require("@self/Cursor")
 
 local ProjectileAttackComponent = {}
 
@@ -80,18 +81,23 @@ local function step(controller, dt: number)
 	end
 
 	Hand.Update(state)
+	Aim.HoldEquipped(if controller.Character then select(2, Weapon.Of(controller)) else nil)
 	Observe.Step(controller, dt)
 end
 
 local function aimStep(controller, state, dt: number)
 	local Character = controller.Character
-	if not Character then return end
+
+	if not Character then
+		Cursor.Update(controller, state)
+		return
+	end
 
 	local _, projectile = Weapon.Current(controller, state)
 	local active = state.phase ~= "Idle" and projectile ~= nil
 
 	if active then
-		Aim.Face(controller, state, projectile, dt)
+		Aim.Face(controller, state, projectile, dt, Shot.Lateral(controller, state, projectile))
 	end
 
 	local settings = projectile and projectile.arm_pitch or state.armSettings
@@ -106,6 +112,8 @@ local function aimStep(controller, state, dt: number)
 	else
 		Line.Hide(state)
 	end
+
+	Cursor.Update(controller, state)
 end
 
 function ProjectileAttackComponent:ObserveShot(controller, ...)
@@ -206,9 +214,11 @@ function ProjectileAttackComponent.Reset(controller)
 	Quiver.Return(state)
 	Hand.Reset(state)
 	Line.Destroy(state)
+	Cursor.Reset()
 	Aim.RestoreArms(state)
 	Aim.HoldFov(nil, false)
 	Aim.HoldLock(nil, false)
+	Aim.HoldEquipped(nil)
 
 	state.phase = "Idle"
 	state.style = nil

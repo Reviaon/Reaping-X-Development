@@ -6,6 +6,7 @@ local Weapon = require("./Weapon")
 local Aim = require("./Aim")
 local Nock = require("./Nock")
 local Sounds = require("./Sounds")
+local Cursor = require("./Cursor")
 
 local Shot = {}
 
@@ -68,18 +69,30 @@ local function clear(controller, root: BasePart, tip: Vector3): Vector3
 	return if result then result.Position - reach.Unit * Config.MuzzleSkin else tip
 end
 
-local function originOf(controller, state, projectile, root: BasePart): Vector3
+local function muzzleOf(controller, state, projectile, root: BasePart): Vector3?
 	if typeof(projectile.from) == "Vector3" then
 		local shoulder = Vector3.yAxis * Config.Pitch.ShoulderHeight
 		local pitched = CFrame.Angles(state.armPitch or 0, 0, 0) * (projectile.from - shoulder) + shoulder
 
-		return clear(controller, root, root.CFrame * pitched)
+		return root.CFrame * pitched
 	end
 
 	local arrow = Nock.Arrow(state, projectile)
-	if arrow then return clear(controller, root, controller.ProjectileService.Tip(arrow).Position) end
+	return if arrow then controller.ProjectileService.Tip(arrow).Position else nil
+end
+
+local function originOf(controller, state, projectile, root: BasePart): Vector3
+	local muzzle = muzzleOf(controller, state, projectile, root)
+	if muzzle then return clear(controller, root, muzzle) end
 
 	return root.Position + Vector3.yAxis * Config.FallbackOriginHeight
+end
+
+function Shot.Lateral(controller, state, projectile): number
+	local root = controller.HumanoidRootPart
+	local muzzle = root and muzzleOf(controller, state, projectile, root)
+
+	return if root and muzzle then root.CFrame:PointToObjectSpace(muzzle).X else 0
 end
 
 function Shot.Build(controller, state, projectile)
@@ -105,12 +118,14 @@ function Shot.Fire(controller, state, projectile)
 
 	local id = shotCounter
 	local relay = controller.RangedRelay
+	local weaponId = Weapon.Of(controller)
+	local aimed = Cursor.ShotPoint()
 
 	shot.Id = controller.ProjectileService.ShotId(Players.LocalPlayer, id)
 	state.lastShot = shot
 
 	if relay then
-		relay.ReportShot:Fire((Weapon.Of(controller)), shot.Origin, shot.Direction, shot.FiredAt, id)
+		relay.ReportShot:Fire(weaponId, shot.Origin, shot.Direction, shot.FiredAt, id)
 	end
 
 	controller.ProjectileService.Fire(shot, {
@@ -119,8 +134,13 @@ function Shot.Fire(controller, state, projectile)
 
 			if not victim then
 				spawnObstacle(projectile, result)
+				Cursor.Surface(aimed)
 			elseif relay then
 				relay.ReportProjectileHit:Fire(id, victim, result.Position, at, result.Instance.Name)
+
+				if weaponId then
+					Cursor.Reported(weaponId, aimed)
+				end
 			end
 		end,
 	})

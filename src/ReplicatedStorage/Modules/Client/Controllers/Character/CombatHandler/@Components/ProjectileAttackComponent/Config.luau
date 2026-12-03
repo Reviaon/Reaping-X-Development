@@ -74,6 +74,7 @@ return {
 	},
 
 	AimKey = "ProjectileAim", --@ What this component's camera holds are named
+	EquipKey = "ProjectileEquipped", --@ The camera hold kept while a weapon with `equip_lock` is in hand
 
 	Pitch = {
 		ShoulderHeight = 0.5,

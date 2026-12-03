@@ -14,4 +14,27 @@ export type Style = {
 	Stopped: (state: any) -> (),
 }
 
+export type CursorStyle = {
+	Idle: string,
+	Unnocked: string?,
+	Empty: string?,
+	Drawing: string?,
+	Holding: string?,
+	Firing: string?,
+	Reloading: string?,
+	Released: string?,
+	FollowHits: boolean?,
+}
+
+export type SightConfig = {
+	Styles: { [string]: CursorStyle },
+}
+
+export type SightView = {
+	Sheet: string,
+	Token: any?,
+	Progress: number?,
+	OnDone: (() -> ())?,
+}
+
 return {}

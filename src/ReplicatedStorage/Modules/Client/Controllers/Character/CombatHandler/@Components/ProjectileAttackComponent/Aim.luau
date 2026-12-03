@@ -36,6 +36,14 @@ function Aim.HoldLock(projectile, held: boolean)
 	end
 end
 
+function Aim.HoldEquipped(projectile)
+	local handler = camera()
+
+	if handler then
+		handler:HoldLock(Config.EquipKey, projectile ~= nil and projectile.equip_lock == true)
+	end
+end
+
 function Aim.Release(projectile)
 	Aim.HoldFov(projectile, false)
 
@@ -69,7 +77,7 @@ function Aim.Point(controller, projectile): Vector3
 	return if result then result.Position else ray.Origin + ray.Direction * range
 end
 
-function Aim.Face(controller, state, projectile, dt: number)
+function Aim.Face(controller, state, projectile, dt: number, lateral: number?)
 	local root = controller.HumanoidRootPart
 	local Humanoid = controller.Humanoid
 	if not root or not Humanoid then return end
@@ -86,7 +94,8 @@ function Aim.Face(controller, state, projectile, dt: number)
 
 	Humanoid.AutoRotate = false
 
-	local goal = CFrame.lookAt(origin, origin + flat)
+	local side = math.clamp((lateral or 0) / flat.Magnitude, -1, 1)
+	local goal = CFrame.lookAt(origin, origin + flat) * CFrame.Angles(0, math.asin(side), 0)
 	local rate = projectile.face_rate
 
 	if typeof(rate) == "number" then
