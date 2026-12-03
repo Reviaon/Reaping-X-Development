@@ -515,6 +515,7 @@ The Spear and Trident can be thrown. A thrown weapon leaves its owner's inventor
 - **Hit markers:** every hit the local player lands on someone plays `target_hit_overlay` on the cursor: on the dot, or on a weapon's sight while one shows.
   - The signal is `Effects/Combat/Hit.Dealt`, fired by `Hit.Emit` when the local character is the attacker. Melee hits fire it as soon as this client draws them (predicted). Projectiles fire it only when the server lands the hit.
   - A projectile's reported hit (`CursorHandler:Expect`) can carry a fixed screen point: a throw's marker stays where it was aimed, since the weapon is gone. Without one, the marker rides the cursor.
+  - On the dot the marker is drawn at `RestFlash` (0.5) of its size on a weapon's sight: its ticks are spread for the bow's wider reticle and looked too far out around the dot.
   - World hits mark nothing (`SurfaceFlash = false`). Set it to `true` to play `surface_hit_overlay` on an own shot hitting the world.
 - **Sights:** anything can show an animated sheet in place of the dot by calling `CursorHandler:Present({ Sheet, Token, Progress, OnDone })` every frame from a render step before `Config.Priority` (Camera + 4). Present nothing, and the dot is back.
   - Loops restart only when the sheet changes. One-shots and progress sheets also restart when `Token` changes.

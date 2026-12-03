@@ -45,6 +45,7 @@ Schema.Projectile = {
 	obstacle_effect = "string",
 	aim_fov = "number",
 	aim_lock = "boolean",
+	equip_lock = "boolean",
 	pause_idle = "boolean",
 	release_shake = "string",
 	sever_carry = "number",

@@ -35,6 +35,8 @@ local Settings = {
 
 local Hit = {}
 
+Hit.Dealt = Jloader.GlobalFunctions.Signal.new()
+
 local highlights = setmetatable({}, { __mode = "k" })
 
 --@ What the last hit this client drew ahead of the server left on each victim
@@ -274,6 +276,12 @@ function Hit.Emit(Info)
 	if not victim.Parent then return end
 
 	Hit.Shake(victim, Info.Attacker)
+
+	local player = game:GetService("Players").LocalPlayer
+
+	if player and Info.Attacker ~= nil and Info.Attacker == player.Character then
+		Hit.Dealt:Fire(Info)
+	end
 
 	local still = rawget(Info, "Still")
 	local highlight = Hit.Highlight(victim)
