@@ -2,8 +2,8 @@
 	**Tackle**: the run-jump dive (`CharacterLibrary.TackleLibrary`)
 	- **Found by:** `Abilities.Tackle.<Name>`
 	- **Miss:** the dive landing on nobody, alongside the `TackleMiss` clip
-	- **FacePunch:** the whole run of punches to the face of a victim dived on from the front (`Grapples.Front`), one take per loop
-	- **FaceSlam:** the whole run of face slams into the ground of a victim dived on from behind (`Grapples.Back`), one take per loop
+	- **FacePunch:** a victim dived on from the front (`Grapples.Front`), one take from the grapple's first frame until it ends
+	- **FaceSlam:** a victim dived on from behind (`Grapples.Back`), one take from the grapple's first frame until it ends
 ]]
 local SoundTypes = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Effects/SoundTypes")
 
