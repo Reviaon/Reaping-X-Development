@@ -515,7 +515,7 @@ The Spear and Trident can be thrown. A thrown weapon leaves its owner's inventor
 - **Hit markers:** every hit the local player lands on someone plays `target_hit_overlay` on the cursor: on the dot, or on a weapon's sight while one shows.
   - The signal is `Effects/Combat/Hit.Dealt`, fired by `Hit.Emit` when the local character is the attacker. Melee hits fire it as soon as this client draws them (predicted). Projectiles fire it only when the server lands the hit.
   - A projectile's reported hit (`CursorHandler:Expect`) can carry a fixed screen point: a throw's marker stays where it was aimed, since the weapon is gone. Without one, the marker rides the cursor.
-  - On the dot the marker is drawn at `RestFlash` (0.5) of its size on a weapon's sight: its ticks are spread for the bow's wider reticle and looked too far out around the dot.
+  - **On the dot:** the dot and its marker are drawn at `RestScale` (1.3) of a weapon's sight frame. Within that, the marker is `RestFlash` (0.5) of the dot's frame: its ticks are spread for the bow's wider reticle and looked too far out around the dot. The bow's sight and its marker keep the template's size.
   - World hits mark nothing (`SurfaceFlash = false`). Set it to `true` to play `surface_hit_overlay` on an own shot hitting the world.
 - **Sights:** anything can show an animated sheet in place of the dot by calling `CursorHandler:Present({ Sheet, Token, Progress, OnDone })` every frame from a render step before `Config.Priority` (Camera + 4). Present nothing, and the dot is back.
   - Loops restart only when the sheet changes. One-shots and progress sheets also restart when `Token` changes.
@@ -538,7 +538,10 @@ The Spear and Trident can be thrown. A thrown weapon leaves its owner's inventor
     - `released` once per shot (0.25 s), then whatever the bow is really doing.
   - **Throws (`Throw`):** `idle_throw` at rest, then `drawing` and `full_draw` while aiming. After the throw, `released` plays, then the dot returns, since the weapon is gone.
 - **Aiming:** `aim_lock` (bow and throws) aims from the middle of the screen with ShiftLock's view once a draw or windup starts. `equip_lock` (the bow) keeps that view the whole time the weapon is in hand (camera hold `Config.EquipKey`), so the sight stays centred and late hit markers still land on it.
-- **Facing:** while aiming, `Aim.Face` turns the archer so the held arrow (or a throw's `from` point) points straight down the aim line. The muzzle sits to one side of the root (`Shot.Lateral`), so it adds `asin(side / distance)` to the turn toward the aim point.
+- **Facing:** while aiming, the held arrow is pointed straight down the aim line by its own `Tip` frame (position plus X axis, `Shot.Muzzle`), whatever angle the bow clips hold it at.
+  - **Turn:** `Aim.Face` turns the archer by the angle that puts the aim point on the line along the arrow's axis.
+  - **Pitch:** the arms (`Aim.ArrowPitch`) add the difference between the line's pitch to the aim point and the arrow's own pitch.
+  - A throw has no held arrow, so it lines up its `from` point instead. Mid-reload (no arrow on the string) it falls back to the shoulder.
 
 ### Where shots land
 

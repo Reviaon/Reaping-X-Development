@@ -96,14 +96,22 @@ local function aimStep(controller, state, dt: number)
 	local _, projectile = Weapon.Current(controller, state)
 	local active = state.phase ~= "Idle" and projectile ~= nil
 
+	local muzzle, axis = nil, nil
+
 	if active then
-		Aim.Face(controller, state, projectile, dt, Shot.Lateral(controller, state, projectile))
+		muzzle, axis = Shot.Muzzle(controller, state, projectile)
+
+		if axis and (not state.shown or state.phase == "Reloading") then
+			muzzle, axis = nil, nil
+		end
+
+		Aim.Face(controller, state, projectile, dt, muzzle, axis)
 	end
 
 	local settings = projectile and projectile.arm_pitch or state.armSettings
 
 	if settings and (active or (state.armPitch or 0) ~= 0) then
-		Aim.PitchArms(Character, state, settings, if active then Aim.ShoulderPitch(Character, state.aimPoint) else 0, dt)
+		Aim.PitchArms(Character, state, settings, if active then Aim.ArrowPitch(Character, state, state.aimPoint, muzzle, axis) else 0, dt)
 		Aim.SendPitch(controller, state)
 	end
 

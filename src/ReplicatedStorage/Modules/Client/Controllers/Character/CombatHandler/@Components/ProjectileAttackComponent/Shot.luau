@@ -88,11 +88,19 @@ local function originOf(controller, state, projectile, root: BasePart): Vector3
 	return root.Position + Vector3.yAxis * Config.FallbackOriginHeight
 end
 
-function Shot.Lateral(controller, state, projectile): number
+function Shot.Muzzle(controller, state, projectile): (Vector3?, Vector3?)
 	local root = controller.HumanoidRootPart
-	local muzzle = root and muzzleOf(controller, state, projectile, root)
+	if not root then return nil, nil end
 
-	return if root and muzzle then root.CFrame:PointToObjectSpace(muzzle).X else 0
+	if typeof(projectile.from) == "Vector3" then
+		return muzzleOf(controller, state, projectile, root), nil
+	end
+
+	local arrow = Nock.Arrow(state, projectile)
+	if not arrow then return nil, nil end
+
+	local tip = controller.ProjectileService.Tip(arrow)
+	return tip.Position, tip.XVector
 end
 
 function Shot.Build(controller, state, projectile)

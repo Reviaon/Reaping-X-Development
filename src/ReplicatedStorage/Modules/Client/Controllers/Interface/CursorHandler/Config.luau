@@ -2,7 +2,8 @@ local Types = require("./Types")
 
 local Config: Types.CursorConfig = {
 	Rest = "dot", --@ Sheet shown whenever nothing presents a sight: the everyday cursor
-	RestFlash = 0.5, --@ Hit-marker size on the dot, as a share of its size on a weapon's sight (its ticks are spread for the bow's wider reticle)
+	RestScale = 1.3, --@ Size of the dot and its hit marker together, as a share of a weapon's sight frame
+	RestFlash = 0.5, --@ Hit-marker size on the dot relative to the dot (before RestScale); its ticks are spread for the bow's wider reticle
 	TemplatePath = { "Storage", "UIFolder", "RangedCursorUI" }, --@ Under ReplicatedStorage; size, layering and opacity are tuned on the template
 	Sight = "Sight", --@ Frame in the template whose ImageLabels all show a weapon's sheet (more labels = more opaque)
 	Contact = "Contact", --@ Frame whose ImageLabels show hit markers

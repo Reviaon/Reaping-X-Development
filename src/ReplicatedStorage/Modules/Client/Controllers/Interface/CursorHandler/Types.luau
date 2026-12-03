@@ -10,6 +10,7 @@ export type CursorSheet = {
 
 export type CursorConfig = {
 	Rest: string,
+	RestScale: number,
 	RestFlash: number,
 	TemplatePath: { string },
 	Sight: string,

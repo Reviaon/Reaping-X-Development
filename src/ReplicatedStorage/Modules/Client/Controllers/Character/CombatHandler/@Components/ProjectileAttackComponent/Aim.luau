@@ -77,7 +77,25 @@ function Aim.Point(controller, projectile): Vector3
 	return if result then result.Position else ray.Origin + ray.Direction * range
 end
 
-function Aim.Face(controller, state, projectile, dt: number, lateral: number?)
+local function turnFor(root: BasePart, muzzle: Vector3?, axis: Vector3?, distance: number): number
+	if not muzzle then return 0 end
+
+	local tip = root.CFrame:PointToObjectSpace(muzzle)
+	local along = if axis then root.CFrame:VectorToObjectSpace(axis) else Vector3.new(0, 0, -1)
+	local direction = Vector2.new(along.X, along.Z)
+	if direction.Magnitude < Config.Pitch.Epsilon then return 0 end
+
+	local start = Vector2.new(tip.X, tip.Z)
+	local unit = direction.Unit
+	local reach = start:Dot(unit)
+	local spread = reach * reach - start:Dot(start) + distance * distance
+	if spread < 0 then return 0 end
+
+	local through = start + unit * (math.sqrt(spread) - reach)
+	return math.atan2(through.X, -through.Y)
+end
+
+function Aim.Face(controller, state, projectile, dt: number, muzzle: Vector3?, axis: Vector3?)
 	local root = controller.HumanoidRootPart
 	local Humanoid = controller.Humanoid
 	if not root or not Humanoid then return end
@@ -94,8 +112,7 @@ function Aim.Face(controller, state, projectile, dt: number, lateral: number?)
 
 	Humanoid.AutoRotate = false
 
-	local side = math.clamp((lateral or 0) / flat.Magnitude, -1, 1)
-	local goal = CFrame.lookAt(origin, origin + flat) * CFrame.Angles(0, math.asin(side), 0)
+	local goal = CFrame.lookAt(origin, origin + flat) * CFrame.Angles(0, turnFor(root, muzzle, axis, flat.Magnitude), 0)
 	local rate = projectile.face_rate
 
 	if typeof(rate) == "number" then
@@ -112,6 +129,18 @@ function Aim.ShoulderPitch(Character: Model, point: Vector3?): number
 	local offset = point - torso.CFrame * Vector3.new(0, Config.Pitch.ShoulderHeight, 0)
 
 	return math.atan2(offset.Y, Vector3.new(offset.X, 0, offset.Z).Magnitude)
+end
+
+function Aim.ArrowPitch(Character: Model, view, point: Vector3?, muzzle: Vector3?, axis: Vector3?): number
+	if not point or not muzzle or not axis or axis.Magnitude < Config.Pitch.Epsilon then
+		return Aim.ShoulderPitch(Character, point)
+	end
+
+	local offset = point - muzzle
+	local wanted = math.atan2(offset.Y, Vector3.new(offset.X, 0, offset.Z).Magnitude)
+	local pointing = math.asin(math.clamp(axis.Unit.Y, -1, 1))
+
+	return (view.armPitch or 0) + wanted - pointing
 end
 
 function Aim.PitchArms(Character: Model, view, settings, target: number, dt: number)

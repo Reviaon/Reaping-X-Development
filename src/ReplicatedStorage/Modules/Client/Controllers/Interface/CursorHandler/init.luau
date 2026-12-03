@@ -81,7 +81,7 @@ local function keyOf(view: Types.CursorView): string
 end
 
 local function flashScale(): number
-	return if shown == Config.Rest then Config.RestFlash else 1
+	return if shown == Config.Rest then Config.RestFlash * Config.RestScale else 1
 end
 
 local function onDealt(info: unknown)
@@ -125,7 +125,7 @@ local function step(dt: number)
 	if key ~= shown then
 		local appearing = shown == nil
 
-		Player.Show(view, target.Sheet, target.OnDone)
+		Player.Show(view, target.Sheet, target.OnDone, if target.Sheet == Config.Rest then Config.RestScale else 1)
 		shown = key
 		jumped = jumped or appearing
 	end

@@ -94,6 +94,11 @@ local function finished(layer: Types.CursorLayer, sheet: Types.CursorSheet): boo
 	return layer.Clock >= sheet.Count / (sheet.Fps or 1)
 end
 
+local function resize(layer: Types.CursorLayer, scale: number)
+	local size = layer.Size
+	layer.Frame.Size = UDim2.new(size.X.Scale * scale, size.X.Offset * scale, size.Y.Scale * scale, size.Y.Offset * scale)
+end
+
 local function place(layer: Types.CursorLayer, point: Vector2)
 	layer.Point = point
 	layer.Frame.Position = UDim2.fromOffset(point.X, point.Y)
@@ -121,13 +126,14 @@ function Player.new(): (Types.CursorPlayer?, string?)
 	return { Gui = gui, Sight = sight, Contact = contact }, nil
 end
 
-function Player.Show(player: Types.CursorPlayer, sheet: string, onDone: (() -> ())?)
+function Player.Show(player: Types.CursorPlayer, sheet: string, onDone: (() -> ())?, scale: number)
 	if player.SavedIcon == nil then
 		player.SavedIcon = UserInputService.MouseIconEnabled
 	end
 
 	UserInputService.MouseIconEnabled = false
 
+	resize(player.Sight, scale)
 	start(player.Sight, sheet)
 	player.Sight.OnDone = onDone
 end
@@ -175,9 +181,7 @@ function Player.Flash(player: Types.CursorPlayer, sheet: string, point: Vector2?
 	local at = point or player.Sight.Point
 	if not at then return end
 
-	local size = contact.Size
-	contact.Frame.Size = UDim2.new(size.X.Scale * scale, size.X.Offset * scale, size.Y.Scale * scale, size.Y.Offset * scale)
-
+	resize(contact, scale)
 	start(contact, sheet)
 	contact.Follow = point == nil
 	place(contact, at)
