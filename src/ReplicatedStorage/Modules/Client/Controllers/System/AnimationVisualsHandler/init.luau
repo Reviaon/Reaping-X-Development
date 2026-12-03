@@ -224,9 +224,33 @@ local function onTrack(character: Model, track: AnimationTrack)
 	local rise = -math.huge
 	local full
 
+	local function holdForScene(playing: Sound)
+		local seen = false
+		local connection
+
+		connection = RunService.Heartbeat:Connect(function()
+			local inScene = character.Parent ~= nil and GlobalFunctions.PairSceneService.IsInScene(character)
+			seen = seen or inScene
+
+			local over = if seen then not inScene else not track.IsPlaying
+			if playing.Parent and playing.IsPlaying and not over then return end
+
+			connection:Disconnect()
+
+			if over and playing.Parent then
+				GlobalFunctions.SoundService:Stop(playing, Config.HoldFade)
+			end
+		end)
+	end
+
 	local function hold(entry)
 		local playing = sound(entry, character)
 		if not playing then return end
+
+		if entry.Hold == "Scene" then
+			holdForScene(playing)
+			return
+		end
 
 		local previous = held[entry]
 		if previous then
@@ -238,6 +262,7 @@ local function onTrack(character: Model, track: AnimationTrack)
 
 	local function fire(entry)
 		if track.WeightTarget < Config.MinWeight then return end
+		if entry.InScene and not GlobalFunctions.PairSceneService.IsInScene(character) then return end
 
 		if entry.Kick then
 			local camera = character == Players.LocalPlayer.Character and Jloader.GetHandler("CameraHandler")
