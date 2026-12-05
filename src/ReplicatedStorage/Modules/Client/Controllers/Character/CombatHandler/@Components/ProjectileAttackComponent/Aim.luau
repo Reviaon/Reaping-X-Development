@@ -143,6 +143,15 @@ function Aim.ArrowPitch(Character: Model, view, point: Vector3?, muzzle: Vector3
 	return (view.armPitch or 0) + wanted - pointing
 end
 
+local function across(Character: Model, torso: BasePart, pivot: Vector3, angle: number): CFrame?
+	local root = Character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then return nil end
+
+	local axis = torso.CFrame:VectorToObjectSpace(root.CFrame.RightVector)
+
+	return CFrame.new(pivot) * CFrame.fromAxisAngle(axis, angle) * CFrame.new(-pivot)
+end
+
 function Aim.PitchArms(Character: Model, view, settings, target: number, dt: number)
 	local torso = Character:FindFirstChild("Torso")
 	if not torso or typeof(settings) ~= "table" then return end
@@ -163,6 +172,9 @@ function Aim.PitchArms(Character: Model, view, settings, target: number, dt: num
 	view.armSettings = settings
 	view.baseC0 = view.baseC0 or setmetatable({}, { __mode = "k" })
 
+	local joints: { Motor6D } = {}
+	local pivot = Vector3.zero
+
 	for _, name in settings.joints or {} do
 		local joint = torso:FindFirstChild(name)
 		if not joint or not joint:IsA("Motor6D") then continue end
@@ -176,7 +188,18 @@ function Aim.PitchArms(Character: Model, view, settings, target: number, dt: num
 			view.baseC0[joint] = base
 		end
 
-		joint.C0 = CFrame.new(base.Position) * CFrame.Angles(current, 0, 0) * base.Rotation
+		table.insert(joints, joint)
+		pivot += base.Position
+	end
+
+	if #joints == 0 then return end
+
+	local turn = if settings.axis == pitch.AcrossAim then across(Character, torso, pivot / #joints, current) else nil
+
+	for _, joint in joints do
+		local base = view.baseC0[joint]
+
+		joint.C0 = if turn then turn * base else CFrame.new(base.Position) * CFrame.Angles(current, 0, 0) * base.Rotation
 
 		if current == 0 then
 			view.baseC0[joint] = nil
