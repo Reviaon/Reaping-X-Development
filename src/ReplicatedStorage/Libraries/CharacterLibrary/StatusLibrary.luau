@@ -150,10 +150,12 @@ return{
 			Priority = 5;
 		};
 
-		IsCrouching = {
-			WalkSpeed = 5,
+		IsCrouching = { --@ Caps walking at 5 under any status, aiming included
 			JumpPower = 0,
-			Priority = 1;
+			Priority = 1,
+			Modifiers = {
+				WalkSpeed = { Operation = "Min", Value = 5 },
+			},
 		};
 
 		ShiftLock = {
