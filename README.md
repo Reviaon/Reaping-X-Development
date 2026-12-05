@@ -1887,8 +1887,11 @@ Every sound effect lives in `Libraries/SoundLibrary` and plays through `GlobalFu
     - `Number` on a cue plays that numbered variant. The wolf's `M1s_M1 1–4` each play their own `Mobs.Wolf.Bite`, started so the sound's peak lands on the bite's contact frame at the combo's 1.2 speed.
     - `Mobs.Wolf.Shake` (2.23 s) plays over the grab scene's `M1s_Grab n throw` (2.27 s), the clip whose jaw swings side to side until the throw. A fourth bite that lands reaches it after the 1 s `Grab` hold, so it always follows the bite's 0.81 s sound. `InScene = true` keeps it silent when the clip plays outside a pair scene (the morph's `GrabThrow` shot).
     - `Mobs.Wolf.Mangle` loops from the wolf for as long as the maul's `ClawingBitingCombo` plays.
+    - `Mobs.Wolf.Eat` loops from the first frame of `EatingLoop`, which both feeding and gnawing play. It stops with the clip the moment the wolf moves on.
+    - `Mobs.Wolf.Screech` (2.25 s) starts at frame 132 of `M1s_Screech`, the screech visual's frame and the `Begin` marker, not at the clip's start. The clip ends 1.32 s later, and the sound fades over `Fade = 0.6` from there. That holds for the AI's low-health rally and the morph's screech alike.
+    - `Mobs.Wolf.Dash` plays a random one of Dash 1–3 at frame 10 of `M1s_DashL`/`R`/`B`, with the takeoff dust.
     - `At` (seconds, or a list) or `Marker` cue a `Sound`; `Anchor = "Partner"` plays it from the scene partner.
-    - `Hold = true` stops the sound with the clip. Alone it plays from the clip's start (the choking loop).
+    - `Hold = true` stops the sound with the clip. Alone it plays from the clip's start (the choking loop). `Fade` on the cue replaces `HoldFade` (0.2 s) for that sound.
     - `Hold` with `At` replays it at that time on every loop, cutting off the previous take.
     - `Hold = "Scene"` plays from the clip's start and stops when the character's pair scene ends, through every intro and loop after it. The dive grapples use it: Face punch (6.15 s) from `TackleHitAttacker`'s first frame, Face slam (6.46 s) from `TackleHitAttackerBack`'s. Both play from the diver, whose client starts them on its predicted intro. These two takes are the only sounds cued on the grapples (scene strikes are `Still` hits, which play no hit sound).
     - **Check a sound's length before cueing it per beat.** A take that already holds every hit, cued on each `Hit` marker, stacks up to five copies at once.
