@@ -10,6 +10,6 @@ return {
 	Watch = { ATTRIBUTES.Count, ATTRIBUTES.Capacity }, --@ Character attributes `Allowed` reads; clients check again when one changes
 
 	Allowed = function(player: Player): boolean
-		return AmmoService.CanTake(player.Character)
+		return AmmoService.CanTake(player.Character) --@ test
 	end,
 } :: PickupTypes.Rule
