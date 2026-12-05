@@ -53,6 +53,7 @@ Schema.Projectile = {
 	arm_pitch = "table",
 	aim_line = "string",
 	stick_depth = "number",
+	stances = "table",
 }
 
 Schema.Throw = table.clone(Schema.Projectile)
@@ -67,6 +68,7 @@ Schema.ProjectileArmPitch = {
 	joints = "table",
 	max = "number",
 	rate = "number",
+	axis = "string",
 }
 
 Schema.ProjectileTier = {
@@ -85,6 +87,28 @@ Schema.ProjectileAnimations = {
 	hold = "string",
 	fire = "string",
 	reload = "string",
+}
+
+Schema.ProjectileStance = {
+	status = "string",
+	animations = "table",
+	moving = "table",
+	under = "table",
+	speeds = "table",
+}
+
+Schema.ProjectileMoving = {
+	draw = "string|table",
+	hold = "string|table",
+	fire = "string|table",
+	reload = "string|table",
+}
+
+Schema.ProjectileDirections = {
+	Forward = "string",
+	Backward = "string",
+	Left = "string",
+	Right = "string",
 }
 
 Schema.ProjectileStarts = {
@@ -260,6 +284,40 @@ local function validateEntries(weapon: string, label: string, entries, schema)
 	end
 end
 
+local function validateStance(weapon: string, label: string, stance)
+	validateShape(weapon, label, stance, Schema.ProjectileStance)
+
+	if typeof(stance.status) ~= "string" then
+		warn(`[CombatConfig] {weapon}.{label}status is missing, so the stance never applies.`)
+	end
+
+	if typeof(stance.animations) == "table" then
+		validateShape(weapon, `{label}animations.`, stance.animations, Schema.ProjectileAnimations)
+	end
+
+	if typeof(stance.speeds) == "table" then
+		validateShape(weapon, `{label}speeds.`, stance.speeds, Schema.ProjectileStarts)
+	end
+
+	if typeof(stance.moving) == "table" then
+		validateShape(weapon, `{label}moving.`, stance.moving, Schema.ProjectileMoving)
+
+		for key, set in stance.moving do
+			if typeof(set) == "table" then
+				validateShape(weapon, `{label}moving.{key}.`, set, Schema.ProjectileDirections)
+			end
+		end
+	end
+
+	if typeof(stance.under) == "table" then
+		for _, key in stance.under do
+			if Schema.ProjectileAnimations[key] == nil or key == "hold" then
+				warn(`[CombatConfig] {weapon}.{label}under lists "{key}", which is not draw, fire or reload.`)
+			end
+		end
+	end
+end
+
 local function validateRanged(weapon: string, label: string, ranged, schema)
 	validateShape(weapon, label, ranged, schema)
 
@@ -302,6 +360,14 @@ local function validateRanged(weapon: string, label: string, ranged, schema)
 
 	if typeof(ranged.markers) == "table" then
 		validateShape(weapon, `{label}markers.`, ranged.markers, Schema.ProjectileMarkers)
+	end
+
+	if typeof(ranged.stances) == "table" then
+		for index, stance in ranged.stances do
+			if typeof(stance) == "table" then
+				validateStance(weapon, `{label}stances[{index}].`, stance)
+			end
+		end
 	end
 end
 
