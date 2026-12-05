@@ -2,6 +2,7 @@ return {
 	Scope = "Projectile",
 	Status = "IsAiming",
 	Priority = Enum.AnimationPriority.Action3,
+	OverPriority = Enum.AnimationPriority.Action4, --@ A stance phase that plays over its hold clip (`under`)
 	CancelOn = { IsBlocking = true, IsRagdolled = true, IsDiving = true },
 	RigPart = "RigPart", --@ Attribute the server puts on a held weapon's parts
 	NockWeld = "@NockWeld",
@@ -16,6 +17,13 @@ return {
 		Fire = 0.05,
 		Reload = 0.15,
 		Stop = 0.25,
+		Stance = 0.2, --@ A clip swapped mid-phase for another stance or direction
+	},
+
+	Stance = {
+		MinMove = 0.1, --@ MoveDirection length that counts as walking
+		SideAngle = 25, --@ Degrees off the side axis that still pick the side clip
+		Settle = 0.12, --@ Seconds a new stance or direction holds before the clips swap
 	},
 
 	NextFade = {
@@ -28,6 +36,11 @@ return {
 		Drawing = "draw",
 		Firing = "fire",
 		Reloading = "reload",
+	},
+
+	Watched = { --@ Clip key -> the `markers` entry it waits on and the state flag that marks it
+		fire = { marker = "release", flag = "releaseMarked" },
+		reload = { marker = "nock", flag = "nockMarked" },
 	},
 
 	DefaultAnimations = {
@@ -83,5 +96,6 @@ return {
 		Epsilon = 1e-3,
 		SendInterval = 1 / 12,
 		SendStep = 1.5,
+		AcrossAim = "Aim", --@ `arm_pitch.axis` value that turns the arms together about the line across the aim, not each about the shoulder line
 	},
 }
