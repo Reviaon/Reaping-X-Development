@@ -14,6 +14,16 @@ export type Style = {
 	Stopped: (state: any) -> (),
 }
 
+export type Direction = "Forward" | "Backward" | "Left" | "Right"
+
+export type Stance = {
+	status: string,
+	animations: { [string]: string }?,
+	moving: { [string]: string | { [string]: string } }?,
+	under: { string }?,
+	speeds: { [string]: number }?,
+}
+
 export type CursorStyle = {
 	Idle: string,
 	Unnocked: string?,
