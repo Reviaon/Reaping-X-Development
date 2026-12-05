@@ -4,43 +4,9 @@ local Aim = require("./Aim")
 local Shot = require("./Shot")
 local Sounds = require("./Sounds")
 local Cursor = require("./Cursor")
+local Tracks = require("./Tracks")
 
 local Cycle = {}
-
-local function stopTrack(state, key: string, fade: number)
-	local track = state.tracks[key]
-	if not track then return end
-
-	if track.IsPlaying then
-		track:Stop(fade)
-	end
-
-	state.tracks[key] = nil
-end
-
-local function play(controller, state, id: string, projectile, key: string, loop: boolean, fade: number): number
-	local speed = Weapon.Speed(controller.Character, projectile, key)
-	local track = controller.AnimatorService:PlayTrack(controller.Character, Weapon.AnimationName(id, projectile, key), {
-		Priority = Config.Priority,
-		FadeTime = fade,
-		Loop = loop,
-		Speed = speed,
-	})
-
-	local start = Weapon.Start(projectile, key)
-	local length = if track.Length > 0 then track.Length else Config.FallbackLength
-
-	if start > 0 and track.Length > 0 then
-		start = math.min(start, track.Length)
-		track.TimePosition = start
-	else
-		start = 0
-	end
-
-	state.tracks[key] = track
-
-	return (length - start) / speed
-end
 
 local function broadcast(controller, state)
 	local relay = controller.RangedRelay
@@ -48,22 +14,6 @@ local function broadcast(controller, state)
 	if relay then
 		relay.AimState:Fire(state.phase, state.nocked)
 	end
-end
-
-local function markerName(projectile, key: string): string?
-	local markers = projectile.markers
-	local name = typeof(markers) == "table" and markers[key]
-	return if typeof(name) == "string" then name else nil
-end
-
-local function watch(state, key: string, name: string?, flag: string)
-	local track = state.tracks[key]
-	if not name or not track then return end
-
-	state[flag] = false
-	state.markerConnection = track:GetMarkerReachedSignal(name):Connect(function()
-		state[flag] = true
-	end)
 end
 
 local function release(controller, state, projectile)
@@ -78,19 +28,11 @@ local function release(controller, state, projectile)
 end
 
 function Cycle.StopTracks(state, fade: number)
-	for key in state.tracks do
-		stopTrack(state, key, fade)
-	end
+	Tracks.StopAll(state, fade)
 end
 
 function Cycle.Unwatch(state)
-	if state.markerConnection then
-		state.markerConnection:Disconnect()
-		state.markerConnection = nil
-	end
-
-	state.releaseMarked = nil
-	state.nockMarked = nil
+	Tracks.Unwatch(state)
 end
 
 function Cycle.Enter(controller, state, phase: string)
@@ -99,7 +41,8 @@ function Cycle.Enter(controller, state, phase: string)
 
 	local fades = Config.Fades
 
-	Cycle.Unwatch(state)
+	Tracks.Unwatch(state)
+	Tracks.Restance(controller, state, id, projectile, true)
 
 	Sounds.Phase(controller.Character, projectile, phase, state.phase)
 
@@ -108,23 +51,25 @@ function Cycle.Enter(controller, state, phase: string)
 	state.clipLength = math.huge
 
 	if phase == "Drawing" then
-		stopTrack(state, "reload", fades.Draw)
-		state.clipLength = play(controller, state, id, projectile, "draw", false, fades.Draw)
+		Tracks.Stop(state, "reload", fades.Draw)
+		state.clipLength = Tracks.Play(controller, state, id, projectile, "draw", false, fades.Draw)
+		Tracks.Layer(controller, state, id, projectile, fades.Draw)
 		Aim.HoldFov(projectile, true)
 		Aim.HoldLock(projectile, true)
 	elseif phase == "Holding" then
-		play(controller, state, id, projectile, "hold", true, fades.Hold)
-		stopTrack(state, "draw", fades.Hold)
+		Tracks.Layer(controller, state, id, projectile, fades.Hold)
+		Tracks.Stop(state, "draw", fades.Hold)
 	elseif phase == "Firing" then
 		state.released = false
-		state.clipLength = play(controller, state, id, projectile, "fire", false, fades.Fire)
-		stopTrack(state, "hold", fades.Fire)
-		stopTrack(state, "draw", fades.Fire)
-		watch(state, "fire", markerName(projectile, "release"), "releaseMarked")
+		state.clipLength = Tracks.Play(controller, state, id, projectile, "fire", false, fades.Fire)
+		Tracks.Layer(controller, state, id, projectile, fades.Fire)
+		Tracks.Stop(state, "draw", fades.Fire)
+		Tracks.Watch(state, projectile, "fire", true)
 	elseif phase == "Reloading" then
-		state.clipLength = play(controller, state, id, projectile, "reload", false, fades.Reload)
-		stopTrack(state, "fire", fades.Reload)
-		watch(state, "reload", markerName(projectile, "nock"), "nockMarked")
+		state.clipLength = Tracks.Play(controller, state, id, projectile, "reload", false, fades.Reload)
+		Tracks.Layer(controller, state, id, projectile, fades.Reload)
+		Tracks.Stop(state, "fire", fades.Reload)
+		Tracks.Watch(state, projectile, "reload", true)
 	end
 
 	local handover = Config.NextFade[phase]
@@ -134,8 +79,9 @@ function Cycle.Enter(controller, state, phase: string)
 end
 
 function Cycle.Finish(controller, state)
-	Cycle.Unwatch(state)
-	Cycle.StopTracks(state, Config.Fades.Stop)
+	Tracks.Unwatch(state)
+	Tracks.StopAll(state, Config.Fades.Stop)
+	Tracks.Forget(state)
 
 	state.phase = "Idle"
 	state.style = nil
@@ -174,6 +120,12 @@ function Cycle.Cancel(controller, state)
 end
 
 function Cycle.Advance(controller, state, projectile)
+	local id = Weapon.Current(controller, state)
+
+	if id then
+		Tracks.Restance(controller, state, id, projectile, false)
+	end
+
 	local elapsed = os.clock() - state.phaseStart
 	local releaseReady = if state.releaseMarked ~= nil then state.releaseMarked else elapsed >= (projectile.release_at or 0)
 
