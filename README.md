@@ -444,6 +444,54 @@ Notes that are not obvious:
   - The old rig and tier meshes are in `ServerStorage.Archive` (`IronBowRig_2026-11-14`, `BowTiers_2026-11-14`).
   - The replaced IDs were `BowAim` 72786093703458, `BowAimIdle` 95380297507336 and `BowFire` 125503774287908.
 
+### Crouched bow (stances)
+
+- **A stance swaps the clip set while a status holds.**
+  - `projectile.stances` is a list. The first entry whose `status` the archer has wins; with none, `animations` plays as before.
+  - Each entry can set `animations` (still clips), `moving` (clips by direction while walking), `under` and `speeds`.
+  - `moving.<key>` is one name for every direction, or a `Forward`/`Backward`/`Left`/`Right` table. A key it leaves out falls back to the still clip, then to the standing one.
+  - The direction is read from `MoveDirection` against the root. Within `Config.Stance.SideAngle` (25°) of the side axis the side clip plays; otherwise forward or back.
+- **`under` keeps the hold clip playing beneath a phase.**
+  - The crouched draw and fire leave the legs (or the legs' walk) to the held-draw loop, so they play at `OverPriority` (Action4) over it at Action3.
+  - Standing clips have no `under`, so the standing cycle is unchanged.
+- **Switching mid-phase** (crouching while drawn, turning while firing) waits `Config.Stance.Settle` (0.12 s), then swaps each playing clip at the same share of its length.
+  - One-shot clips are re-timed so they end when the phase does. Loops keep their own speed.
+  - In `ProjectileAttackComponent`, `Tracks` plays and swaps the clips, `Stance` picks them, and `Cycle` only runs the phases.
+- **The bow's crouch set** came from `Workspace.testbowanimcrouch`, uploaded to group 724361513 (AnimSaves stamped with `AssetId`/`AnimKey`):
+
+  | Animation | Clip | Asset id |
+  |---|---|---|
+  | `BowCrouchAim` | `CrouchAimTransition` | 122500877250159 |
+  | `BowCrouchAimMoving` | `CrouchAimTransitionLegless` (stand-in) | 75867936784141 |
+  | `BowCrouchAimIdle` | `CrouchAimIdle_1` | 127483269221789 |
+  | `BowCrouchAimWalkForward` | `CrouchAimWalkForward` | 127549575127342 |
+  | `BowCrouchAimWalkBackward` | `CrouchAimWalkBack` | 106925017119348 |
+  | `BowCrouchAimWalkLeft` | `CrouchAimIWalkLeft` | 117269654189448 |
+  | `BowCrouchAimWalkRight` | `CrouchAimWalkRight` | 72074975203100 |
+  | `BowCrouchFire` | `CrouchAimIdleFire` | 83401324748695 |
+  | `BowCrouchFireForward` | `CrouchAimIWalkForwardFire` | 77715963337481 |
+  | `BowCrouchFireBackward` | `CrouchAimBackWalkFire` | 105202767940943 |
+  | `BowCrouchFireLeft` | `CrouchAimWalkLeftFire` | 110060481055674 |
+  | `BowCrouchFireRight` | `CrouchAimWalkRightFire` | 136086179505800 |
+  | `BowCrouchArrowEquip` | `ServerStorage.BowCrouchStandIns.CrouchArrowEquipRetarget` (stand-in) | 137109686725295 |
+
+  - The source dummy has since been removed from the place. Any clip can be fetched back by id with `KeyframeSequenceProvider:GetKeyframeSequenceAsync`.
+  - Dead upload: 108555550737268, the first reload stand-in (the standing reload's arm angles over a crouched torso pushed the arms into the legs).
+- **Two stand-ins until real clips exist:**
+  - `BowCrouchArrowEquip` is `BowArrowEquip` retargeted onto `CrouchIdle`'s torso. Each frame's shoulder rotation keeps the standing arm's direction in world space, so the hand still reaches back over the shoulder. Root, torso, head and legs are at weight 0, so the crouch idle or crouch walk holds the body.
+  - `BowCrouchAimMoving` is `BowCrouchAim` with its legs at weight 0. Drawing while walking then keeps the held walk's steps.
+- **Crouching caps walk speed at 5** (`StatusLibrary` `IsCrouching` uses a `Min` modifier), so aiming's 8 no longer outranks it. Standing aim stays 8.
+- **Not covered yet:** crouched with the bow out but not aiming plays `CrouchIdle`, which was made empty-handed, so the bow passes through the left leg.
+
+### Arm pitch across the aim
+
+- **`arm_pitch.axis = "Aim"`** (the Bow) turns both shoulders together about one line across the aim, through the midpoint between them (`Aim.PitchArms`).
+  - The bow, the arrow and both hands then tilt as one piece, and the arrow's pitch follows the arm pitch one-for-one.
+  - **Why:** in a bow stance the shoulder line runs almost along the arrow. Turning about it (the default, still used by throws) mostly swung the arrow sideways: 0–60° moved the arrow's pitch only 5–6°. The correction loop then wound up to its 60° cap and drove the right hand into the torso and right leg, worst while crouched, whose clips hold the arrow 13° higher.
+  - Measured on the rig: a level crouched shot settles at −13°, −25° aim at −38°, and the right hand stays in front of the torso.
+- **Why the crouch broke before:** the standing bow clips leave the legs unkeyed but key the `Torso` upright, so a crouched archer's torso popped up over crouched legs.
+- **Timing:** `speeds.draw = 7 / 18` stretches the 0.58 s crouched draw to the standing draw's 1.5 s, so the charge sound and other players' nock timing stay in step. The crouched fire runs 0.75 s against the standing 0.67 s.
+
 ### Arrows and quivers
 
 - **The arrow** is one mesh in three kinds of place: `Storage.Models.Projectiles.Arrow` (in flight and on the ground), under the rig's `Bow`, and under each bow tier. It runs along its Y axis with the head at -Y, so two attachments describe it and no code assumes its shape:
