@@ -42,6 +42,7 @@ local function stateOf(controller)
 		state.held = false
 		state.queued = false
 		state.tracks = {}
+		state.clips = {}
 	end
 
 	return state
