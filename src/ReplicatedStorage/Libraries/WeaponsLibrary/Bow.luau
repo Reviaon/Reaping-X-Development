@@ -68,6 +68,38 @@ return {
 			joints = { "Right Shoulder", "Left Shoulder" },
 			max = 60,
 			rate = 14,
+			axis = "Aim", --@ Turns both arms together across the aim; the shoulder line runs along the arrow in a bow stance
+		},
+
+		stances = { --@ Clip sets that replace `animations` while the archer has the status; the first that applies wins
+			{
+				status = "IsCrouching",
+				animations = {
+					draw = "BowCrouchAim",
+					hold = "BowCrouchAimIdle",
+					fire = "BowCrouchFire",
+					reload = "BowCrouchArrowEquip", --@ Stand-in: BowArrowEquip's arms, kept in world space over the crouched torso
+				},
+				moving = { --@ While walking, by direction; one name serves every direction
+					draw = "BowCrouchAimMoving", --@ Stand-in: BowCrouchAim without its legs, so the walk below keeps stepping
+					hold = {
+						Forward = "BowCrouchAimWalkForward",
+						Backward = "BowCrouchAimWalkBackward",
+						Left = "BowCrouchAimWalkLeft",
+						Right = "BowCrouchAimWalkRight",
+					},
+					fire = {
+						Forward = "BowCrouchFireForward",
+						Backward = "BowCrouchFireBackward",
+						Left = "BowCrouchFireLeft",
+						Right = "BowCrouchFireRight",
+					},
+				},
+				under = { "draw", "fire" }, --@ Phases that play over the hold clip, which keeps their legs
+				speeds = {
+					draw = 7 / 18, --@ The 0.58 s crouched draw stretched to the standing draw's 1.5 s
+				},
+			},
 		},
 	},
 }
