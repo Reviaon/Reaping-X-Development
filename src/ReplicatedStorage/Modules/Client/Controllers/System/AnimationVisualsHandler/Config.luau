@@ -80,7 +80,7 @@ return {
 		},
 	},
 
-	Sounds = { --@ Clip -> SoundLibrary paths cued on it: At (seconds, or a list) or Marker as in Visuals; Hold stops the sound with the clip (alone: from the clip's start; with At: restarted each loop); Number picks that numbered variant; Anchor = "Partner" plays from the scene partner; Hold = "Scene" stops it when the pair scene ends instead; InScene only cues it inside a pair scene
+	Sounds = { --@ Clip -> SoundLibrary paths cued on it: At (seconds, or a list) or Marker as in Visuals; Hold stops the sound with the clip (alone: from the clip's start; with At: restarted each loop); Fade overrides HoldFade for that sound; Number picks that numbered variant; Anchor = "Partner" plays from the scene partner; Hold = "Scene" stops it when the pair scene ends instead; InScene only cues it inside a pair scene
 		["M1s_M1 1"] = {
 			{ At = 0.3, Sound = "Mobs.Wolf.Bite", Number = 1 }, --@ Peak (0.15 s in) on the bite's 29/60 contact at the combo's 1.2 speed
 		},
@@ -103,6 +103,26 @@ return {
 
 		ClawingBitingCombo = {
 			{ Hold = true, Sound = "Mobs.Wolf.Mangle" }, --@ Looped under the maul, from the wolf, until the clip stops
+		},
+
+		EatingLoop = {
+			{ Hold = true, Sound = "Mobs.Wolf.Eat" }, --@ Looped from the first frame of eating or gnawing; stops with the clip when the wolf moves on
+		},
+
+		M1s_Screech = {
+			{ At = 132 / 60, Hold = true, Fade = 0.6, Sound = "Mobs.Wolf.Screech" }, --@ With the screech visual (WolfVisuals frame 132, the Begin marker); faded out as the clip ends
+		},
+
+		M1s_DashL = {
+			{ At = 10 / 60, Sound = "Mobs.Wolf.Dash" }, --@ Takeoff, with the first dust (WolfVisuals.DashSettings)
+		},
+
+		M1s_DashR = {
+			{ At = 10 / 60, Sound = "Mobs.Wolf.Dash" },
+		},
+
+		M1s_DashB = {
+			{ At = 10 / 60, Sound = "Mobs.Wolf.Dash" },
 		},
 
 		TackleMiss = {

@@ -6,6 +6,9 @@
 	- **Mangle:** looped while the wolf claws a victim pinned on the ground (the maul's `ClawingBitingCombo`)
 	- **Shake:** a grabbed victim shaken in the jaws, on `M1s_Grab n throw` inside the grab scene only
 	- **Lips / LookAround:** the idle actions (tongue lick, head turn); not cued on a clip yet
+	- **Dash:** a random take per dash, on each dash clip's takeoff
+	- **Eat:** looped from the moment `EatingLoop` starts (feeding or gnawing) until it stops
+	- **Screech:** from the screech's visual (its `Begin` frame), faded out as the clip ends
 ]]
 local SoundTypes = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Effects/SoundTypes")
 
@@ -17,6 +20,9 @@ local Wolf: SoundTypes.Group = {
 	Lips = { Ids = { 119065561119298 } }, --@ Wolf lips
 	LookAround = { Ids = { 73229980015267 } }, --@ Wolf look around
 	Shake = { Ids = { 74715653479313 } }, --@ Wolf shake -- 119728916708731
+	Dash = { Ids = { 90913329057796, 103602610466447, 72942236665861 } }, --@ Dash 1–3, a random one per dash
+	Eat = { Ids = { 94479769626405 }, Looped = true }, --@ Wolf eating, looped while it eats or gnaws
+	Screech = { Ids = { 124748827098090 } }, --@ Wolf screech, the low-health rally
 }
 
 return Wolf

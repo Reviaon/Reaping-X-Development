@@ -254,7 +254,7 @@ local function onTrack(character: Model, track: AnimationTrack)
 
 		local previous = held[entry]
 		if previous then
-			GlobalFunctions.SoundService:Stop(previous, Config.HoldFade)
+			GlobalFunctions.SoundService:Stop(previous, entry.Fade or Config.HoldFade)
 		end
 
 		held[entry] = playing
@@ -345,8 +345,8 @@ local function onTrack(character: Model, track: AnimationTrack)
 			connection:Disconnect()
 		end
 
-		for _, playing in held do
-			GlobalFunctions.SoundService:Stop(playing, Config.HoldFade)
+		for entry, playing in held do
+			GlobalFunctions.SoundService:Stop(playing, entry.Fade or Config.HoldFade)
 		end
 
 		table.clear(held)
