@@ -52,8 +52,10 @@ export type Confuse = Notice & {
 }
 
 export type Scatter = {
-	distance: number,
+	run: { number },
 	spread: number,
+	reposition_arc: { number },
+	settle: number,
 }
 
 export type Gnaw = {

@@ -3,7 +3,7 @@
 	- **When:** its target is ragdolled with at least `remaining` seconds left, not held in a scene or flying from a throw
 	- **Huddle:** up to `gnawers` packmates close in from where they stand, so they ring the body, and loop `animation`
 	  - Each loop's `marker` chips `damage` off the victim; no limb is ever taken
-	- **Scatter:** the moment the victim gets up, every gnawer hops out `scatter.distance` studs, fanned by up to `scatter.spread` degrees, and the fight starts over
+	- **Scatter:** the moment the victim gets up, every gnawer bolts off on its own rolled heading, then comes back in: to its spot in the ring if packmates are on the same player, or round to a new side if it's alone
 ]]
 local MobTypes = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/MobTypes")
 
@@ -17,8 +17,10 @@ local gnaw: MobTypes.Gnaw = {
 	gnawers = 4, --@ Most wolves on one body
 	speed = "run_speed",
 	scatter = {
-		distance = 26, --@ Studs out from the body
-		spread = 35, --@ Degrees either side of straight out
+		run = { 18, 30 }, --@ Studs it bolts, rolled per wolf
+		spread = 100, --@ Degrees either side of straight away from the body its heading is rolled within
+		reposition_arc = { 40, 110 }, --@ Alone: degrees round the player it swings before coming back in
+		settle = 0.4, --@ Seconds it holds its spot facing the player before the fight carries on
 	},
 }
 

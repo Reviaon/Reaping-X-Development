@@ -22,6 +22,11 @@ return {
 	MinSpeed = 2, --@ Studs/s across the floor a character must move for its feet to plant
 	Lift = 0.15, --@ Studs a foot's lowest edge must rise off the floor before its next touchdown counts, so one swing is one step (a walk lifts it ~0.25)
 	Contact = 0, --@ Studs above the floor the lowest edge of a lifted foot plants at; raise it to sound a touch earlier
+	Swing = { --@ Low swings that never reach `Lift`, as in the crouched bow walks
+		Gap = 0.12, --@ Studs a foot must rise above the other foot to count as swinging
+		Sink = 0.05, --@ Studs under the floor that swing may still peak
+		Drop = 0.06, --@ Studs it falls from that peak to plant, when the peak is under `Contact`
+	},
 	RayUp = 1, --@ Studs above a foot the floor probe starts
 	RayDepth = 6, --@ Studs the floor probe reaches down
 	ColorAttribute = "FootstepColor", --@ Color3 attribute on a floor part that sets its print colour outright, over `Textures`

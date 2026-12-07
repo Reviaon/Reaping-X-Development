@@ -2,6 +2,7 @@
 	**FootstepHandler**: footprint puffs under every planted foot, and pebbles kicked up when sprinting
 	- **Who:** every player body with R6 legs (`Config.Legs`) within `Config.Range` of the camera; drawn on each client, nothing is networked
 	- **When** (`Stride`): a foot plants the moment it touches down, when the lowest edge of a leg that lifted `Lift` off the floor comes back to `Contact`
+	  - Low swings (`Swing`, the crouched bow walks): a foot near the floor and `Gap` above the other plants once it falls `Drop` from its peak
 	  - Works for any clip at any speed, walking backwards or strafing too; one swing is one step
 	  - The old trigger (the end of the leg's forward swing) fired ~0.11 s after touchdown, and the step sounded off-beat
 	  - Only while moving faster than `MinSpeed` on the ground
@@ -127,17 +128,38 @@ local function step(watch: Types.Watch)
 	end
 
 	local heading = velocity.Unit
+	local tips: { Vector3 } = {}
+	local heights: { [number]: number } = {}
 
-	for _, foot in watch.Feet do
+	for index, foot in watch.Feet do
 		local tip = Stride.Tip(foot.Leg)
 		local floor = Ground.Height(tip)
 
-		if not floor then
+		tips[index] = tip
+
+		if floor then
+			heights[index] = Stride.Bottom(foot.Leg) - floor
+		end
+	end
+
+	for index, foot in watch.Feet do
+		local tip = tips[index]
+		local height = heights[index]
+
+		if not height then
 			Stride.Reset(foot)
 			continue
 		end
 
-		if not Stride.Planted(foot, floor) then continue end
+		local other = math.huge
+
+		for otherIndex, otherHeight in heights do
+			if otherIndex ~= index then
+				other = math.min(other, otherHeight)
+			end
+		end
+
+		if not Stride.Planted(foot, height, if other == math.huge then height else other) then continue end
 
 		local ground = Ground.Under(tip)
 		if not ground then continue end

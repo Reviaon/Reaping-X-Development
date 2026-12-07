@@ -208,7 +208,7 @@ return {
 
 	rally = false, --@ Calling for help when badly hurt
 	feed = false, --@ Eating corpses when idle
-	gnaw = false, --@ Huddling round a long-ragdolled target to chew on it, then scattering when it gets up: { animation, visual, marker, damage, remaining, distance, gnawers, speed, scatter = { distance, spread } }
+	gnaw = false, --@ Huddling round a long-ragdolled target to chew on it, then scattering when it gets up: { animation, visual, marker, damage, remaining, distance, gnawers, speed, scatter = { run, spread, reposition_arc, settle } }
 
 	evade = false, --@ Prey running from predators (Prey tree): { range, safe, watch, watch_time, distance, speed, refresh, startle, fan, predators }; runs inside range until all are past safe, then watches one inside watch for watch_time; players and whoever hurt it always count
 	sleep = false, --@ Prey sleeping at home (Prey tree): { chance, wake_range, wake_speed, resettle, blend, animations = { lie, loop, wake } }

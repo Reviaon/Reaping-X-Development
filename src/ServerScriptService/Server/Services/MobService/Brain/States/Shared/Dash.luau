@@ -89,19 +89,6 @@ local function regroupPoint(mob, root: BasePart): Vector3
 	return root.Position + outward.Unit * pack.orbit_radius
 end
 
-local function scatterPoint(mob, root: BasePart): Vector3
-	local scatter = mob.Config.gnaw.scatter
-	local outward = planar(mob.Root.Position - root.Position)
-
-	if outward.Magnitude < 1e-3 then
-		outward = -planar(mob.Root.CFrame.LookVector)
-	end
-
-	local turn = CFrame.Angles(0, math.rad(random:NextNumber(-scatter.spread, scatter.spread)), 0)
-
-	return root.Position + (turn * outward.Unit) * scatter.distance
-end
-
 local function hop(mob, dash, data, point: Vector3?): boolean
 	local travel = point and planar(point - mob.Root.Position)
 	if not point or travel.Magnitude < MIN_TRAVEL then return false end
@@ -232,9 +219,6 @@ return {
 		if kind == "regroup" then
 			blackboard.Staggered = nil
 			point = root and regroupPoint(mob, root)
-		elseif kind == "scatter" then
-			blackboard.Scatter = nil
-			point = root and mob.Config.gnaw and scatterPoint(mob, root)
 		elseif kind == "sidestep" then
 			point = Awareness.Sidestep.Point(mob)
 		elseif kind == "retreat" then

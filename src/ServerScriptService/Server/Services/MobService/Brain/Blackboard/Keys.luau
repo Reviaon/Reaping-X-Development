@@ -26,7 +26,7 @@ return {
 
 	Food = { Type = "Instance", Owner = "Conditions/Hunter/FoodNearby" },
 	Gnawing = { Type = "Instance", Owner = "States/Hunter/Gnaw" },
-	Scatter = { Type = "boolean", Owner = "States/Hunter/Gnaw, States/Shared/Dash" },
+	Scatter = { Type = "boolean", Owner = "States/Hunter/Gnaw, States/Hunter/Scatter" },
 	Chewing = { Type = "Instance", Owner = "States/Hunter/Feed" },
 	Finished = { Type = "table", Owner = "States/Hunter/Feed" },
 

@@ -47,7 +47,7 @@ return function(B)
 				}),
 				B.Sequence({
 					B.Condition("Scattering"),
-					B.State("Dash", { args = { kind = "scatter" } }),
+					B.State("Scatter"),
 				}),
 				B.Sequence({
 					B.Condition("Regrouping"),

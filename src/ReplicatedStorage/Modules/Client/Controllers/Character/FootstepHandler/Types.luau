@@ -11,6 +11,14 @@ export type Ground = {
 export type Foot = {
 	Leg: BasePart,
 	Armed: boolean,
+	Peak: number,
+	Settling: boolean,
+}
+
+export type LowSwing = {
+	Gap: number,
+	Sink: number,
+	Drop: number,
 }
 
 export type Watch = {
@@ -72,6 +80,7 @@ export type Config = {
 	MinSpeed: number,
 	Lift: number,
 	Contact: number,
+	Swing: LowSwing,
 	RayUp: number,
 	RayDepth: number,
 	ColorAttribute: string,
