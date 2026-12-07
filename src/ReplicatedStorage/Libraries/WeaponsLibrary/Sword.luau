@@ -3,7 +3,7 @@ return{
 	MaxCombo = 4,
 	base_damage = 4, --@ Health taken per hit that lands; a table keyed by combo index varies it per hit
 
-	attack_speed = 1.5,
+	attack_speed = 1.25,
 	attack_cooldown = .5,
 	attack_cooldown_final = 2,
 
@@ -18,10 +18,10 @@ return{
 		priority = 1, --@ Per-combo entries below may override this individually
 		influence = 0.65, --@ Inherited by the per-combo entries below unless they set their own
 		impulse = {
-			{ speed = 7, duration = 0.8, falloff = 0.5 },
-			{ speed = 7, duration = 0.8, falloff = 0.5 },
-			{ speed = 7, duration = 0.8, falloff = 0.5 },
-			{ speed = 7, duration = 2, falloff = 1.5 },
+			{speed = 7, duration = 0.8, falloff = 0.5 },
+			{speed = 7, duration = 0.8, falloff = 0.5 },
+			{speed = 7, duration = 0.8, falloff = 0.5 },
+			{speed = 7, duration = 2, falloff = 1.5 },
 		},
 		
 		impulse_delay = { --@ When to apply the impulse after the attack has started (useful for syncing with animation events)

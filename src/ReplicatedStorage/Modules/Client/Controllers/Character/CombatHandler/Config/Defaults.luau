@@ -61,7 +61,6 @@ return {
 
 		obstacle_effect = "ProjectileHitObstacle",
 		aim_fov = -8,
-		aim_lock = true, --@ Aims from the middle of the screen with ShiftLock's view, even with ShiftLock off; Roblox freezes the cursor while right click is held
 		pause_idle = true, --@ Pauses the weapon's idle for the whole throw; the throw clips leave the legs alone, so its legs would show through
 		aim_line = "Subtle",
 		release_shake = "BowRelease",

@@ -57,6 +57,7 @@ return{
 	},
 
 	throw = { --@ Hold right click to aim, left click to throw; everything left out comes from `Defaults.Throw`
+		release_at = 7 / 60, --@ Its release clip lets go after frame 7
 		damage = 18,
 		speed = 140,
 		gravity = 0.4,

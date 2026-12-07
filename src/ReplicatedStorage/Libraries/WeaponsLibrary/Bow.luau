@@ -57,8 +57,6 @@ return {
 			},
 		},
 		aim_fov = -8,
-		aim_lock = true, --@ Aims from the middle of the screen with ShiftLock's view while drawn, as throws do; the sight sits there
-		equip_lock = true, --@ Keeps that over-the-shoulder view the whole time the bow is in hand, so the sight never leaves the middle
 		aim_line = "Subtle",
 		release_shake = "BowRelease",
 		sever_carry = 0.35,
