@@ -44,6 +44,13 @@ return{
 		offset = Vector3.new(0, 0, -3.25),
 		duration = 0.1,
 		max_targets = -1,
-		effect = "BladeHit", --@ Impact particle under CombatVFX.Hit	
+		effect = "BladeHit", --@ Impact particle under CombatVFX.Hit
+	},
+
+	throw = { --@ Hold right click to aim, left click to throw; everything left out comes from `Defaults.Throw`
+		release_at = 5 / 60, --@ Its release clip lets go after frame 5
+		damage = 14,
+		speed = 150,
+		gravity = 0.35,
 	},
 }

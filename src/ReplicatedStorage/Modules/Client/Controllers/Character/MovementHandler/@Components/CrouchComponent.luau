@@ -3,6 +3,10 @@ local Jloader = require("@game/ReplicatedStorage/JLoader")
 
 local CrouchComponent = {}
 
+local REFUSED_BY = { IsCrouching = true, IsBlocking = true, IsSprinting = true }
+local START_FADE = 0.3
+local STOP_FADE = 0.2
+
 local stealth = nil
 
 local function report(sneaking: boolean)
@@ -20,7 +24,7 @@ function CrouchComponent:CanActivate(controller)
 	local Character = controller.Character
 	if not Character then return false end
 
-	if controller.StatusService:CheckStatuses(Character, { IsCrouching = true, IsBlocking = true })
+	if controller.StatusService:CheckStatuses(Character, REFUSED_BY)
 		or controller.StatusService:IsHitYielded(Character)
 		or controller.StatusService:IsActionLocked(Character)
 	then
@@ -30,7 +34,7 @@ function CrouchComponent:CanActivate(controller)
 	return true
 end
 
-function CrouchComponent:Activate(controller)
+function CrouchComponent:Activate(controller, fade: number?)
 	local Character = controller.Character
 	if not Character then return end
 
@@ -42,13 +46,13 @@ function CrouchComponent:Activate(controller)
 	local track = controller.AnimatorService:PlayTrack(Character, "CrouchIdle", {
 		Speed = 1,
 		Priority = Enum.AnimationPriority.Idle,
-		FadeTime = 0.3,
+		FadeTime = fade or START_FADE,
 	})
 
 	controller.CrouchIdle = track
 end
 
-function CrouchComponent:Deactivate(controller)
+function CrouchComponent:Deactivate(controller, fade: number?)
 	local Character = controller.Character
 	if not Character then return end
 
@@ -59,7 +63,7 @@ function CrouchComponent:Deactivate(controller)
 
 	local track = controller.CrouchIdle
 	if track then
-		track:Stop(0.2)
+		track:Stop(fade or STOP_FADE)
 		controller.CrouchIdle = nil
 	end
 end

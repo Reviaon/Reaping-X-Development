@@ -256,6 +256,16 @@ Two things are deliberately left at module scope, and are the exception rather t
 pure lookup cache whose answer is the same for every character (`IdleComponent._animationExists`),
 and `CameraHandler._influenceLevel`, since a client has exactly one camera.
 
+### Sprint and crouch
+
+`MovementHandler/Posture` keeps sprinting (Shift) and crouching (C) apart: only one is ever on.
+
+- **Latest held wins:** pressing one while the other is on hands over to it. Letting go hands back to the other if it's still held, so holding Shift and tapping C crouches and then sprints again.
+- **The handover** blends the outgoing clips into the incoming ones over `Posture/Config.Fade` (0.25 s). Starting or stopping on its own keeps each component's own fades.
+- **Both keys are held inputs**, so a posture refused for a moment (blocking, aiming, stunned) starts once it's allowed, if its key is still down.
+- **Each component also refuses while the other's status is on** (`IsSprinting` / `IsCrouching`), so nothing that calls them directly can stack them.
+- **A new exclusive posture** is one more `Postures` entry naming its component, which takes `Activate(controller, fade?)` / `Deactivate(controller, fade?)`, plus its key in `MovementHandler`.
+
 ---
 
 ## Adding a handler
@@ -516,7 +526,7 @@ Notes that are not obvious:
 
 ### Throwing weapons
 
-The Spear and Trident can be thrown. A thrown weapon leaves its owner's inventory, flies as itself, and becomes a pickup where it lands.
+The Spear, Trident and Dagger can be thrown. A thrown weapon leaves its owner's inventory, flies as itself, and becomes a pickup where it lands.
 
 - **Controls** (`ProjectileAttackComponent/Styles/Throw`):
   - **Hold right click** to wind up, then hold the aim. Let go to cancel, and the weapon swings as usual. Pressed mid-swing or while stunned, it winds up once that's over, if it's still held.
@@ -524,13 +534,14 @@ The Spear and Trident can be thrown. A thrown weapon leaves its owner's inventor
   - It has to be a new click, so a left click still held from swinging never throws.
   - Blocking, diving, a stun, a ragdoll or a pair scene cancels it, like the bow.
   - **Right click is also push:** with ShiftLock on, a tap under `Config.Throw.Tap` (0.15 s) still pushes or tackles. The windup waits that long first.
-- **Aiming** (`aim_lock`): while aiming, the camera uses ShiftLock's view (`CameraHandler:HoldLock`), even with ShiftLock off, and the weapon goes to the middle of the screen. Afterwards, ShiftLock is back to whatever it was.
-  - Without it, Roblox freezes the cursor wherever it is for as long as right click is held, so the throw went to wherever the cursor was. Roblox's camera does this every frame, so `UpdateCamera` sets it back after it.
+- **Aiming:** the throw goes where the cursor is. The camera is not forced into ShiftLock; with ShiftLock on, that is the middle of the screen.
+  - Roblox freezes the cursor where it is for as long as right click is held, so without ShiftLock the throw goes to that frozen point as the camera turns.
+  - `aim_lock = true` in a weapon's `throw` opts back into ShiftLock's view while aiming (`CameraHandler:HoldLock`); `UpdateCamera` re-centres the cursor after Roblox's camera freezes it.
 - **Legs** (`pause_idle`): the throw clips leave the legs off so walking can move them. `<Weapon>Idle` has its legs on, so `IdleComponent` pauses it for the whole throw. Otherwise its legs show through.
   - Standing still, the feet still slide up to 0.17 studs, because R6 legs hang from the swaying torso. Roblox's rarer default idle (180435792, 1 in 10) also turns the legs by about 5°.
   - The source clip's own leg poses (off) cancel the sway: with them on, the feet don't move.
 - **The throw:**
-  - **It leaves the hand** `release_at` (4/60 s) into the release clip. The thrower's own client hides it right away (`Hand`), and the server takes the Tool. If the server refuses, it shows again after `Config.Throw.Confirm`.
+  - **It leaves the hand** `release_at` into the release clip (4/60 s by default; the Spear's is 7/60 and the Dagger's 5/60, where their clips let go). The thrower's own client hides it right away (`Hand`), and the server takes the Tool. If the server refuses, it shows again after `Config.Throw.Confirm`.
   - The rest of the clip plays out with the weapon gone (`Weapon.Keep`), unless another weapon is equipped.
   - **It starts from `from`**, a fixed point in front of the thrower that turns with the aim's pitch, not from the weapon's animated tip. At release, the tip moves about 4 studs a frame, so on a slow frame it could start past the server's `OriginTolerance` (8) and be refused.
   - **It flies** as its own mesh in its own tier, led by its `Tip`.
@@ -542,17 +553,21 @@ The Spear and Trident can be thrown. A thrown weapon leaves its owner's inventor
 **Making a weapon throwable:**
 
 1. **Clips:** three `Animation`s: `<Weapon>ThrowWindup`, `<Weapon>ThrowHold` and `<Weapon>ThrowRelease` (or name others in `throw.animations`).
-   - They have to animate that weapon's own part (the spear's is `blade`, the trident's is `diamond trident`), so each weapon needs its own set.
+   - They have to animate that weapon's own part (the spear's is `blade`, the trident's is `diamond trident`, the dagger's is `knife`), so each weapon needs its own set.
    - In the release clip, keep the weapon gripped after `release_at`. If the clip flies it away, other players can briefly see a second one.
 2. **`Tip`:** an attachment on the weapon's point, X axis forward, on its rig mesh **and every tier's model**. The output warns if one's missing.
-3. **`throw = {}`** in its `WeaponsLibrary` entry. Anything you leave out comes from `Defaults.Throw` (CombatHandler `Config`), with `%s` replaced by the weapon's name. Spear and Trident only set `damage`, `speed` and `gravity`.
+3. **`throw = {}`** in its `WeaponsLibrary` entry. Anything you leave out comes from `Defaults.Throw` (CombatHandler `Config`), with `%s` replaced by the weapon's name. The throwables only set `damage`, `speed` and `gravity`, plus `release_at` where the clip lets go later than frame 4.
 
 | Weapon | Damage (Wooden / Stone / Diamond) | Speed | Gravity | Windup | Hold | Release |
 |---|---|---|---|---|---|---|
-| Spear | 18 / 27 / 36 | 140 | 0.4 | 106920310329451 | 111506171269176 | 98282560820538 |
+| Spear | 18 / 27 / 36 | 140 | 0.4 | 114009802519215 | 98851504451653 | 121468657061103 |
 | Trident | 22 / 33 / 44 | 120 | 0.5 | 122708308535262 | 84783072024983 | 95378681822892 |
+| Dagger | 14 / 21 / 28 | 150 | 0.35 | 93272436037835 | 85821064795789 | 90822037943106 |
 
-- **Source:** `Workspace["SPEAR&TRIDENTTHROWEXAMPLE"]` (`ThrowWindup`, `ThrowHoldLoop`, `ThrowRelease`). The spear's clips move the weapon's poses to `blade`. Both release clips hold the weapon's frame-4 pose to the end (the original flies it 16 studs ahead).
+- **Source:**
+  - **Trident:** `Workspace["SPEAR&TRIDENTTHROWEXAMPLE"]` (`ThrowWindup`, `ThrowHoldLoop`, `ThrowRelease`). Its release clip holds the weapon's frame-4 pose to the end (the original flies it 16 studs ahead).
+  - **Spear:** `Workspace.SpearRigThrow` (`ThrowWindup_1`, `ThrowHoldLoop`, `ThrowFire`). The uploaded release is `ThrowFireHeld`, which holds `blade`'s frame-7 pose to the end.
+  - **Dagger:** `Workspace.DaggerRigThrow` (`ThrowWindup`, `ThrowHoldLoop`, `ThrowFire`). The uploaded release is `ThrowFireHeld`, which holds `knife`'s frame-5 pose to the end.
 - **A new way to launch something** is a new key in `CombatHandler/Config/Ranged`, its checks in `Schema`, and the style that key names in `ProjectileAttackComponent/Styles` (`Types.Style`). `projectile` uses `Draw` (the bow), and `throw` uses `Throw`.
 
 ### Cursor and hit markers
@@ -568,7 +583,7 @@ The Spear and Trident can be thrown. A thrown weapon leaves its owner's inventor
 - **Sights:** anything can show an animated sheet in place of the dot by calling `CursorHandler:Present({ Sheet, Token, Progress, OnDone })` every frame from a render step before `Config.Priority` (Camera + 4). Present nothing, and the dot is back.
   - Loops restart only when the sheet changes. One-shots and progress sheets also restart when `Token` changes.
   - The sheet library (Open Notch, 128 px cells) is `Config.Images` + `Config.Sheets`. Sights stay off until every required sheet has an id.
-- **Where it sits:** always at `UserInputService:GetMouseLocation()`. When the camera locks (`aim_lock`, `equip_lock`, ShiftLock), that is the middle of the screen.
+- **Where it sits:** always at `UserInputService:GetMouseLocation()`. When the camera locks (ShiftLock, or a weapon that opts into `aim_lock`/`equip_lock`), that is the middle of the screen.
   - The sight fades in over `Reveal` (0.12 s) when it appears, or when the camera locking or unlocking jumps it (`RevealJump` 24 px within `RevealWindow` 0.15 s). It never travels.
 - **Template:** `Storage.UIFolder.RangedCursorUI` (place-only), cloned once per client.
   - `Sight` and `Contact` are square frames sized by screen height (`0.09`, about 97 px at 1080p).
@@ -585,7 +600,7 @@ The Spear and Trident can be thrown. A thrown weapon leaves its owner's inventor
     - `full_draw` while holding.
     - `released` once per shot (0.25 s), then whatever the bow is really doing.
   - **Throws (`Throw`):** `idle_throw` at rest, then `drawing` and `full_draw` while aiming. After the throw, `released` plays, then the dot returns, since the weapon is gone.
-- **Aiming:** `aim_lock` (bow and throws) aims from the middle of the screen with ShiftLock's view once a draw or windup starts. `equip_lock` (the bow) keeps that view the whole time the weapon is in hand (camera hold `Config.EquipKey`), so the sight stays centred and late hit markers still land on it.
+- **Aiming:** the sight follows the cursor; no weapon forces ShiftLock. Both locks remain opt-in per weapon: `aim_lock` aims from the middle of the screen with ShiftLock's view once a draw or windup starts, and `equip_lock` keeps that view the whole time the weapon is in hand (camera hold `Config.EquipKey`).
 - **Facing:** while aiming, the held arrow is pointed straight down the aim line by its own `Tip` frame (position plus X axis, `Shot.Muzzle`), whatever angle the bow clips hold it at.
   - **Turn:** `Aim.Face` turns the archer by the angle that puts the aim point on the line along the arrow's axis.
   - **Pitch:** the arms (`Aim.ArrowPitch`) add the difference between the line's pitch to the aim point and the arrow's own pitch.
@@ -1816,7 +1831,7 @@ own screen.
   - Works for any clip at any speed, backwards and strafing too, and gives one step per lift. `Contact` above 0 sounds a touch earlier.
   - **Step files start at their impact.** Each footstep entry's `StartAt` (or per-id `Trim`) skips the file's near-silent lead-in, less 10 ms. Without it the impact lagged touchdown by 0.05–0.09 s, which is most noticeable at a sprint's 0.37 s cadence.
   - Measured in play: every step fires within 0.013 s of its touchdown, and with SoundService's resident copies (see Sounds → Preloading) its audio starts 0.005–0.02 s after that.
-- **Driving movement in Studio tests** (`MovementHandler`, Studio only): `DevMove` (a Vector3 on the character) moves it as if the keys were held, applied just after the control script each frame. `DevSprint` / `DevCrouch` = true/false press and release Shift / C. MCP and command-bar code can't send input to the game, so this is how a sprint gets measured.
+- **Driving movement in Studio tests** (`MovementHandler`, Studio only): `DevMove` (a Vector3 on the character) moves it as if the keys were held, applied just after the control script each frame. `DevSprint` / `DevCrouch` = true/false press and release Shift / C, through `Posture` like the keys. MCP and command-bar code can't send input to the game, so this is how a sprint gets measured.
   - Only while moving faster than `MinSpeed` with a floor under the humanoid. Bodies without both R6 legs (morphs) are skipped.
 - **What's under it** (`Ground`): one raycast at the foot gives the floor's material, colour and normal.
   - `Config.Materials` maps materials to a kind (`Grass`/`LeafyGrass` → grass, `Sand` → sand); anything else is `Fallback` (ground).

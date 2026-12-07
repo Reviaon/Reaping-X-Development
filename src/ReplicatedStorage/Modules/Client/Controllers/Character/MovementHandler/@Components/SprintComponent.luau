@@ -5,12 +5,15 @@ local RunService = game:GetService("RunService")
 local SCOPE = "Sprint"
 local YIELD_TO = { IsBlocking = true, IsAiming = true }
 local SUPPRESSED_BY = { ComboLocked = true, IsStunned = true }
+local REFUSED_BY = { IsSprinting = true, IsBlocking = true, IsAiming = true, IsCrouching = true }
+local START_FADE = 0.1
+local STOP_FADE = 0.3
 
-local function stopSprint(controller)
+local function stopSprint(controller, fade: number?)
 	local state = controller:Scope(SCOPE)
 
 	if state.track then
-		state.track:Stop(0.3)
+		state.track:Stop(fade or STOP_FADE)
 		state.track = nil
 		controller.SprintTrack = nil
 	end
@@ -32,7 +35,7 @@ function SprintComponent:Init(controller)
 	SprintComponent.Reset(controller)
 end
 
-function SprintComponent:Activate(controller)
+function SprintComponent:Activate(controller, fade: number?)
 	local Character = controller.Character
 	if not Character then return end
 
@@ -41,7 +44,7 @@ function SprintComponent:Activate(controller)
 
 	if Humanoid.MoveDirection.Magnitude <= 0 then return end
 
-	if controller.StatusService:CheckStatuses(Character, { IsSprinting = true, IsBlocking = true, IsAiming = true }) then return end
+	if controller.StatusService:CheckStatuses(Character, REFUSED_BY) then return end
 	if controller.StatusService:IsHitYielded(Character) or controller.StatusService:IsActionLocked(Character) then return end
 
 	controller.StatusService:SetStatus(Character, "IsSprinting", true)
@@ -52,7 +55,7 @@ function SprintComponent:Activate(controller)
 	state.track.Priority = Enum.AnimationPriority.Action
 
 	if not controller.StatusService:CheckStatuses(Character, SUPPRESSED_BY) then
-		state.track:Play(0.1)
+		state.track:Play(fade or START_FADE)
 	end
 
 	state.trove = controller.Trove.new()
@@ -72,7 +75,7 @@ function SprintComponent:Activate(controller)
 
 		if Humanoid.MoveDirection.Magnitude <= 0 or controller.StatusService:CheckStatuses(Character, SUPPRESSED_BY) then
 			if state.track and state.track.IsPlaying then
-				state.track:Stop(0.3)
+				state.track:Stop(STOP_FADE)
 			end
 		else
 			if state.track and not state.track.IsPlaying
@@ -86,7 +89,7 @@ function SprintComponent:Activate(controller)
 	controller.SprintTrack = state.track
 end
 
-function SprintComponent:Deactivate(controller)
+function SprintComponent:Deactivate(controller, fade: number?)
 	local Character = controller.Character
 	if not Character then return end
 
@@ -94,7 +97,7 @@ function SprintComponent:Deactivate(controller)
 		controller.StatusService:RemoveStatus(Character, "IsSprinting")
 	end
 
-	stopSprint(controller)
+	stopSprint(controller, fade)
 end
 
 function SprintComponent.Reset(controller)

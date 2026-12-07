@@ -10,6 +10,7 @@ local GlobalFunctions = Jloader.GlobalFunctions
 local InputHandler = GlobalFunctions.InputHandler
 local GarbageCollection = GlobalFunctions.Trove
 local ClientController = GlobalFunctions.ClientController
+local Posture = require("@self/Posture")
 
 --@ Movement Controller Constants:
 MovementHandler.components = {};
@@ -30,13 +31,13 @@ local inputActions = {
 		[Enum.KeyCode.LeftShift] = {
 			canHold = true,
 			action = function(controller)
-				MovementHandler.components["SprintComponent"]:Activate(controller)
+				Posture.Hold(controller, MovementHandler.components, "Sprint")
 			end,
 		},
 		[Enum.KeyCode.C] = {
-			canHold = false,
+			canHold = true,
 			action = function(controller)
-				MovementHandler.components["CrouchComponent"]:Activate(controller)
+				Posture.Hold(controller, MovementHandler.components, "Crouch")
 			end,
 		},
 	},
@@ -44,21 +45,21 @@ local inputActions = {
 		[Enum.KeyCode.C] = {
 			canHold = false;
 			action = function(controller)
-				MovementHandler.components["CrouchComponent"]:Deactivate(controller)
+				Posture.Release(controller, MovementHandler.components, "Crouch")
 			end;
 		},
 		[Enum.KeyCode.LeftShift] = {
 			canHold = true,
 			action = function(controller)
-				MovementHandler.components["SprintComponent"]:Deactivate(controller)
+				Posture.Release(controller, MovementHandler.components, "Sprint")
 			end,
 		},
 	}
 }
 
 local studioHolds = {
-	DevSprint = "SprintComponent",
-	DevCrouch = "CrouchComponent",
+	DevSprint = "Sprint",
+	DevCrouch = "Crouch",
 }
 
 local STUDIO_MOVE = "DevMove"
@@ -83,12 +84,10 @@ local function bindStudioHolds(controller)
 
 	for attribute, name in studioHolds do
 		MovementHandler.Trove:Connect(Character:GetAttributeChangedSignal(attribute), function()
-			local component = MovementHandler.components[name]
-
 			if Character:GetAttribute(attribute) == true then
-				component:Activate(controller)
+				Posture.Hold(controller, MovementHandler.components, name)
 			else
-				component:Deactivate(controller)
+				Posture.Release(controller, MovementHandler.components, name)
 			end
 		end)
 	end
@@ -107,6 +106,8 @@ function MovementHandler:InitCharacter(controller)
 	if controller.Humanoid then
 		controller.CharacterService.DisableFlingStates(controller.Humanoid)
 	end
+
+	Posture.Reset(controller)
 
 	MovementHandler.components["LeanComponent"]:Init(controller)
 	MovementHandler.components["StrafeComponent"]:Init(controller)
