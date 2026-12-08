@@ -769,6 +769,25 @@ function Implementations.debugServer(context)
 	return context.reply(("debug mode %s"):format(enabled and "on" or "off"))
 end
 
+function Implementations.timeServer(context)
+	local EnvironmentService = Jloader.GetService("EnvironmentService")
+	local word = argumentsOf(context)[1]
+
+	if word then
+		local hour = tonumber(word)
+		local name = string.upper(string.sub(word, 1, 1)) .. string.lower(string.sub(word, 2))
+
+		if hour then
+			EnvironmentService:SetHour(hour)
+		elseif not EnvironmentService:SetTime(name) then
+			return context.err("bad-argument", ("'%s' is not an hour or a time of day"):format(word))
+		end
+	end
+
+	return context.reply(("%s, %.1f h (%s)"):format(
+		EnvironmentService:Time() or "?", EnvironmentService:Hour() or -1, EnvironmentService:Arena() or "no arena"))
+end
+
 function Implementations.clearNpcsServer(context)
 	local living = livingFolder()
 	if not living then
@@ -1151,6 +1170,22 @@ function KonsoleService:Init()
 				type = "string",
 				required = true,
 				suggestions = soundPaths(),
+			},
+		},
+	})
+
+	Konsole.define({
+		name = "time",
+		rank = settings.CommandRank,
+		aliases = { "clock", "settime" },
+		description = "Sets the clock to an hour (0-24) or a time of day (day, night); with nothing, says where it is.",
+		server = "timeServer",
+		args = {
+			{
+				name = "hour",
+				type = "string",
+				required = false,
+				suggestions = { "day", "night", "6", "12", "19", "0" },
 			},
 		},
 	})

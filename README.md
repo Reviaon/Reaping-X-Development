@@ -715,6 +715,31 @@ return Medicine
 
 ---
 
+## Environment
+
+`EnvironmentService` (server) owns the arena in force and the clock; `EnvironmentHandler` (client, `System/`)
+lights the world from them. The config is in `Libraries/EnvironmentLibrary`.
+
+- **Clock** (`GlobalFunctions/World/DayClock`): the server writes two Workspace attributes (`ClockEpoch`,
+  `DayLength`) and every client works the hour out from `GetServerTimeNow`. Nothing ticks over the network.
+  The client writes `Lighting.ClockTime` every frame.
+- **Times of day** (`EnvironmentLibrary/Times`): hour bands (`Day` 6–19, `Night` 19–6). The server writes
+  the band to the `TimeOfDay` attribute when it changes and fires `EnvironmentService.TimeChanged`.
+- **Arenas** (`EnvironmentLibrary/Arenas/<Name>`): the lighting set, day length and start hour.
+  `SetArena(name)` switches to an arena and restarts its clock. `Config.StartingArena` is the one a server opens in.
+- **Presets** (place-only): `ReplicatedStorage.Storage.Lighting.<Set>.<Time>`. Each is a folder of three:
+  - `Lighting`: value objects named after Lighting's properties.
+  - `InLighting`: effects matched by name to Lighting's children. Missing ones are cloned in.
+  - `InCamera`: effects for the camera.
+  
+  They crossfade over `EnvironmentHandler/Config.Fade`. `ClockTime` is never taken from a preset.
+- **Console:** `time` prints the current hour. `time night`, `time day` or `time <hour>` moves the clock,
+  and it keeps running from there.
+- **A new arena:** add a module in `Arenas` and a folder in `Storage.Lighting` with one preset per time of day.
+- **A new time of day:** add a line in `Times` and a preset in every set.
+
+---
+
 ## Mobs
 
 Server-only, in `ServerScriptService/Server/Services/MobService/` plus `MobSpawnService`. Every mob runs the
