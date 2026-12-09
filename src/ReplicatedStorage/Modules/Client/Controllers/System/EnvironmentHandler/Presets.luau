@@ -17,10 +17,10 @@ local function warnOnce(message: string)
 	warn(`[EnvironmentHandler] {message}`)
 end
 
-local function find(path: { string }): Instance?
+local function root(): Instance?
 	local found: Instance? = ReplicatedStorage
 
-	for _, segment in path do
+	for _, segment in Config.Presets do
 		found = found and found:WaitForChild(segment, 5)
 	end
 
@@ -43,56 +43,73 @@ local function light(instance: Instance, name: string, value: any)
 	warnOnce(`{instance.ClassName} has no property "{name}" to light`)
 end
 
-local function cross(folder: Instance?, target: Instance)
-	local ours = added[target] or {}
-	local wanted: { [string]: boolean } = {}
+local function merge(presets: { Instance }, child: string): { [string]: Instance }
+	local merged = {}
 
+	for _, preset in presets do
+		local folder = preset:FindFirstChild(child)
+
+		for _, source in if folder then folder:GetChildren() else {} do
+			merged[source.Name] = source
+		end
+	end
+
+	return merged
+end
+
+local function cross(sources: { [string]: Instance }, target: Instance)
+	local ours = added[target] or {}
 	added[target] = ours
 
-	for _, source in if folder then folder:GetChildren() else {} do
-		local live = target:FindFirstChild(source.Name)
+	for name, source in sources do
+		local live = target:FindFirstChild(name)
 		local properties = Config.Properties[source.ClassName]
 
-		wanted[source.Name] = true
+		if not live or ours[name] and live.ClassName ~= source.ClassName then
+			if live then live:Destroy() end
 
-		if not live then
 			local clone = source:Clone()
 			clone.Parent = target
-			ours[source.Name] = clone
+			ours[name] = clone
 		elseif live.ClassName ~= source.ClassName then
 			warnOnce(`{live:GetFullName()} is a {live.ClassName}, the preset's is a {source.ClassName}; left alone`)
 		elseif not properties then
-			warnOnce(`No Config.Properties for {source.ClassName}; "{source.Name}" skipped`)
+			warnOnce(`No Config.Properties for {source.ClassName}; "{name}" skipped`)
 		else
-			for _, name in properties do
-				local ok, value = pcall(function() return (source :: any)[name] end)
+			for _, property in properties do
+				local ok, value = pcall(function() return (source :: any)[property] end)
 
 				if ok then
-					light(live, name, value)
+					light(live, property, value)
 				end
 			end
 		end
 	end
 
 	for name, clone in ours do
-		if not wanted[name] then
+		if not sources[name] then
 			clone:Destroy()
 			ours[name] = nil
 		end
 	end
 end
 
-function Presets.Apply(group: string, time: string)
-	local path = table.clone(Config.Presets)
-	table.insert(path, group)
-	table.insert(path, time)
+function Presets.Apply(sets: { string }, time: string)
+	local folder = root()
+	local presets: { Instance } = {}
 
-	local preset = find(path)
+	for _, set in sets do
+		local preset = folder and folder:FindFirstChild(set)
+		preset = preset and preset:FindFirstChild(time)
 
-	if not preset then
-		warnOnce(`No lighting preset {table.concat(path, ".")}`)
-		return
+		if preset then
+			table.insert(presets, preset)
+		else
+			warnOnce(`No lighting preset Storage.Lighting.{set}.{time}`)
+		end
 	end
+
+	if #presets == 0 then return end
 
 	for _, tween in tweens do
 		tween:Cancel()
@@ -100,20 +117,18 @@ function Presets.Apply(group: string, time: string)
 
 	table.clear(tweens)
 
-	local values = preset:FindFirstChild("Lighting")
-
-	for _, value in if values then values:GetChildren() else {} do
-		if value:IsA("ValueBase") and not Config.ClockOwned[value.Name] then
-			light(Lighting, value.Name, (value :: any).Value)
+	for name, value in merge(presets, "Lighting") do
+		if value:IsA("ValueBase") and not Config.ClockOwned[name] then
+			light(Lighting, name, (value :: any).Value)
 		end
 	end
 
-	cross(preset:FindFirstChild("InLighting"), Lighting)
+	cross(merge(presets, "InLighting"), Lighting)
 
 	local camera = workspace.CurrentCamera
 
 	if camera then
-		cross(preset:FindFirstChild("InCamera"), camera)
+		cross(merge(presets, "InCamera"), camera)
 	end
 end
 

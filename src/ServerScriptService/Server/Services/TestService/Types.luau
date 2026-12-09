@@ -1,0 +1,13 @@
+local MapTypes = require("@game/ServerScriptService/Server/Services/MapService/Types")
+
+export type Config = {
+	Enabled: boolean,
+	Attribute: string,
+	StreamTimeout: number,
+	Settle: number,
+}
+
+export type Lineup = MapTypes.Lineup
+export type Stand = MapTypes.Stand
+
+return {}

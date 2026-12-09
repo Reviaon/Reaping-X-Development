@@ -1,9 +1,3 @@
---[[@
-	**DayClock**: the hour the world is at, and which time of day that is
-	- Worked out from server time and one mark the server writes, so every client reads the same hour with nothing sent per tick
-	- The bands come from `EnvironmentLibrary.Times`
-	- `Mark` is server only; it re-marks the clock rather than stopping it, so a forced night still turns to morning
-]]
 local EnvironmentLibrary = require("@game/ReplicatedStorage/Libraries/EnvironmentLibrary")
 
 local Attributes = EnvironmentLibrary.Attributes

@@ -1,24 +1,26 @@
---[[@
-	**EnvironmentHandler**: lights the world for the arena and time of day `EnvironmentService` has set
-	- **Clock:** `Lighting.ClockTime` is written every frame from `DayClock`, so the sun moves smoothly with nothing sent
-	- **Presets** (`Presets`): `Storage.Lighting.<arena's Lighting>.<time of day>`, crossfaded in whenever either changes
-	  - A preset is a folder of three: `Lighting` (value objects named after Lighting's properties), `InLighting` and `InCamera` (effects)
-	- Zones, wind and ambience go beside `Presets` as their own modules
-]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Jloader = require(ReplicatedStorage:WaitForChild("JLoader"))
 local EnvironmentHandler = Jloader.CreateHandler({ Name = script.Name })
 
+EnvironmentHandler.ZoneChanged = Jloader.GlobalFunctions.Signal.new()
+
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local EnvironmentLibrary = require("@game/ReplicatedStorage/Libraries/EnvironmentLibrary")
 
+local Ambience = require("@self/Ambience")
+local Config = require("@self/Config")
 local Presets = require("@self/Presets")
+local Visuals = require("@self/Visuals")
+local Zones = require("@self/Zones")
 
 local DayClock = Jloader.GlobalFunctions.DayClock
 local Attributes = EnvironmentLibrary.Attributes
+local At = EnvironmentLibrary.At
 
+local zone: string? = nil
 local queued = false
 
 local function apply()
@@ -28,7 +30,19 @@ local function apply()
 	local time = workspace:GetAttribute(Attributes.Time)
 	if not arena or type(time) ~= "string" then return end
 
-	Presets.Apply(arena.Lighting, time)
+	local here = EnvironmentLibrary.Zone(zone)
+	local sets = { arena.Lighting }
+
+	if here and here.Lighting then
+		table.insert(sets, here.Lighting)
+	end
+
+	local sounds = if here and here.Sounds ~= nil then here.Sounds else arena.Sounds
+	local visuals = if here and here.Visuals ~= nil then here.Visuals else arena.Visuals
+
+	Presets.Apply(sets, time)
+	Ambience.Set(At(sounds, time))
+	Visuals.Set(At(visuals, time))
 end
 
 local function queue()
@@ -38,19 +52,55 @@ local function queue()
 	task.defer(apply)
 end
 
+local function position(): Vector3?
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+
+	if root and root:IsA("BasePart") then
+		return root.Position
+	end
+
+	local camera = workspace.CurrentCamera
+
+	return camera and camera.CFrame.Position
+end
+
+function EnvironmentHandler:Zone(): string?
+	return zone
+end
+
 function EnvironmentHandler:Load()
 	workspace:GetAttributeChangedSignal(Attributes.Arena):Connect(queue)
 	workspace:GetAttributeChangedSignal(Attributes.Time):Connect(queue)
 
 	RunService.RenderStepped:Connect(function()
 		local hour = DayClock.Now()
+		local camera = workspace.CurrentCamera
 
 		if hour then
 			Lighting.ClockTime = hour
 		end
+
+		if camera then
+			Visuals.Follow(CFrame.new(camera.CFrame.Position))
+		end
 	end)
 
+	Zones.Follow()
 	queue()
+
+	while true do
+		local at = position()
+		local now = if at then Zones.At(at) else nil
+
+		if now ~= zone then
+			zone = now
+			self.ZoneChanged:Fire(now)
+			queue()
+		end
+
+		task.wait(Config.ZonePoll)
+	end
 end
 
 return EnvironmentHandler

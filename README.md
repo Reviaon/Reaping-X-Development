@@ -718,7 +718,7 @@ return Medicine
 ## Environment
 
 `EnvironmentService` (server) owns the arena in force and the clock; `EnvironmentHandler` (client, `System/`)
-lights the world from them. The config is in `Libraries/EnvironmentLibrary`.
+lights the world, plays its ambience and runs its VFX from them and from the zone the player is in. The config is in `Libraries/EnvironmentLibrary`.
 
 - **Clock** (`GlobalFunctions/World/DayClock`): the server writes two Workspace attributes (`ClockEpoch`,
   `DayLength`) and every client works the hour out from `GetServerTimeNow`. Nothing ticks over the network.
@@ -735,7 +735,92 @@ lights the world from them. The config is in `Libraries/EnvironmentLibrary`.
   They crossfade over `EnvironmentHandler/Config.Fade`. `ClockTime` is never taken from a preset.
 - **Console:** `time` prints the current hour. `time night`, `time day` or `time <hour>` moves the clock,
   and it keeps running from there.
-- **A new arena:** add a module in `Arenas` and a folder in `Storage.Lighting` with one preset per time of day.
+- **Layers:** an arena and a zone carry the same three fields. Each can be one value for every time of
+  day, or a table keyed by time (`{ Night = ... }`).
+  - `Lighting`: a set under `Storage.Lighting`.
+  - `Sounds`: a looped ambience, as a `SoundLibrary` path. It fades over `Config.SoundFade`.
+  - `Visuals`: ambient VFX models under `Storage.Particles.EnvironmentVFX`. Each one follows the camera,
+    is switched on through ForgeVFX, and is switched off with `Config.VisualLinger` left for its particles to die.
+- **Zones** (`EnvironmentLibrary/Zones/<Name>`): anchored, invisible parts tagged `EnvironmentZone`, each with
+  a `Zone` attribute naming its module. Keep them in `Workspace.World.Zones`, a Model with Persistent
+  streaming, so every client always has them.
+  - Each client checks which zone its character is in every `Config.ZonePoll`. Where zones overlap, the
+    higher `Priority` wins, then the smaller part. `EnvironmentHandler.ZoneChanged` fires on each change.
+  - **Lighting stacks:** the zone's preset goes over the arena's, so it only needs the values and effects it
+    changes. The arena's presets must be complete, so leaving a zone restores everything.
+  - **Sounds and visuals are replaced:** a zone that states one of them takes it over, and `{}` means none.
+    A zone that leaves one out keeps the arena's.
+- **Arenas and their maps:** `Forest` ("Forest Arena"), `Amphitheater` ("Capitol Amphitheater Arena") and
+  `City` ("Abandoned City Arena"). Each one's lighting set has the same name as its map folder.
+- **Map chunks** (`MapService`, server):
+  - **Maps live only in `ServerStorage.Maps.Arenas`.** Nothing is pre-placed in Workspace, and nothing
+    builds at boot (`EnvironmentService.Config.StartingArena = nil`). An arena starts when something
+    calls `SetArena`, for now the `map` command.
+  - `SetArena` calls `Build(map)`, which clones the map into `Workspace.World.Map` one 512-stud cell at a
+    time. `Clear()` removes it.
+  - **Refused when not ready:** `Problem(map)` explains why a map can't be built (it's missing, or it has
+    no `Main.Platforms.Platform`). `Build`, `SetArena` and the `map` command all refuse, and leave the
+    current map alone.
+  - **Everything builds where the Forest is:** each map's anchor (`Main.Platforms.Platform`) is lined up
+    on the slot map's anchor (`Config.Slot`, the Forest) across the ground. Each map keeps its own height.
+  - **Order:** `Main.Platforms` first. Then the old map is cleared (its platform goes last). Then
+    `Anchored` fires with the built map's stands (see **Platforms**). Then the cells build nearest the
+    map's `Focus` attribute (without one, its anchor).
+  - **Smooth:** 8 ms of work per server frame (`Config.StepTime`). The Forest builds in about 7–12 s.
+  - **Owns its thread:** `Build` and `Clear` return straight away, and the work runs on MapService's own
+    connection, so a caller that goes away can't cut a build short. The newest request wins, and any
+    half-built copy is cleared by the next build.
+  - **A fresh copy every build:** ServerStorage is never touched, so anything destroyed in a round comes
+    back on the next build.
+  - Folders are copied with their attributes and tags. Models and parts are never split.
+  - The Workspace attribute `Map` names the built map, and is unset while one builds. `Anchored`,
+    `Progress` and `Built` fire on the server. Clients receive the map through StreamingEnabled.
+- **Platforms:** every model or part under a map's `Main.Platforms` (through folders) is one platform. Today
+  a map has one stationary pillar. Tribute maps will have several.
+  - **Stands** (`MapService/Placement.Stands`): each `SpawnPosition` part on a platform makes one stand. A
+    platform without one gets a stand at its pivot. The marker gives only the X/Z and the facing (its yaw).
+    The height is the platform's real top: a ray cast down through the platform's colliding parts
+    (`Placement.Top`).
+  - **A stand is a record** (`MapService/Types.Stand`): `Index`, `Platform`, `Marker`, `Position` (on the
+    top surface), `Facing` (yaw only) and `Order`.
+  - **Stable order:** stands sort by the platform's `Order` number attribute, then by X, then Z, and
+    `Index` follows that order. It's the same on every build of a map.
+  - **Lineup** (`MapService/Lineup`, made with `MapService:Lineup(stands)`): which player stands where,
+    for one build. A later match service can use it the same way.
+    - `Fill(players)` seats players in UserId order. `Take(player)` gives a player their seat, and a new
+      player gets the stand with the fewest players (lowest `Index` on a tie). A seat is kept for the whole
+      lineup, so a respawn goes back to the same platform. `Leave(player)` frees it for the next newcomer.
+    - `Spot(player, character)` is where the character's root goes: the top plus the character's root
+      height (`CharacterService.RootHeight`: R6 leg plus half the root, or R15 `HipHeight` plus half the
+      root), facing the stand's yaw. Feet land on the top whatever the platform's height.
+    - **More players than stands:** one player per stand first. Extras are spread on the same tops, on a
+      ring `RingRadius` studs out with `RingSlots` spots (a second ring sits half a step round), each on
+      the surface under it. A warning prints once per lineup. Keep `RingRadius` on the flat top (3.5 studs
+      on the pillars), and add platforms rather than crowding them: past 13 per platform, spots repeat.
+    - `Occupants(stand)` lists the players on a stand.
+- **Test mode** (`TestService`, server): a dev switch. It starts as `Config.Enabled`, and the Workspace
+  attribute `TestMode` shows its state.
+  - While it's on and a map builds, each player is held at their lineup spot, standing on the platform's
+    top. That includes anyone who spawns or joins mid-build. `Hold` only freezes and releases: the
+    lineup decides where.
+  - **Held means anchored:** the server asks the player's client to stream the platform in
+    (`StreamTimeout`), moves the character, and keeps the root anchored until the map is built, plus
+    `Settle` seconds. A platform created moments earlier may not have reached the client yet.
+  - A build that finishes before a player is moved still moves them. That includes a build that never
+    yields (the Amphitheater from an empty slot builds in one frame) and one that finishes during the
+    stream request. Only a newer build cancels the move.
+  - **Facing:** a held character faces the stand's yaw. On release, the lock-centre camera controller
+    turns them to wherever the camera points, because the camera isn't turned yet.
+  - It also unlocks the `map` command.
+- **Console:**
+  - `map` lists the arenas and what's loaded.
+  - `map Forest`, `map Amphitheater` or `map City` starts that arena, simulating a game start. It needs
+    test mode, and refuses a map that isn't ready.
+  - `map clear` removes the map.
+  - `testmode on`, `off` or `toggle`.
+- **A new arena:** add a module in `Arenas` with its `Map` and `Lighting`, the map folder (with
+  `Main.Platforms.Platform`), and a folder in `Storage.Lighting` with one preset per time of day.
+- **A new zone:** add a module in `Zones`, a tagged part and any presets, sounds or VFX it names.
 - **A new time of day:** add a line in `Times` and a preset in every set.
 
 ---

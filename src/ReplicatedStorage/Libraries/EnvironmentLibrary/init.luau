@@ -1,9 +1,3 @@
---[[@
-	**EnvironmentLibrary**: the times of day and the arenas, shared by `EnvironmentService` and `EnvironmentHandler`
-	- `Times`: the bands the clock turns through
-	- `Arenas/<Name>`: one module per arena, looked up by name with `Arena`
-	- `Attributes`: the Workspace attributes the server writes and every client reads
-]]
 local Attributes = require("@self/Attributes")
 local Times = require("@self/Times")
 local Types = require("@self/Types")
@@ -13,25 +7,51 @@ local EnvironmentLibrary = {
 	Times = Times,
 }
 
-function EnvironmentLibrary.Arena(name: string?): Types.Arena?
-	local module = name and script.Arenas:FindFirstChild(name)
+local function entry(kind: string, name: string?): any
+	local folder = script:FindFirstChild(kind)
+	local module = folder and name and folder:FindFirstChild(name)
 	if not module or not module:IsA("ModuleScript") then return nil end
 
 	return require(module) :: any
 end
 
-function EnvironmentLibrary.Arenas(): { string }
-	local names = {}
+local function names(kind: string): { string }
+	local folder = script:FindFirstChild(kind)
+	local list = {}
 
-	for _, module in script.Arenas:GetChildren() do
+	for _, module in if folder then folder:GetChildren() else {} do
 		if module:IsA("ModuleScript") then
-			table.insert(names, module.Name)
+			table.insert(list, module.Name)
 		end
 	end
 
-	table.sort(names)
+	table.sort(list)
 
-	return names
+	return list
+end
+
+function EnvironmentLibrary.Arena(name: string?): Types.Arena?
+	return entry("Arenas", name)
+end
+
+function EnvironmentLibrary.Zone(name: string?): Types.Zone?
+	return entry("Zones", name)
+end
+
+function EnvironmentLibrary.Arenas(): { string }
+	return names("Arenas")
+end
+
+function EnvironmentLibrary.Zones(): { string }
+	return names("Zones")
+end
+
+function EnvironmentLibrary.At<T>(value: Types.Timed<T>?, time: string?): T?
+	if type(value) == "table" and (value :: any)[1] == nil then
+		return if time then (value :: any)[time] else nil
+	end
+
+	return value :: any
 end
 
 return EnvironmentLibrary

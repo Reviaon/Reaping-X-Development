@@ -1,5 +1,5 @@
 export type Config = {
-	StartingArena: string,
+	StartingArena: string?,
 	Poll: number,
 }
 

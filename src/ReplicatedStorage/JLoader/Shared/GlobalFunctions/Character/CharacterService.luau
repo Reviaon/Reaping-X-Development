@@ -91,6 +91,20 @@ function Utils.IsGrounded(character: Model, amplifier: number)
 	return is_state_true or result-- or workspace:Raycast(origin, direction, WorldConstants.world_ray_params) or workspace:Raycast(origin_right, direction, WorldConstants.world_ray_params) or workspace:Raycast(origin_left, direction, WorldConstants.world_ray_params)
 end
 
+function Utils.RootHeight(character: Model): number
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local half = if root and root:IsA("BasePart") then root.Size.Y / 2 else 1
+
+	if humanoid and humanoid.RigType == Enum.HumanoidRigType.R15 then
+		return humanoid.HipHeight + half
+	end
+
+	local leg = character:FindFirstChild("Left Leg") or character:FindFirstChild("Right Leg")
+
+	return half + (if leg and leg:IsA("BasePart") then leg.Size.Y else 2)
+end
+
 function Utils.ClearPhysics(Character : Model)
 	if not Character then return end;
 	

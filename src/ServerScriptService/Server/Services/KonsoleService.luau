@@ -788,6 +788,71 @@ function Implementations.timeServer(context)
 		EnvironmentService:Time() or "?", EnvironmentService:Hour() or -1, EnvironmentService:Arena() or "no arena"))
 end
 
+local function arenaNamed(word: string): string?
+	for _, name in Jloader.GetService("EnvironmentService"):Arenas() do
+		if string.lower(name) == string.lower(word) then
+			return name
+		end
+	end
+
+	return nil
+end
+
+function Implementations.mapServer(context)
+	local EnvironmentService = Jloader.GetService("EnvironmentService")
+	local MapService = Jloader.GetService("MapService")
+	local word = argumentsOf(context)[1]
+
+	if word and not Jloader.GetService("TestService"):Enabled() then
+		return context.err("test-mode-off", "map swapping needs test mode ('testmode on')")
+	end
+
+	if word and string.lower(word) == "clear" then
+		MapService:Clear()
+		return context.reply("clearing the map")
+	end
+
+	if word then
+		local name = arenaNamed(word)
+
+		if not name then
+			return context.err("bad-argument", ("'%s' is not an arena (%s)"):format(word, table.concat(EnvironmentService:Arenas(), ", ")))
+		end
+
+		local arena = EnvironmentService:ArenaOf(name)
+		local problem = arena and arena.Map and MapService:Problem(arena.Map)
+
+		if problem or not EnvironmentService:SetArena(name) then
+			return context.err("map-not-ready", problem or ("'%s' could not be started"):format(name))
+		end
+
+		return context.reply(("building %s"):format(name))
+	end
+
+	return context.reply(("arena %s, map %s; arenas: %s"):format(EnvironmentService:Arena() or "none",
+		MapService:Current() or "building or none", table.concat(EnvironmentService:Arenas(), ", ")))
+end
+
+function Implementations.testModeServer(context)
+	local TestService = Jloader.GetService("TestService")
+	local word = argumentsOf(context)[1]
+	local enabled = TestService:Enabled()
+
+	if word == nil or string.lower(word) == "toggle" then
+		enabled = not enabled
+	elseif string.lower(word) == "on" then
+		enabled = true
+	elseif string.lower(word) == "off" then
+		enabled = false
+	else
+		return context.err("bad-argument", ("'%s' is not on, off or toggle"):format(word))
+	end
+
+	TestService:SetEnabled(enabled)
+
+	return context.reply(("test mode %s"):format(if enabled then "on" else "off"))
+end
+
 function Implementations.clearNpcsServer(context)
 	local living = livingFolder()
 	if not living then
@@ -1170,6 +1235,38 @@ function KonsoleService:Init()
 				type = "string",
 				required = true,
 				suggestions = soundPaths(),
+			},
+		},
+	})
+
+	Konsole.define({
+		name = "map",
+		rank = settings.CommandRank,
+		aliases = { "arena", "swapmap" },
+		description = "Test mode: swaps to an arena, rebuilding its map around the platform; 'map clear' removes it; with nothing, lists arenas.",
+		server = "mapServer",
+		args = {
+			{
+				name = "arena",
+				type = "string",
+				required = false,
+				suggestions = { "Forest", "Amphitheater", "City", "clear" },
+			},
+		},
+	})
+
+	Konsole.define({
+		name = "testmode",
+		rank = settings.CommandRank,
+		aliases = { "test" },
+		description = "Turns test mode (map swapping, holding players on the platform while a map builds) on, off or toggles it.",
+		server = "testModeServer",
+		args = {
+			{
+				name = "state",
+				type = "string",
+				required = false,
+				suggestions = { "on", "off", "toggle" },
 			},
 		},
 	})

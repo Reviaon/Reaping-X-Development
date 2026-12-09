@@ -1,13 +1,6 @@
---[[@
-	**EnvironmentService**: the arena in force and the time of day, shared with every client
-	- **Clock** (`DayClock`): marked when an arena starts; clients work the hour out from server time, nothing ticks over the network
-	- **Arena:** `SetArena` switches the lighting set and restarts the clock at the arena's `StartHour`
-	- **Time of day:** written to Workspace only when the band changes; `TimeChanged` fires with it on the server
-	- **SetHour / SetTime** move the clock on the spot (a forced night) and leave it running from there
-	- A new arena is a module in `EnvironmentLibrary/Arenas` and a folder of presets in `Storage.Lighting`
-]]
 local Jloader = require("@game/ReplicatedStorage/JLoader")
 local EnvironmentLibrary = require("@game/ReplicatedStorage/Libraries/EnvironmentLibrary")
+local EnvironmentTypes = require("@game/ReplicatedStorage/Libraries/EnvironmentLibrary/Types")
 
 local Config = require("@self/Config")
 
@@ -27,6 +20,14 @@ local function refresh()
 	EnvironmentService.TimeChanged:Fire(time)
 end
 
+function EnvironmentService:Arenas(): { string }
+	return EnvironmentLibrary.Arenas()
+end
+
+function EnvironmentService:ArenaOf(name: string): EnvironmentTypes.Arena?
+	return EnvironmentLibrary.Arena(name)
+end
+
 function EnvironmentService:Arena(): string?
 	return workspace:GetAttribute(Attributes.Arena)
 end
@@ -44,6 +45,10 @@ function EnvironmentService:SetArena(name: string): boolean
 
 	if not arena then
 		warn(`[EnvironmentService] No arena "{name}" in EnvironmentLibrary.Arenas`)
+		return false
+	end
+
+	if arena.Map and not Jloader.GetService("MapService"):Build(arena.Map) then
 		return false
 	end
 
@@ -71,7 +76,9 @@ function EnvironmentService:SetTime(name: string): boolean
 end
 
 function EnvironmentService:Load()
-	self:SetArena(Config.StartingArena)
+	if Config.StartingArena then
+		self:SetArena(Config.StartingArena)
+	end
 
 	while true do
 		task.wait(Config.Poll)
