@@ -31,7 +31,12 @@ local function apply()
 	if not arena or type(time) ~= "string" then return end
 
 	local here = EnvironmentLibrary.Zone(zone)
+	local weather = EnvironmentLibrary.Weather(workspace:GetAttribute(Attributes.Weather))
 	local sets = { arena.Lighting }
+
+	if weather and weather.Lighting then
+		table.insert(sets, weather.Lighting)
+	end
 
 	if here and here.Lighting then
 		table.insert(sets, here.Lighting)
@@ -41,8 +46,15 @@ local function apply()
 	local visuals = if here and here.Visuals ~= nil then here.Visuals else arena.Visuals
 
 	Presets.Apply(sets, time)
-	Ambience.Set(At(sounds, time))
-	Visuals.Set(At(visuals, time))
+	Ambience.Set("Arena", At(sounds, time))
+	Ambience.Set("Weather", if weather then At(weather.Sounds, time) else nil)
+	local shown = table.clone(At(visuals, time) or {})
+
+	for _, name in if weather then At(weather.Visuals, time) or {} else {} do
+		table.insert(shown, name)
+	end
+
+	Visuals.Set(shown)
 end
 
 local function queue()
@@ -72,6 +84,7 @@ end
 function EnvironmentHandler:Load()
 	workspace:GetAttributeChangedSignal(Attributes.Arena):Connect(queue)
 	workspace:GetAttributeChangedSignal(Attributes.Time):Connect(queue)
+	workspace:GetAttributeChangedSignal(Attributes.Weather):Connect(queue)
 
 	RunService.RenderStepped:Connect(function()
 		local hour = DayClock.Now()

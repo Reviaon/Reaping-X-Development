@@ -38,6 +38,14 @@ function EnvironmentLibrary.Zone(name: string?): Types.Zone?
 	return entry("Zones", name)
 end
 
+function EnvironmentLibrary.Weather(name: string?): Types.Weather?
+	return entry("Weathers", name)
+end
+
+function EnvironmentLibrary.Weathers(): { string }
+	return names("Weathers")
+end
+
 function EnvironmentLibrary.Arenas(): { string }
 	return names("Arenas")
 end

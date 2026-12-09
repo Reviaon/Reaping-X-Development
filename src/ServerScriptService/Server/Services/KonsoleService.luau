@@ -833,6 +833,45 @@ function Implementations.mapServer(context)
 		MapService:Current() or "building or none", table.concat(EnvironmentService:Arenas(), ", ")))
 end
 
+function Implementations.weatherServer(context)
+	local EnvironmentService = Jloader.GetService("EnvironmentService")
+	local args = argumentsOf(context)
+	local word = args[1]
+
+	if word and not Jloader.GetService("TestService"):Enabled() then
+		return context.err("test-mode-off", "forcing weather needs test mode ('testmode on')")
+	end
+
+	if word and string.lower(word) == "clear" then
+		EnvironmentService:ClearWeather()
+		return context.reply("clearing the weather")
+	end
+
+	if word then
+		local name
+
+		for _, candidate in EnvironmentService:Weathers() do
+			if string.lower(candidate) == string.lower(word) then
+				name = candidate
+			end
+		end
+
+		if not name then
+			return context.err("bad-argument", ("'%s' is not a weather (%s)"):format(word, table.concat(EnvironmentService:Weathers(), ", ")))
+		end
+
+		local seconds = tonumber(args[2])
+
+		if not EnvironmentService:SetWeather(name, seconds) then
+			return context.err("weather-failed", ("'%s' could not be started"):format(name))
+		end
+
+		return context.reply(("%s for %s"):format(name, if seconds then ("%d s"):format(seconds) else "its longest spell"))
+	end
+
+	return context.reply(("weather %s; weathers: %s"):format(EnvironmentService:Weather() or "clear", table.concat(EnvironmentService:Weathers(), ", ")))
+end
+
 function Implementations.testModeServer(context)
 	local TestService = Jloader.GetService("TestService")
 	local word = argumentsOf(context)[1]
@@ -1267,6 +1306,27 @@ function KonsoleService:Init()
 				type = "string",
 				required = false,
 				suggestions = { "on", "off", "toggle" },
+			},
+		},
+	})
+
+	Konsole.define({
+		name = "weather",
+		rank = settings.CommandRank,
+		aliases = { "setweather", "sky" },
+		description = "Starts a weather for a number of seconds (else its longest spell), or 'clear' ends it; with nothing, says what's on. Needs test mode.",
+		server = "weatherServer",
+		args = {
+			{
+				name = "weather",
+				type = "string",
+				required = false,
+				suggestions = { "Rain", "Thunderstorm", "AcidRain", "clear" },
+			},
+			{
+				name = "seconds",
+				type = "string",
+				required = false,
 			},
 		},
 	})

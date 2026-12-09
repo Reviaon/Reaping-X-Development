@@ -23,6 +23,7 @@ return {
 		Weapons = 1,
 		Abilities = 1,
 		Mobs = 1,
+		Environment = 1,
 	},
 
 	AvoidRepeat = true, --@ A random pick never repeats the variant that path played last

@@ -199,7 +199,8 @@ JLoader/Shared/GlobalFunctions/
                  WeaponModelService
   Effects/       EffectService, ForgeVFX (vendored), CastVisualsService, SoundService, CameraShaker
   World/         PhysicsService, PositionService, RaycastService, PartCache, PickupRules, WorldConstants,
-                 DestructionConstants
+                 DestructionConstants, DayClock, Detail (fps-driven 0.25–1 quality scale for effects),
+                 View (the camera's level view cone)
   Debug/         DebugService
   Utility/       Signal, Trove, Spring, Bezier, MathService, TableUtil, ValueObjectUtils, GetPath, Net,
                  MouseModule, Components
@@ -738,7 +739,8 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
 - **Layers:** an arena and a zone carry the same three fields. Each can be one value for every time of
   day, or a table keyed by time (`{ Night = ... }`).
   - `Lighting`: a set under `Storage.Lighting`.
-  - `Sounds`: a looped ambience, as a `SoundLibrary` path. It fades over `Config.SoundFade`.
+  - `Sounds`: a looped ambience, as a `SoundLibrary` path. It fades over `Config.SoundFade`. The Forest's
+    is `Environment.Arenas.Forest`, its OST and ambience in one 178 s track.
   - `Visuals`: ambient VFX models under `Storage.Particles.EnvironmentVFX`. Each one follows the camera,
     is switched on through ForgeVFX, and is switched off with `Config.VisualLinger` left for its particles to die.
 - **Zones** (`EnvironmentLibrary/Zones/<Name>`): anchored, invisible parts tagged `EnvironmentZone`, each with
@@ -750,6 +752,59 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
     changes. The arena's presets must be complete, so leaving a zone restores everything.
   - **Sounds and visuals are replaced:** a zone that states one of them takes it over, and `{}` means none.
     A zone that leaves one out keeps the arena's.
+- **Weather** (`EnvironmentLibrary/Weathers/<Name>`): a layer between the arena and the zone.
+  - **A weather** has `Lighting` (a set under `Storage.Lighting` with one preset per time of day, stacked
+    over the arena's), `Sounds` (played on its own channel beside the arena's track), `Visuals`
+    (camera-following models, added to the arena's or zone's), `Effects` (client effects by name, each with
+    settings), `Body` (a body effect for anyone under open sky), `Times` and `Duration` (`{ min, max }`
+    seconds).
+  - **An arena's `Weather`** block: `Pool` (weights by weather), `Interval` (seconds between rolls),
+    `Chance` (share of rolls that bring weather) and an optional `Start`. A roll never repeats the last
+    weather while there's another to pick.
+  - **Server** (`EnvironmentService/Weather`): `SetWeather(name, seconds?)`, `ClearWeather()`, `Weather()`
+    and the `WeatherChanged` signal. It writes `Weather`, `WeatherStart` and `WeatherEnd` (server times) to
+    Workspace, so a late joiner fades in at the right point. Endings and rolls run on the service's own loop
+    (`WeatherPoll`), never on a caller's thread, so a caller that goes away can't strand a weather.
+  - **Exposure** (`EnvironmentService/Exposure`): every `ExposurePoll`, each living character in
+    `World.Live` with nothing over its head (one ray up `ShelterReach` through the map) gets the
+    `Weathered` status (`StatusService`, valued with the weather's `Body`). It outlasts the last open-sky
+    check by `Linger`.
+  - **Client** (`Controllers/System/WeatherHandler`): starts and stops the weather's effects, fading them
+    over `Ramp`. `Bodies` puts the body effect's emitters on each limb of anyone with `Weathered`, within
+    `Bodies.Range` of the camera.
+  - **`Rain`** (reusable for any rain): kits are models under `Storage.Particles.WeatherVFX.<Kit>`. Each kit
+    has a `Drops` folder of falling emitters, a `Splash` folder of impact emitters, and a `Fall` attribute
+    (the direction drops fall, so the authored lean is kept).
+    - Drops land within `Radius` of a point between the camera and the character, so a pulled-back camera
+      is rained on too. The circle grows by up to `Reach`, and the rate grows with its area.
+    - **One ray per drop finds where it lands.** The landing point is picked first, and the ray starts
+      `Ceiling` studs back up the leaning fall line from it. The first thing in that column is hit: a roof, a
+      canopy that collides, or the ground (`Solid` skips parts with collision off). Parts tagged `Water` are
+      hit even though they don't collide.
+    - The drop is emitted that kit emitter's own travel (speed × lifetime) back up its fall line, so it ends
+      on the surface with every authored setting intact. Drop copies are held at their emitter's shortest
+      lifetime and lowest speed, so the travel is exact. The splash is emitted there when it lands, turned to
+      the surface's normal.
+    - A kit's authored rates set the mix: drop kinds are picked by their `Rate`, and each splash emitter
+      fires per drop at its rate over the drops' total.
+    - **One Emit per emitter per frame:** every `Emit` in a frame comes out where its emitter ends up, so
+      drops and splashes each take one of `Slots` attachments. Each attachment has its own copies of the
+      kit's emitters. A splash with no slot left waits a frame.
+    - Drops past `Near` that fall behind the camera (`GlobalFunctions.View`) cost no ray. The rate is
+      scaled by `GlobalFunctions.Detail`.
+  - **The weathers** (each kit's rate matches its authored rig's density over 45 studs):
+
+    | Weather | Lighting set | Kit | Rate | Body | Also |
+    |---|---|---|---|---|---|
+    | `Rain` | `Rain` | `Rain` | 1180/s | `Wet` | |
+    | `Thunderstorm` | `Thunderstorm` | `Thunderstorm` | 1300/s | `Wet` | `ThunderstormGusts`, the sideways wind streaks |
+    | `AcidRain` | `Acid Rain` | `AcidRain` | 900/s | `AcidRain` | |
+
+    The Forest rolls every 240 s at 25%, weighted Rain 2, Thunderstorm 1, AcidRain 1.
+  - **Console:** `weather` says what's on, `weather <Rain|Thunderstorm|AcidRain> [seconds]` starts one,
+    and `weather clear` ends it. Test mode only.
+  - **A new weather:** a module in `Weathers`, its lighting set, and any kit (`Drops`/`Splash`/`Fall`) or
+    body effect (limb-named parts carrying emitters) under `Storage.Particles.WeatherVFX`.
 - **Arenas and their maps:** `Forest` ("Forest Arena"), `Amphitheater` ("Capitol Amphitheater Arena") and
   `City` ("Abandoned City Arena"). Each one's lighting set has the same name as its map folder.
 - **Map chunks** (`MapService`, server):
@@ -1973,7 +2028,7 @@ Every sound effect lives in `Libraries/SoundLibrary` and plays through `GlobalFu
 
 - **The library** is folders of modules, found by path: folders, module name and keys joined by dots.
   - `Weapons/Dagger.luau`'s `Hit` is `Weapons.Dagger.Hit`; the bow's `Impact.Rock` is `Weapons.Bow.Impact.Rock`.
-  - Categories: `Footsteps` (by surface), `Weapons` (keyed like `WeaponsLibrary`, so the fists are `Melee`), `Abilities` (`Push`, `Grab` = the chokehold, `Tackle` = the dive), `Mobs` (keyed like `MobLibrary`).
+  - Categories: `Footsteps` (by surface), `Weapons` (keyed like `WeaponsLibrary`, so the fists are `Melee`), `Abilities` (`Push`, `Grab` = the chokehold, `Tackle` = the dive), `Mobs` (keyed like `MobLibrary`), `Environment` (`Arenas.<Arena>`: an arena's looped track, named by its `Sounds`).
 - **Adding a sound for something already wired** is data only. For example, `Hit` in `Mobs/Wolf.luau` would play at once on the wolf's bites. A new clip cue is a line in `AnimationVisualsHandler/Config.Sounds`.
   - An entry is `{ Ids = { … } }` plus optional `Volume`, `PlaybackSpeed`, `Pitch`, `Looped`, `StartAt`, `Trim`, `RollOffMaxDistance`, `Cycle` (`SoundTypes.Entry`).
   - **`Pitch = 0.08`** makes each play's `PlaybackSpeed` stray up to 8% either way at random (0.92–1.08×, on top of any set speed), so repeats don't sound identical. Player footsteps use it.

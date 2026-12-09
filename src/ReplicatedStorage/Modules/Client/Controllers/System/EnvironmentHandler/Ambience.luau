@@ -5,20 +5,20 @@ local Config = require("./Config")
 
 local Ambience = {}
 
-local current: string? = nil
-local playing: Sound? = nil
+local current: { [string]: string } = {}
+local playing: { [string]: Sound } = {}
 
-function Ambience.Set(path: string?)
-	if path == current then return end
+function Ambience.Set(channel: string, path: string?)
+	if path == current[channel] then return end
 
 	local Sounds = Jloader.GlobalFunctions.SoundService
 
-	if playing then
-		Sounds:Stop(playing, Config.SoundFade)
+	if playing[channel] then
+		Sounds:Stop(playing[channel], Config.SoundFade)
 	end
 
-	current = path
-	playing = if path then Sounds:Play(path, { Looped = true, FadeIn = Config.SoundFade }) else nil
+	current[channel] = path
+	playing[channel] = if path then Sounds:Play(path, { Looped = true, FadeIn = Config.SoundFade }) else nil
 end
 
 return Ambience

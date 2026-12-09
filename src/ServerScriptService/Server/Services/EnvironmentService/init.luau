@@ -3,11 +3,14 @@ local EnvironmentLibrary = require("@game/ReplicatedStorage/Libraries/Environmen
 local EnvironmentTypes = require("@game/ReplicatedStorage/Libraries/EnvironmentLibrary/Types")
 
 local Config = require("@self/Config")
+local Exposure = require("@self/Exposure")
+local Weather = require("@self/Weather")
 
 local EnvironmentService = Jloader.CreateService({ Name = script.Name })
 
 EnvironmentService.ArenaChanged = Jloader.GlobalFunctions.Signal.new()
 EnvironmentService.TimeChanged = Jloader.GlobalFunctions.Signal.new()
+EnvironmentService.WeatherChanged = Weather.Changed
 
 local DayClock = Jloader.GlobalFunctions.DayClock
 local Attributes = EnvironmentLibrary.Attributes
@@ -57,6 +60,7 @@ function EnvironmentService:SetArena(name: string): boolean
 
 	self.ArenaChanged:Fire(name)
 	refresh()
+	Weather.Start(arena)
 
 	return true
 end
@@ -75,7 +79,27 @@ function EnvironmentService:SetTime(name: string): boolean
 	return true
 end
 
+function EnvironmentService:Weathers(): { string }
+	return EnvironmentLibrary.Weathers()
+end
+
+function EnvironmentService:Weather(): string?
+	return Weather.Current()
+end
+
+function EnvironmentService:SetWeather(name: string, duration: number?): boolean
+	return Weather.Set(name, duration)
+end
+
+function EnvironmentService:ClearWeather()
+	Weather.Clear()
+end
+
 function EnvironmentService:Load()
+	Weather.Validate()
+	task.spawn(Exposure.Run)
+	task.spawn(Weather.Run, Config.WeatherPoll)
+
 	if Config.StartingArena then
 		self:SetArena(Config.StartingArena)
 	end
