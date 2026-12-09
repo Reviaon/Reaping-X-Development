@@ -2,6 +2,12 @@ local Types = require("./Types")
 
 local Slots = {}
 
+function Slots.Upright(position: Vector3, up: Vector3): CFrame
+	local side = if math.abs(up.Y) < 0.99 then Vector3.yAxis else Vector3.xAxis
+
+	return CFrame.fromMatrix(position, up:Cross(side).Unit, up)
+end
+
 function Slots.Templates(folder: Instance?): { ParticleEmitter }
 	local list: { ParticleEmitter } = {}
 
@@ -14,32 +20,35 @@ function Slots.Templates(folder: Instance?): { ParticleEmitter }
 	return list
 end
 
-function Slots.Build(parent: BasePart, templates: { ParticleEmitter }, count: number, fixed: boolean): Types.Pool
+function Slots.Share(total: number, share: number): number
+	return math.ceil(total * share) + 1
+end
+
+function Slots.Build(parent: BasePart, template: ParticleEmitter, count: number, fixed: boolean): Types.Pool
 	local pool: Types.Pool = { Points = {}, Emitters = {}, Used = 0 }
 
 	for slot = 1, count do
 		local point = Instance.new("Attachment")
-		local set: { ParticleEmitter } = {}
+		local emitter = template:Clone()
+		emitter.Enabled = false
 
-		for _, template in templates do
-			local emitter = template:Clone()
-			emitter.Enabled = false
-
-			if fixed then
-				emitter.Lifetime = NumberRange.new(template.Lifetime.Min)
-				emitter.Speed = NumberRange.new(template.Speed.Min)
-			end
-			emitter.Parent = point
-			table.insert(set, emitter)
+		if fixed then
+			emitter.Lifetime = NumberRange.new(template.Lifetime.Min)
+			emitter.Speed = NumberRange.new(template.Speed.Min)
 		end
 
-		point.Name = `Slot{slot}`
+		emitter.Parent = point
+		point.Name = `{template.Name}_{slot}`
 		point.Parent = parent
 		pool.Points[slot] = point
-		pool.Emitters[slot] = set
+		pool.Emitters[slot] = emitter
 	end
 
 	return pool
+end
+
+function Slots.Free(pool: Types.Pool): boolean
+	return pool.Used < #pool.Points
 end
 
 function Slots.Take(pool: Types.Pool): number?

@@ -21,4 +21,8 @@ function Ambience.Set(channel: string, path: string?)
 	playing[channel] = if path then Sounds:Play(path, { Looped = true, FadeIn = Config.SoundFade }) else nil
 end
 
+function Ambience.Duck(share: number)
+	Jloader.GlobalFunctions.SoundService:TuneGroup(Config.DuckGroup, share, Config.SoundFade)
+end
+
 return Ambience

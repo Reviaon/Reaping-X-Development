@@ -19,17 +19,42 @@ export type Schedule = {
 	Start: string?,
 }
 
+export type Wind = {
+	Speed: number?,
+	Power: number?,
+	Direction: Vector3?,
+	Gust: number?,
+	Sway: number?,
+}
+
+export type Sky = {
+	Cover: number?,
+	Density: number?,
+	Color: Color3?,
+	Wind: Wind?,
+}
+
 export type Arena = Layer & {
 	Map: string?,
 	Lighting: string,
 	DayLength: number,
 	StartHour: number,
+	Sky: Sky?,
 	Weather: Schedule?,
+}
+
+export type Strikes = {
+	Every: { number },
+	Radius: number,
+	Near: number,
 }
 
 export type Weather = Layer & {
 	Effects: { [string]: { [string]: any } }?,
 	Body: string?,
+	Duck: number?,
+	Sky: Sky?,
+	Strikes: Strikes?,
 	Times: { string }?,
 	Duration: { number },
 }
@@ -49,6 +74,10 @@ export type Attributes = {
 	WeatherStart: string,
 	WeatherEnd: string,
 	Weathered: string,
+	Trampled: string,
+	WindSpeed: string,
+	WindPower: string,
+	WindDirection: string,
 }
 
 return {}

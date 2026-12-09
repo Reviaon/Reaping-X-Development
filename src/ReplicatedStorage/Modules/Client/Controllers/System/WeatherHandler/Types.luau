@@ -14,6 +14,43 @@ export type RainSettings = {
 	Splash: number,
 }
 
+export type LightningSettings = {
+	Kit: string,
+	Ground: string,
+	Water: string,
+	Charge: string,
+	Copies: number,
+	LightTime: number,
+	Strikes: number,
+	Height: number,
+	Segments: number,
+	Least: number,
+	Branches: number,
+	BranchLength: number,
+	BranchSpread: number,
+	BranchThickness: number,
+	Lean: number,
+	Bow: number,
+	Wander: number,
+	Jaggedness: number,
+	Writhe: number,
+	Thickness: number,
+	Color: Color3,
+	Strike: number,
+	Hold: number,
+	Pulses: number,
+	PulseDepth: number,
+	Flicker: number,
+	FlickerDepth: number,
+	Dissipate: number,
+	Spread: number,
+	Flash: { { number } },
+	FlashTime: number,
+	FlashRange: number,
+	Shake: string,
+	ShakeRange: number,
+}
+
 export type BodySettings = {
 	Range: number,
 	Least: number,
@@ -30,12 +67,13 @@ export type Config = {
 	Ramp: number,
 	Linger: number,
 	Rain: RainSettings,
+	Lightning: LightningSettings,
 	Bodies: BodySettings,
 }
 
 export type Pool = {
 	Points: { Attachment },
-	Emitters: { { ParticleEmitter } },
+	Emitters: { ParticleEmitter },
 	Used: number,
 }
 

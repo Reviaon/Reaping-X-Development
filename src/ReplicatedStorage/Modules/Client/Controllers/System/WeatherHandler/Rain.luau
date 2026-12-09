@@ -9,14 +9,12 @@ local Types = require("./Types")
 
 local Rain = {}
 
-type Kind = { Index: number, Weight: number, Length: number, Life: number }
-type Splash = { Index: number, Chance: number }
+type Kind = { Pool: Types.Pool, Weight: number, Length: number, Life: number }
+type Splash = { Pool: Types.Pool, Chance: number, Count: number }
 type Landing = { At: number, Position: Vector3, Normal: Vector3 }
 
 local settings: Types.RainSettings = Config.Rain
 local host: BasePart? = nil
-local dropPool: Types.Pool? = nil
-local splashPool: Types.Pool? = nil
 local kinds: { Kind } = {}
 local splashes: { Splash } = {}
 local landings: { Landing } = {}
@@ -36,12 +34,6 @@ local function find(root: Instance, path: { string }): Instance?
 	end
 
 	return found
-end
-
-local function upright(position: Vector3, up: Vector3): CFrame
-	local side = if math.abs(up.Y) < 0.99 then Vector3.yAxis else Vector3.xAxis
-
-	return CFrame.fromMatrix(position, up:Cross(side).Unit, up)
 end
 
 local function focus(): (Vector3?, number)
@@ -104,19 +96,18 @@ local function drop(center: Vector3, radius: number, frame: any, now: number): b
 
 	if reach > settings.Near and not Jloader.GlobalFunctions.View.Sees(frame, x, z) then return true end
 
-	local pool = dropPool :: Types.Pool
-	local slot = Slots.Take(pool)
-	if not slot then return false end
+	local kind = pick()
+	if not Slots.Free(kind.Pool) then return false end
 
 	local down = math.max(-fall.Y, 0.1)
 	local top = Vector3.new(x, center.Y, z) - fall * (settings.Ceiling / down)
 	local hit = land(top, fall * ((settings.Ceiling + settings.Depth) / down))
 	if not hit then return true end
 
-	local kind = pick()
+	local slot = Slots.Take(kind.Pool) :: number
 
-	pool.Points[slot].WorldCFrame = upright(hit.Position - fall * kind.Length, -fall)
-	pool.Emitters[slot][kind.Index]:Emit(1)
+	kind.Pool.Points[slot].WorldCFrame = Slots.Upright(hit.Position - fall * kind.Length, -fall)
+	kind.Pool.Emitters[slot]:Emit(1)
 
 	table.insert(landings, { At = now + kind.Life, Position = hit.Position, Normal = hit.Normal })
 
@@ -124,18 +115,21 @@ local function drop(center: Vector3, radius: number, frame: any, now: number): b
 end
 
 local function splash(landing: Landing): boolean
-	local pool = splashPool :: Types.Pool
-	local slot = Slots.Take(pool)
-	if not slot then return false end
-
-	pool.Points[slot].WorldCFrame = upright(landing.Position + landing.Normal * settings.Lift, landing.Normal)
-
 	for _, entry in splashes do
 		local chance = entry.Chance * settings.Splash
-		local count = math.floor(chance) + (if math.random() < chance % 1 then 1 else 0)
+		entry.Count = math.floor(chance) + (if math.random() < chance % 1 then 1 else 0)
 
-		if count > 0 then
-			pool.Emitters[slot][entry.Index]:Emit(count)
+		if entry.Count > 0 and not Slots.Free(entry.Pool) then return false end
+	end
+
+	local at = Slots.Upright(landing.Position + landing.Normal * settings.Lift, landing.Normal)
+
+	for _, entry in splashes do
+		if entry.Count > 0 then
+			local slot = Slots.Take(entry.Pool) :: number
+
+			entry.Pool.Points[slot].WorldCFrame = at
+			entry.Pool.Emitters[slot]:Emit(entry.Count)
 		end
 	end
 
@@ -178,17 +172,23 @@ function Rain.Start(given: { [string]: any }): boolean
 	table.clear(landings)
 	weight, credit = 0, 0
 
-	for index, emitter in dropTemplates do
+	for _, emitter in dropTemplates do
 		weight += emitter.Rate
-		table.insert(kinds, { Index = index, Weight = emitter.Rate, Length = emitter.Speed.Min * emitter.Lifetime.Min, Life = emitter.Lifetime.Min })
 	end
 
-	for index, emitter in splashTemplates do
-		table.insert(splashes, { Index = index, Chance = emitter.Rate / math.max(weight, 1) })
+	for _, emitter in dropTemplates do
+		local share = emitter.Rate / math.max(weight, 1)
+		local pool = Slots.Build(part, emitter, Slots.Share(settings.Slots, share), true)
+
+		table.insert(kinds, { Pool = pool, Weight = emitter.Rate, Length = emitter.Speed.Min * emitter.Lifetime.Min, Life = emitter.Lifetime.Min })
 	end
 
-	dropPool = Slots.Build(part, dropTemplates, settings.Slots, true)
-	splashPool = Slots.Build(part, splashTemplates, settings.Slots, false)
+	for _, emitter in splashTemplates do
+		local chance = emitter.Rate / math.max(weight, 1)
+		local pool = Slots.Build(part, emitter, Slots.Share(settings.Slots, chance * settings.Splash), false)
+
+		table.insert(splashes, { Pool = pool, Chance = chance, Count = 0 })
+	end
 
 	local lean = kit:GetAttribute("Fall")
 	fall = if typeof(lean) == "Vector3" and lean.Magnitude > 0 then lean.Unit else Vector3.new(0, -1, 0)
@@ -223,8 +223,13 @@ function Rain.Step(deltaTime: number, level: number)
 	local now = os.clock()
 	local index = 1
 
-	Slots.Reset(dropPool :: Types.Pool)
-	Slots.Reset(splashPool :: Types.Pool)
+	for _, kind in kinds do
+		Slots.Reset(kind.Pool)
+	end
+
+	for _, entry in splashes do
+		Slots.Reset(entry.Pool)
+	end
 
 	while index <= #landings do
 		local landing = landings[index]
@@ -261,7 +266,9 @@ end
 
 function Rain.Stop()
 	local part = host
-	host, dropPool, splashPool = nil, nil, nil
+	host = nil
+	table.clear(kinds)
+	table.clear(splashes)
 	table.clear(landings)
 	table.clear(waters)
 

@@ -847,6 +847,14 @@ function Implementations.weatherServer(context)
 		return context.reply("clearing the weather")
 	end
 
+	if word and string.lower(word) == "strike" then
+		if not EnvironmentService:Strike() then
+			return context.err("strike-failed", "no strike: the weather has no `Strikes`, nobody is alive, or nothing was under the aim")
+		end
+
+		return context.reply("lightning strike")
+	end
+
 	if word then
 		local name
 
@@ -1314,14 +1322,14 @@ function KonsoleService:Init()
 		name = "weather",
 		rank = settings.CommandRank,
 		aliases = { "setweather", "sky" },
-		description = "Starts a weather for a number of seconds (else its longest spell), or 'clear' ends it; with nothing, says what's on. Needs test mode.",
+		description = "Starts a weather for a number of seconds (else its longest spell), 'clear' ends it, 'strike' throws a lightning strike near someone; with nothing, says what's on. Needs test mode.",
 		server = "weatherServer",
 		args = {
 			{
 				name = "weather",
 				type = "string",
 				required = false,
-				suggestions = { "Rain", "Thunderstorm", "AcidRain", "clear" },
+				suggestions = { "Rain", "Thunderstorm", "AcidRain", "clear", "strike" },
 			},
 			{
 				name = "seconds",

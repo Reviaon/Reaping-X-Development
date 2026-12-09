@@ -4,9 +4,16 @@ local EnvironmentTypes = require("@game/ReplicatedStorage/Libraries/EnvironmentL
 
 local Config = require("@self/Config")
 local Exposure = require("@self/Exposure")
+local Strikes = require("@self/Strikes")
+local Trample = require("@self/Trample")
 local Weather = require("@self/Weather")
 
-local EnvironmentService = Jloader.CreateService({ Name = script.Name })
+local EnvironmentService = Jloader.CreateService({
+	Name = script.Name,
+	Signals = {
+		Remote = { "Struck" },
+	},
+})
 
 EnvironmentService.ArenaChanged = Jloader.GlobalFunctions.Signal.new()
 EnvironmentService.TimeChanged = Jloader.GlobalFunctions.Signal.new()
@@ -95,10 +102,20 @@ function EnvironmentService:ClearWeather()
 	Weather.Clear()
 end
 
+function EnvironmentService:Strike(around: Vector3?): boolean
+	return Strikes.Strike(function(position: Vector3, normal: Vector3, water: boolean)
+		self.Struck:FireAll(position, normal, water)
+	end, around)
+end
+
 function EnvironmentService:Load()
 	Weather.Validate()
 	task.spawn(Exposure.Run)
+	task.spawn(Trample.Run)
 	task.spawn(Weather.Run, Config.WeatherPoll)
+	task.spawn(Strikes.Run, function(position: Vector3, normal: Vector3, water: boolean)
+		self.Struck:FireAll(position, normal, water)
+	end)
 
 	if Config.StartingArena then
 		self:SetArena(Config.StartingArena)

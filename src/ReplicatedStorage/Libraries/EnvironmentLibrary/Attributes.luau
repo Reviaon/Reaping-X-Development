@@ -11,4 +11,8 @@ return {
 	WeatherStart = "WeatherStart", --@ Server time the weather began, so every client fades it in from the same moment
 	WeatherEnd = "WeatherEnd", --@ Server time the weather is due to end
 	Weathered = "Weathered", --@ Status on a character under open sky in a weather with a `Body`, valued with that body effect
+	Trampled = "Trampled", --@ On a grass part: server time a running character last flattened it; clients flatten, darken and raise it again from this
+	WindSpeed = "WindSpeed", --@ On Workspace, written by each client: the wind's speed in studs a second, gusts included
+	WindPower = "WindPower", --@ On Workspace, written by each client: 0–1, how hard foliage should bend
+	WindDirection = "WindDirection", --@ On Workspace, written by each client: the wind's flat unit heading
 } :: Types.Attributes

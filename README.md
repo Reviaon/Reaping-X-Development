@@ -754,10 +754,11 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
     A zone that leaves one out keeps the arena's.
 - **Weather** (`EnvironmentLibrary/Weathers/<Name>`): a layer between the arena and the zone.
   - **A weather** has `Lighting` (a set under `Storage.Lighting` with one preset per time of day, stacked
-    over the arena's), `Sounds` (played on its own channel beside the arena's track), `Visuals`
+    over the arena's), `Sounds` (played on its own channel beside the arena's track), `Duck` (share of the
+    arena's ambience kept under that sound), `Visuals`
     (camera-following models, added to the arena's or zone's), `Effects` (client effects by name, each with
-    settings), `Body` (a body effect for anyone under open sky), `Times` and `Duration` (`{ min, max }`
-    seconds).
+    settings), `Body` (a body effect for anyone under open sky), `Sky` (clouds and wind it changes, below),
+    `Strikes` (lightning, below), `Times` and `Duration` (`{ min, max }` seconds).
   - **An arena's `Weather`** block: `Pool` (weights by weather), `Interval` (seconds between rolls),
     `Chance` (share of rolls that bring weather) and an optional `Start`. A roll never repeats the last
     weather while there's another to pick.
@@ -769,6 +770,16 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
     `World.Live` with nothing over its head (one ray up `ShelterReach` through the map) gets the
     `Weathered` status (`StatusService`, valued with the weather's `Body`). It outlasts the last open-sky
     check by `Linger`.
+  - **Strikes** (`EnvironmentService/Strikes`): while the weather has `Strikes` (`Every` `{ min, max }`
+    seconds, `Radius`, `Near`), the server picks a living character, aims between `Near` and `Radius`
+    studs from them, finds the ground with one ray down (`StrikeHeight`), and fires `Struck(position,
+    normal, water)` to every client, so everyone sees the same bolt. A second ray against `WaterTag` parts
+    (which don't collide) catches strikes on water. `EnvironmentService:Strike(around?)` throws one now.
+  - **Weather sounds:** a weather's `Sounds` loop on the `Weather` channel, from the `Weather` SoundLibrary
+    group (`Weather.Rain.Light` for Rain and Acid Rain, `Weather.Rain.Heavy` for the storm). While one
+    plays, the `Environment` SoundGroup (the arena's and zones' ambience) is tuned down to the weather's
+    `Duck` (Rain and Acid Rain 0.45, storm 0.3; `EnvironmentHandler.Config.Duck` 0.5 when unnamed) over
+    `SoundFade`, and back to 1 when it ends.
   - **Client** (`Controllers/System/WeatherHandler`): starts and stops the weather's effects, fading them
     over `Ramp`. `Bodies` puts the body effect's emitters on each limb of anyone with `Weathered`, within
     `Bodies.Range` of the camera.
@@ -788,23 +799,135 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
     - A kit's authored rates set the mix: drop kinds are picked by their `Rate`, and each splash emitter
       fires per drop at its rate over the drops' total.
     - **One Emit per emitter per frame:** every `Emit` in a frame comes out where its emitter ends up, so
-      drops and splashes each take one of `Slots` attachments. Each attachment has its own copies of the
-      kit's emitters. A splash with no slot left waits a frame.
+      each kit emitter gets its own pool of attachments (`Slots`), one copy of that emitter on each, sized
+      to its share of `Slots` drops a frame plus one. A drop whose pool is full waits a frame; so does a
+      splash with any piece's pool full.
+    - **Cost:** live emitters cost more than the particles on them. One shared slot carrying every kit
+      emitter made 24 × 15 = 360 emitters for the storm; per-emitter pools make 53 (Rain 44, Acid Rain
+      59).
     - Drops past `Near` that fall behind the camera (`GlobalFunctions.View`) cost no ray. The rate is
       scaled by `GlobalFunctions.Detail`.
+  - **`Lightning`** (draws the server's strikes): the kit folder `Storage.Particles.WeatherVFX.Lightning`
+    holds `LightningStrikeGround` (stood on the struck surface), `LightningStrikeWater` (used instead on
+    `Water`) and `Charge` (5 emitters, at the bolt's top). Each is played through ForgeVFX, which also plays
+    its sounds (the thunderclap, and the water splash), and its own lights flash for `LightTime`. `Copies`
+    of each are taken in turn.
+    - The bolt is `GlobalFunctions.LightningBolt` (ported from UFG): a cubic path from the sky to the
+      strike, drawn with pooled Neon cylinders (`OpenCache` / `CloseCache` per storm), plus `Branches`
+      forks that light as the stroke passes them. It comes down in `Strike`, throbs for `Hold`, then fades
+      over `Dissipate`. Segments scale with `Detail`.
+    - Each strike also flashes the screen (a `ColorCorrectionEffect` on the camera following the rig's
+      double-flash curve, weaker with distance to `FlashRange`), shakes the camera within `ShakeRange`
+      (ShakeLibrary `Lightning`).
   - **The weathers** (each kit's rate matches its authored rig's density over 45 studs):
 
     | Weather | Lighting set | Kit | Rate | Body | Also |
     |---|---|---|---|---|---|
     | `Rain` | `Rain` | `Rain` | 1180/s | `Wet` | |
-    | `Thunderstorm` | `Thunderstorm` | `Thunderstorm` | 1300/s | `Wet` | `ThunderstormGusts`, the sideways wind streaks |
+    | `Thunderstorm` | `Thunderstorm` | `Thunderstorm` | 1300/s | `Wet` | `ThunderstormGusts`, the sideways wind streaks; `Lightning`, a strike every 5–12 s within 30–160 studs of someone |
     | `AcidRain` | `Acid Rain` | `AcidRain` | 900/s | `AcidRain` | |
 
     The Forest rolls every 240 s at 25%, weighted Rain 2, Thunderstorm 1, AcidRain 1.
   - **Console:** `weather` says what's on, `weather <Rain|Thunderstorm|AcidRain> [seconds]` starts one,
-    and `weather clear` ends it. Test mode only.
+    `weather strike` throws a strike near someone (a weather with `Strikes` only), and `weather clear`
+    ends it. Test mode only.
+  - **Measured (Studio, storm, interleaved frame medians):** rain draws +0.65 ms (21.2 vs 20.5 ms with
+    its emitters parked, 10 rounds), down from +5.7 ms with the shared slots. CPU per frame:
+    `WeatherHandler` 0.55 ms (Rain 0.54, of it 0.28 in about 17 rays; idle `Lightning` 0.005), engine
+    `updateParticles` 0.36 ms. A strike lights up to 88 bolt parts for about 0.5 s.
   - **A new weather:** a module in `Weathers`, its lighting set, and any kit (`Drops`/`Splash`/`Fall`) or
     body effect (limb-named parts carrying emitters) under `Storage.Particles.WeatherVFX`.
+- **Sky** (`EnvironmentHandler/Sky`, client): Terrain clouds and one shared wind.
+  - **Data:** an arena's `Sky` has `Cover`, `Density`, `Color` and `Wind` (`Speed`, `Power`, `Direction`,
+    `Gust`, `Sway`). A weather's `Sky` changes only the keys it names, `Wind` key by key. Any key an arena
+    leaves out comes from `EnvironmentHandler.Config.Sky`.
+  - **Clouds:** the Terrain `Clouds` (made on the client if the place has none) tween to the composed sky
+    over `SkyFade` (8 s, slower than the lighting).
+  - **The wind contract:** every `WindStep` (0.1 s) each client writes
+    - `workspace.GlobalWind` (heading × speed), which grass, clouds and wind-driven particles follow;
+    - Workspace attributes `WindSpeed` (studs a second), `WindPower` (0–1, how hard foliage bends) and
+      `WindDirection` (a flat unit vector). These are UFG's WindShake names; `Sway` reads them.
+  - **Gusts:** speed and power wander by `Gust`, and the heading by `Sway` degrees. They're read from noise
+    at server time (wrapped at `WindWrap`, or the noise stops moving), so every client sees the same wind
+    with nothing sent. A change of sky blends the wind over the same `SkyFade`.
+  - No rain or weather emitter has `WindAffectsDrag`, so wind never moves a drop off its landing.
+  - **The skies:**
+
+    | | Cover | Density | Tint | Wind (speed / power / gust / sway) |
+    |---|---|---|---|---|
+    | `Forest` | 0.55 | 0.35 | white | 6 / 0.35 / 0.3 / 12° |
+    | `Rain` | 0.85 | 0.6 | grey | 10 / 0.5 / 0.35 / (12°) |
+    | `Thunderstorm` | 0.95 | 0.85 | dark grey | 24 / 0.9 / 0.6 / 30° |
+    | `AcidRain` | 0.9 | 0.7 | green | 8 / 0.45 / 0.3 / (12°) |
+
+  - **Measured:** storm clouds on against off, 15.8 vs 16.7 ms (no cost seen). The storm crossfade
+    takes the clouds from 0.55 / 0.35 to 0.95 / 0.85 and the wind from about 6 to 24 studs a second
+    (gusting to 34) in 8 s, and back on clearing.
+- **Sway** (`EnvironmentHandler/Sway`, client, on `GlobalFunctions.WindShake`): map parts carrying a sway
+  tag lean and flutter with the wind contract.
+  - **Tags** (CollectionService, on the map's parts; the Forest's are tagged in its ServerStorage master):
+    `WindTree` (tree `Leaf` parts and ferns, 14,021), `WindFoliage` (bushes and flowers, 1,833), `WindGrass`
+    (grass blades, 12,351). A new map sways by tagging its foliage the same way.
+  - **Classes** (`Config.Sway.Classes`, `WindTree` and `WindFoliage`): `Power` (lean per unit of
+    `WindPower`), `Speed` (on top of `WindSpeed` × `Sway.Speed`) and `Distance` (reach from the camera,
+    scaled by `Detail` down to `Sway.Least`). A class at `Distance` 0 isn't watched. Grass has its own
+    module (below).
+  - **`WindShake`** (boatbomber's, ported through UFG, MIT): parts are bucketed into 50-stud voxels, and
+    only buckets inside the camera's view out to the longest reach are visited. Each class in a bucket
+    updates on its own clock: every `Refresh` (1/30 s) at the camera, slower towards the edge of its reach.
+    A due bucket's parts lerp toward a noise lean about their `PivotOffset`, and all of them move in one
+    `BulkMoveTo`. A part leaving the map (streamed out, map cleared) goes back to where it started.
+  - The heading is only re-aimed when the wind turns more than `Sway.Turn` (3°), since re-aiming costs a
+    CFrame per part.
+  - **Measured (Forest, breeze, Studio, interleaved medians):**
+    - Moving a static part costs about 60 µs to render here, whatever its class.
+    - Grass through WindShake cost about 3 ms for ~50 blades a frame and looked jittery, so grass moved to
+      its own module (below).
+    - Trees and foliage as shipped: +0.65 ms as shed (Detail 0.25), +0.84 ms at full reach (22.7 against
+      23.4 / 23.6 ms).
+    - In the breeze, 35 of 39 parts in view moved, by up to 2.7°.
+    - Moving parts with `BulkMoveMode.FireNoEvents` was far dearer (45 against 22 ms), so `FireCFrameChanged`
+      stays.
+- **Grass** (`EnvironmentHandler/Grass`, client): the `WindGrass` tufts sway the way UFG's GrassLayer does.
+  - Every frame, each tuft within `Reach` (40 studs, scaled by `Detail` down to `Least`) of the character
+    leans about its bottom centre. Part of the lean (`Bias`) holds steady with the wind and the rest swings
+    on a sine wave, so grass bends with the wind rather than flapping about upright.
+  - The wind's `WindPower` and `WindSpeed` scale `Lean` and `Rate` from the breeze they're set for
+    (`CalmPower`, `CalmSpeed`), and the lean points along the gusting `WindDirection`.
+  - **The wave:** its phase rolls across the grass along the sky's steady heading (`Sky.Heading()`). On
+    the gusting heading, the Forest's distance from the origin turned each wobble into a jump.
+  - **Walking through:** tufts within `PushRadius` of the character's feet are pushed aside by up to
+    `PushLean`, then stand back up over `Return` seconds and hand back to the wind.
+  - The lean fades out over the last `Fade` studs of the reach, so tufts crossing it don't pop.
+  - **Cost control:**
+    - a tuft is only moved once its lean has changed by `Step` (0.25°), since each move is a render update;
+    - tufts are filed in `Cell` (16 stud) cells, so only the cells in reach are visited;
+    - shadows are off on tufts (`Shadows`).
+  - **Measured (dense Forest spot, breeze, interleaved medians):**
+    - **Motion:** 0–5.6° of lean, a mean change of 0.066° a frame, and 0.35° at most in one frame (it was
+      4.9° before the steady-heading fix).
+    - **Cost:** +0.81 ms at a reach of 25 (Detail 0.25), +1.56 ms at the full 40 (23.06 against 24.62 ms).
+      Shadows on added about 0.3 ms.
+    - **Push:** a tuft 3.6 studs from the character leant 23°.
+- **Trampled grass** (server `EnvironmentService/Trample`, client `EnvironmentHandler/Flatten`): grass a
+  player runs through is flattened and darkened, then stands back up. Tracks show who passed by.
+  - **Server:** every `TramplePoll` (0.1 s), each player's character in `World.Live` moving at
+    `TrampleSpeed` (18 studs a second) or more along the ground stamps every `TrampleTag` tuft within
+    `TrampleRadius` (4 studs) of its feet with the `Trampled` attribute, the server time. Sprinting (30)
+    tramples; walking (10) and crouching don't. A tuft is restamped at most every `TrampleRefresh` (2 s).
+  - **Why the server:** the stamp is an attribute on the tuft, so it streams in with the part. A tribute
+    who arrives later, or was out of range when it happened, still sees the trail, with nothing else sent.
+    `TramplePlayers` keeps mobs from trampling.
+  - **Client:** each stamped tuft is squashed from the top down onto the ground, to `Flat` (30%) of its
+    height. Its `SurfaceAppearance` tint is darkened to `Dark` (55%). The squash takes `FlatFall` (0.25 s),
+    holds for `FlatHold` (45 s), then rises back over `FlatRise` (20 s).
+    - A flattened tuft hardly sways (the wind's lean is scaled by what's left standing).
+    - It's resized only when its flatness changes by `FlatStep`.
+  - **Measured:**
+    - Sprinting 55 studs (30 studs a second) stamped 14 tufts; walking 23 studs stamped none.
+    - Flattened tufts stood at 1.9–2.7 studs against about 8.3, with their tint at 55%.
+    - At 56 s one was rising (4.4); by 67 s all were back to their own height and colour.
+    - The console was clean.
 - **Arenas and their maps:** `Forest` ("Forest Arena"), `Amphitheater` ("Capitol Amphitheater Arena") and
   `City` ("Abandoned City Arena"). Each one's lighting set has the same name as its map folder.
 - **Map chunks** (`MapService`, server):

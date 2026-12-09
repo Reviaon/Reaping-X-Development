@@ -13,6 +13,9 @@ local EnvironmentLibrary = require("@game/ReplicatedStorage/Libraries/Environmen
 local Ambience = require("@self/Ambience")
 local Config = require("@self/Config")
 local Presets = require("@self/Presets")
+local Sky = require("@self/Sky")
+local Sway = require("@self/Sway")
+local Grass = require("@self/Grass")
 local Visuals = require("@self/Visuals")
 local Zones = require("@self/Zones")
 
@@ -46,8 +49,12 @@ local function apply()
 	local visuals = if here and here.Visuals ~= nil then here.Visuals else arena.Visuals
 
 	Presets.Apply(sets, time)
+	Sky.Set(arena.Sky, if weather then weather.Sky else nil)
 	Ambience.Set("Arena", At(sounds, time))
-	Ambience.Set("Weather", if weather then At(weather.Sounds, time) else nil)
+	local rain = if weather then At(weather.Sounds, time) else nil
+
+	Ambience.Set("Weather", rain)
+	Ambience.Duck(if rain and weather then weather.Duck or Config.Duck else 1)
 	local shown = table.clone(At(visuals, time) or {})
 
 	for _, name in if weather then At(weather.Visuals, time) or {} else {} do
@@ -100,6 +107,9 @@ function EnvironmentHandler:Load()
 	end)
 
 	Zones.Follow()
+	task.spawn(Sky.Run)
+	Sway.Run()
+	Grass.Run()
 	queue()
 
 	while true do

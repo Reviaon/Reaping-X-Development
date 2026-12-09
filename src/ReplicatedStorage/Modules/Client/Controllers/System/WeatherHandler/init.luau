@@ -8,12 +8,13 @@ local EnvironmentLibrary = require("@game/ReplicatedStorage/Libraries/Environmen
 
 local Bodies = require("@self/Bodies")
 local Config = require("@self/Config")
+local Lightning = require("@self/Lightning")
 local Rain = require("@self/Rain")
 local Types = require("@self/Types")
 
 local Attributes = EnvironmentLibrary.Attributes
 
-local effects: { [string]: Types.Effect } = { Rain = Rain }
+local effects: { [string]: Types.Effect } = { Rain = Rain, Lightning = Lightning }
 local running: { [string]: Types.Running } = {}
 
 local function same(a: { [string]: any }, b: { [string]: any }): boolean
@@ -64,7 +65,9 @@ local function step(deltaTime: number)
 		local change = deltaTime / Config.Ramp
 
 		entry.Level = math.clamp(entry.Level + math.clamp(aim - entry.Level, -change, change), 0, 1)
+		debug.profilebegin(name)
 		entry.Effect.Step(deltaTime, entry.Level)
+		debug.profileend()
 
 		if not entry.Wanted and entry.Level <= 0 and entry.Effect.Idle() then
 			entry.Effect.Stop()

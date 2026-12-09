@@ -3,6 +3,9 @@ return {
 	Effects = { --@ Client effects by name, each with settings over its Config defaults
 		Rain = { Kit = "Rain", Rate = 1180, Radius = 45 }, --@ 1180 a second over 45 studs matches the authored rig's density
 	},
+	Sky = { Cover = 0.85, Density = 0.6, Color = Color3.fromRGB(190, 195, 205), Wind = { Speed = 10, Power = 0.5, Gust = 0.35 } }, --@ Grey overcast and a steadier breeze
+	Sounds = "Weather.Rain.Light", --@ Looped SoundLibrary path, played over the arena's track
+	Duck = 0.45, --@ Share of the arena's ambience volume kept while this weather's sound plays
 	Body = "Wet", --@ Body effect under `Storage.Particles.WeatherVFX.Bodies` shown on anyone under open sky
 	Duration = { 120, 210 }, --@ Seconds a rolled spell lasts, picked between these
 }

@@ -16,7 +16,7 @@ local function find(path: { string }): Instance?
 	return found
 end
 
-local function params(): RaycastParams
+function Exposure.Params(): RaycastParams
 	local include: { Instance } = { workspace.Terrain }
 	local map = find(Config.Shelter)
 
@@ -41,7 +41,7 @@ end
 
 local function sweep(body: string)
 	local live = find(Config.Live)
-	local rays = params()
+	local rays = Exposure.Params()
 	local Statuses = Jloader.GlobalFunctions.StatusService
 
 	for _, character in if live then live:GetChildren() else {} do
