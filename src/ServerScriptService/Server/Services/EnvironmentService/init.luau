@@ -4,14 +4,16 @@ local EnvironmentTypes = require("@game/ReplicatedStorage/Libraries/EnvironmentL
 
 local Config = require("@self/Config")
 local Exposure = require("@self/Exposure")
+local Habitat = require("@self/Habitat")
 local Strikes = require("@self/Strikes")
 local Trample = require("@self/Trample")
 local Weather = require("@self/Weather")
+local Wildlife = require("@self/Wildlife")
 
 local EnvironmentService = Jloader.CreateService({
 	Name = script.Name,
 	Signals = {
-		Remote = { "Struck" },
+		Remote = { "Struck", "WildlifeSync" },
 	},
 })
 
@@ -108,10 +110,23 @@ function EnvironmentService:Strike(around: Vector3?): boolean
 	end, around)
 end
 
+function EnvironmentService:InHabitat(point: Vector3): boolean
+	return Habitat.Inside(point)
+end
+
+function EnvironmentService:Wildlife(): { string }
+	return Wildlife.Active()
+end
+
+function EnvironmentService:Swarm(player: Player?, kind: string?): boolean
+	return Wildlife.Swarm(kind, player)
+end
+
 function EnvironmentService:Load()
 	Weather.Validate()
 	task.spawn(Exposure.Run)
 	task.spawn(Trample.Run)
+	Wildlife.Run(self.WildlifeSync)
 	task.spawn(Weather.Run, Config.WeatherPoll)
 	task.spawn(Strikes.Run, function(position: Vector3, normal: Vector3, water: boolean)
 		self.Struck:FireAll(position, normal, water)

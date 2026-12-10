@@ -18,4 +18,8 @@ return {
 	TramplePlayers = true, --@ Only players' characters flatten grass, not mobs
 	WaterTag = "Water", --@ CollectionService tag on water surfaces; strikes land on them though they don't collide, and play the water strike
 	StrikeHeight = 400, --@ Studs above a strike's target its ray starts; it searches twice that far down
+	MapRoot = { "World", "Map" }, --@ Under Workspace; where MapService builds the arena's map (an arena's `Habitat` zones are found in it)
+	MapLoaded = "Map", --@ Workspace attribute MapService sets to the map's name once it is fully built; nothing is let go before
+	WildlifePoll = 1, --@ Seconds between checks of which wildlife the arena, time of day and weather call for
+	WildlifeIgnore = { { "World", "Live" }, { "World", "Visuals" } }, --@ Under Workspace; what the wildlife's rays pass through
 } :: Types.Config

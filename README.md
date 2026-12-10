@@ -268,6 +268,18 @@ and `CameraHandler._influenceLevel`, since a client has exactly one camera.
 - **Sprint narrows the view:** `SprintComponent` holds `SPRINT_FOV` (-15°) through `CameraHandler:HoldFov("Sprint", …)` and lets go on stop or reset. `CameraHandler` writes `FieldOfView` every frame from its springs, so a tween on the camera would be overwritten.
 - **A new exclusive posture** is one more `Postures` entry naming its component, which takes `Activate(controller, fade?)` / `Deactivate(controller, fade?)`, plus its key in `MovementHandler`.
 
+### Crouch slide
+
+Pressing C while sprinting at speed slides instead of crouching (`@Components/SlideComponent`, ported from MythFall's slide and scaled down to read physical).
+
+- **Posture owns it:** `Posture/Config.Slide` turns a Sprint → Crouch handover into the `Slide` posture when `SlideComponent:CanActivate` passes (grounded, moving, ≥ `MinEntrySpeed`, off cooldown). While it runs it counts as the crouch, so letting go of Shift doesn't end it.
+- **Endings:** standing up (speed or time), a ledge or a jump while the movement keys are still held **carries the sprint on** (`Slide.CarryOn`), whether or not C or Shift is held. The crouch only takes over once the player stops moving, and a fresh C press can slide again. Letting go of C ends it into whatever is held. A wall, water or any `CancelOn` status ends it on the spot.
+- **Hand-back:** on standing up or letting go, the slide's speed eases into the walk or sprint over `BlendOut.Time` (0.25 s) instead of snapping to it.
+- **Motion:** a horizontal `@impulse_velocity` (priority 1, below the dive) set every frame. Friction is scaled by the floor material; slopes pull both ways; the movement keys steer slowly and brake when held against it. `IsSliding` zeroes the walk speed. The camera sinks `CameraDrop` (1.3 studs, `Humanoid.CameraOffset`) with the body and rises back as the clips blend out.
+- **Clips:** `SlideWindup` hands to `SlideLoop` as it ends (`Storage.Animations.Player.Movement`, Action2).
+- **Jump:** Space mid-slide or just after it settles back to sprint before the humanoid leaves the ground, so it's the plain sprint jump (`RunJumpComponent`, `sprintjump`), C held or not. Nothing extra is added.
+- **Tuning:** every number is in `SlideComponent/Config`.
+
 ---
 
 ## Adding a handler
@@ -729,6 +741,18 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
   the band to the `TimeOfDay` attribute when it changes and fires `EnvironmentService.TimeChanged`.
 - **Arenas** (`EnvironmentLibrary/Arenas/<Name>`): the lighting set, day length and start hour.
   `SetArena(name)` switches to an arena and restarts its clock. `Config.StartingArena` is the one a server opens in.
+  - **`Habitat`:** where wildlife and mobs may be let go. `Zones` names a folder in the map, and its parts are the
+    zones (blocks and wedges, read flat from above). `Margin` is how far a spot must keep inside them.
+    - **The Forest:** `ForestClockDisasterZones`, the twelve clock sectors, with a margin of 60. None of them touches
+      the centre, so the start area stays empty: nothing within about 520 studs of the platforms' centre
+      (-1032, -5442).
+    - **Before the map is fully built** (the `Map` attribute), nothing counts as inside. An arena without a
+      `Habitat` lets things go anywhere.
+    - **Checking a spot:** `EnvironmentService:InHabitat(point)`.
+    - **Butterflies:** they're only let go inside it, never sit on someone who walks out of it, and never swarm
+      anyone outside it. A swarm whose player runs out of it scatters.
+  - **`Mobs`:** mobs `MobSpawnService` keeps round the players inside the habitat (see "Mobs"). The Forest has
+    rabbits only, passive for now.
 - **Presets** (place-only): `ReplicatedStorage.Storage.Lighting.<Set>.<Time>`. Each is a folder of three:
   - `Lighting`: value objects named after Lighting's properties.
   - `InLighting`: effects matched by name to Lighting's children. Missing ones are cloned in.
@@ -1084,6 +1108,50 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
   `Main.Platforms.Platform`), and a folder in `Storage.Lighting` with one preset per time of day.
 - **A new zone:** add a module in `Zones`, a tagged part and any presets, sounds or VFX it names.
 - **A new time of day:** add a line in `Times` and a preset in every set.
+- **Swarms** (`EnvironmentLibrary/Swarms/<Name>`, client `EnvironmentHandler/Swarm`): living things flown round
+  the player, pooled on the client (`World.Visuals.Swarms`), nothing replicated. Rebuilt from UFG's
+  `DynamicNight` fireflies.
+  - **Where and when:** a layer's `Swarms` field, timed like `Visuals` (a zone's wins over the arena's). The
+    Forest has `Swarms = { Night = { "Fireflies" } }`, so fireflies come out at night in the Forest only (Jae).
+    A swarm with `ClearOnly` stays in under any weather.
+  - **Fireflies** (`Swarms/Fireflies`, asset `FireFly` under `Storage.Particles.EnvironmentVFX`, place-only):
+    - **Knots:** `Bunches` (5) of `BunchSize` (4–6) hung `SpawnNear`–`SpawnFar` (22–75 studs) out, over the
+      ground or a lake's surface. They fade in, drift on noise, and are re-hung past `RecallDistance` (110).
+    - **Passers-by:** `Travellers` (2) cross near the player and fade out.
+    - **Glow:** each one's light opens only while it pulses (`EmitInterval`, `EmitTime`, `EmitRange` 2.5);
+      the dust keeps `EmitIdle` of its brightness between pulses.
+    - **Scatter:** any player within `ScatterDistance` (7) pushes them aside, on every client, so walking
+      through a knot gives you away, like the grass. They settle back after.
+    - **Cost:** one room query per firefly at spawn (things you'd stand on only, so grass and leaves don't
+      block them), passers-by look ahead every 0.5 s, and every firefly is moved in one `BulkMoveTo`.
+      `Detail` scales the counts down to `Least`.
+  - **Measured** (Forest): none by day; at night 25 out, all visible, 2–9 glowing at once; rain sent them in,
+    clearing it brought them back, and day faded them out within 5 s.
+  - **A new swarm** is a module under `Swarms` (its own asset and numbers) and a name in a layer's `Swarms`.
+- **Wildlife** (`EnvironmentLibrary/Wildlife/<Name>`, server `EnvironmentService/Wildlife`, client `EnvironmentHandler/Wildlife`): small animated creatures, shared by everyone. Rebuilt from UFG's `WildlifeHandler`.
+  - **Server runs them:** which wildlife is out (from the arena, the time of day and the weather), where groups are let go, where each flies and sits, and the swarms. It sends only changes through `EnvironmentService.WildlifeSync`: let go, fly to, chase, sit, gone. A joining client asks for the full list once.
+  - **Clients draw them** (`World.Visuals.Wildlife`): each flies the same shared `EnvironmentLibrary.Flight` toward the same goals and seats, eases back onto the server's path when the two drift (`WildlifeSettle`, `WildlifeSnap`), and fades out past `Show` (160 studs). Measured gap to the server: about 1 stud, the size of the flutter.
+  - **Where and when:** a layer's `Wildlife` field, timed like `Swarms`. The Forest has `Wildlife = { Day = { "Butterflies" } }`. `ClearOnly` sends them away in any weather. Only the arena's field counts; a zone's `Wildlife` is ignored, since zones are per player.
+  - **Butterflies** (`Wildlife/Butterflies`): three species, `ButterflyOrchid` / `ButterflyMarigold` / `ButterflyKingfisher`. They're under `Storage.Models.Wildlife` (place-only) and share one rig, so `ButterflyFlying` and `ButterflyIdle` drive all three.
+    - **Groups:** let go 3–6 at a time (`Group`) round one spot, `Groups` (2) kept round each player, `Cap` (48) in the server. Spots are `SpawnNear`–`SpawnFar` (35–80 studs) from players, near map foliage by tag (`Anchors`: `WindFoliage` 3, `WindGrass` 2, `WindTree` 1), and at most `Anywhere` (10%) away from it. A group with nobody within `Recall` (120) is gone.
+    - **Flight:** they drift between spots within `Wander` of their group's spot, 1.5–5 studs over the ground (collidable ground only, so leaves and grass don't count), with a bob and weave.
+    - **Perching:** every 4–10 s one looks for a seat. In order of preference:
+      - a player's head or shoulder (25%);
+      - the side of a nearby trunk (`Wood`, 35%);
+      - the top of a nearby flower, bush, grass tuft or leaf;
+      - anything flat.
+    - **On a seat:** it never sits on the ground meshes (`Ground = { "Terrains" }`) and moves with whatever it sits on, landing included. It leaves after 4–12 s, or early if the seat moves faster than `Startle` (14 studs a second: walking keeps it, running doesn't) or someone else runs within `Shy`.
+    - **Swarm** (`Swarm`, the anomaly): every 90–240 s there's a 40% chance a cloud of 18–28 gathers 40–55 studs ahead of a random player among the foliage. It chases at 20 studs a second, faster than a walk and slower than a sprint. Each butterfly settles on a spot on the player's head, torso, arms or legs, beats its wings 2.2× faster, and nibbles.
+      - **Nibbling:** every second, 0.15 health per butterfly sitting, at most 3.
+      - **Fighting it:** moving faster than 24 studs a second shakes 20% of them off per think, and each swing knocks half off. Shaken ones come back after 1.5–3 s. Swimming (`IsSwimming`) ends it.
+      - **The end:** after 14–22 s, or night, weather, death or leaving, it scatters 30 studs and is gone after 4–7 s.
+      - **Testing:** `swarm [player]` in Konsole (test mode) sends one at once (`EnvironmentService:Swarm(player)`).
+  - **Measured** (Forest, by day, one player):
+    - **Everyday:** 8 out in two groups.
+    - **A swarm standing still:** 20–24 gathered, all settled within 3–4 s, and took 3 health a second, about 35 over a 14 s swarm.
+    - **Shaking and swatting:** at 35 studs a second all 20 came off within 1.5 s and were back within about 2–3 s of stopping; one swing knocked 9 of 20 off.
+    - **Night:** cleared the groups within 1.5 s.
+  - **A new creature** is a module under `Wildlife` (models, clips, numbers) and a name in a layer's `Wildlife`.
 - **Overlays** (`EnvironmentLibrary/Overlays/<Name>`, `EnvironmentHandler:Overlay(key, name?)`): a layer laid
   over arena, weather and zone while something holds it.
   - **Fields:** `Lighting` (a `Storage.Lighting` set, applied last), `Sounds` (one looped SoundLibrary path),
@@ -1316,7 +1384,7 @@ A new module goes in the folder for what it is *about*. A system with several fi
 | `Inspect/` | Read-only debugging. `Sections/<Name>` each give a one-line `Brief` (for the overhead) and a multi-line `Report` (for the console): `State`, `Threat`, `Sight`, `Path`, `Team`. `Verbs/<Name>` act on the selection: `Reselect` (drop the threat focus and dwell, rebalance the pack, re-decide), `Calm` (clear threat), `Stats` (state counts, step cost, path queue, sight rays per second), `Zones` (each spawn zone's status). A new section or verb is a new module; `Inspect/Config` sets the radius, report order and overhead rows. Sections read through each system's own describe hooks (`Threat.Dump`, `Path.Describe`, `Team:Describe`, which asks every `Team/` part with a `Describe`). The state machine writes `MobState` on every transition; while `debug` is on, each think publishes the brief to the `DebugOverhead` attribute, only when it changes. |
 | `Body/Spacing.luau` | Body-shaped separation between all mobs, via a per-frame spatial grid. |
 | `Body/Healing.luau` | Slow healing at home: only with no prey, no return or search, and nothing hurting it for `healing.delay` seconds. A full heal lets it rally again. |
-| `MobSpawnService/` | Zones (Parts tagged `MobZone`) spawn **a whole group at once**, never one mob at a time. Group size comes from the mob's `spawn.group` (rolled per wave; the zone's `Cap` attribute clamps it). A zone refills only once it is empty: after `spawn.respawn` seconds from the last kill (the zone's `Respawn` attribute overrides), or right away if the group was despawned for being abandoned. `Placement` picks one anchor and lands the rest within `spawn.spread`. Each spot must be walkable ground (`MaxSlope`, no water), have a clear body-sized box (`ClearanceMargin`), sit `MinPlayerDistance` from every player, and be out of every player's sight within `ConcealRange`. Parts at least 95% transparent don't count as cover (`Obstacles.Sightline`, which wolf sight uses too). A group that doesn't fit its minimum waits `RetryDelay`. Every member's `Home` is the anchor. `Budget` fills the zones nearest a player first, under `GlobalCap`. `Population` despawns mobs left `DespawnRange` from every player for `DespawnGrace`. `ai zones` prints each zone's status. |
+| `MobSpawnService/` | Zones (Parts tagged `MobZone`) spawn **a whole group at once**, never one mob at a time. Group size comes from the mob's `spawn.group` (rolled per wave; the zone's `Cap` attribute clamps it). A zone refills only once it is empty: after `spawn.respawn` seconds from the last kill (the zone's `Respawn` attribute overrides), or right away if the group was despawned for being abandoned. `Placement` picks one anchor and lands the rest within `spawn.spread`. Each spot must be walkable ground (`MaxSlope`, no water), have a clear body-sized box (`ClearanceMargin`), sit `MinPlayerDistance` from every player, and be out of every player's sight within `ConcealRange`. Parts at least 95% transparent don't count as cover (`Obstacles.Sightline`, which wolf sight uses too). A group that doesn't fit its minimum waits `RetryDelay`. Every member's `Home` is the anchor. `Budget` fills the zones nearest a player first, under `GlobalCap`. `Population` despawns mobs left `DespawnRange` from every player for `DespawnGrace`. `ai zones` prints each zone's status. **Arena mobs** (`Arena.luau`): the current arena's `Mobs` (`EnvironmentLibrary/Arenas`), per MobLibrary name, keep `Near` groups within reach of every player and `Most` in the whole arena, one group per `Every` seconds. Spots are `Range` studs from a player, inside the arena's `Habitat` (so never in the Forest's start area), and pass the same `Placement` checks. They share `GlobalCap` with the zones, which fill first, and despawn like them. A new arena despawns the old one's. `ai zones` lists them too. |
 | `Core/Scheduler.luau` / `Core/Telemetry.luau` | Distance tiers for brain rate and animation culling; a cost readout on `JLoader.Services.MobService` attributes. |
 
 What keeps a mob aggressive (all in `Defaults`): it chases where you are *going* (`chase_lead`), bursts

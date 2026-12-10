@@ -2,7 +2,6 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 
 local Obstacles = require("../MobService/World/Obstacles")
-local Zone = require("./Zone")
 
 local Placement = {}
 
@@ -118,14 +117,18 @@ local function usable(point: Vector3, yaw: number, body, query, settings): (bool
 	return hidden(point, body, query, settings)
 end
 
-function Placement.Group(zone, body, count: number, spread: number, settings)
+function Placement.Group(pick: () -> Vector3?, depth: number, body, count: number, spread: number, settings)
 	local query = queries(settings)
-	local depth = zone.Part.Size.Y + settings.GroundProbe
 	local reason = "no attempts"
 
 	for _ = 1, settings.SpawnAttempts do
 		local yaw = random:NextNumber(0, math.pi * 2)
-		local anchor, why = ground(Zone.RandomTop(zone), depth, query, settings)
+		local start = pick()
+		local anchor, why = nil, "outside the habitat"
+
+		if start then
+			anchor, why = ground(start, depth, query, settings)
+		end
 
 		if anchor then
 			local ok

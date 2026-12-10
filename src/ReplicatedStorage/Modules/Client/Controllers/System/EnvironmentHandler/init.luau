@@ -16,7 +16,9 @@ local Presets = require("@self/Presets")
 local Sky = require("@self/Sky")
 local Sway = require("@self/Sway")
 local Grass = require("@self/Grass")
+local Swarm = require("@self/Swarm")
 local Visuals = require("@self/Visuals")
+local Wildlife = require("@self/Wildlife")
 local Zones = require("@self/Zones")
 
 local DayClock = Jloader.GlobalFunctions.DayClock
@@ -74,7 +76,11 @@ local function apply()
 
 	local arena = EnvironmentLibrary.Arena(workspace:GetAttribute(Attributes.Arena))
 	local time = workspace:GetAttribute(Attributes.Time)
-	if not arena or type(time) ~= "string" then return end
+
+	if not arena or type(time) ~= "string" then
+		Swarm.Set({}, false)
+		return
+	end
 
 	local here = EnvironmentLibrary.Zone(zone)
 	local weather = EnvironmentLibrary.Weather(workspace:GetAttribute(Attributes.Weather))
@@ -92,6 +98,7 @@ local function apply()
 
 	local sounds = if here and here.Sounds ~= nil then here.Sounds else arena.Sounds
 	local visuals = if here and here.Visuals ~= nil then here.Visuals else arena.Visuals
+	local swarms = if here and here.Swarms ~= nil then here.Swarms else arena.Swarms
 	local over = overlayFade
 	overlayFade = nil
 
@@ -109,6 +116,7 @@ local function apply()
 	end
 
 	Visuals.Set(shown)
+	Swarm.Set(At(swarms, time) or {}, weather ~= nil)
 end
 
 local function queue()
@@ -131,6 +139,14 @@ local function position(): Vector3?
 	return camera and camera.CFrame.Position
 end
 
+function EnvironmentHandler:Swarms(): { string }
+	return Swarm.Active()
+end
+
+function EnvironmentHandler:Wildlife(): { string }
+	return Wildlife.Active()
+end
+
 function EnvironmentHandler:Zone(): string?
 	return zone
 end
@@ -146,6 +162,8 @@ function EnvironmentHandler:Overlay(key: string, name: string?)
 end
 
 function EnvironmentHandler:Load()
+	Wildlife.Start()
+
 	workspace:GetAttributeChangedSignal(Attributes.Arena):Connect(queue)
 	workspace:GetAttributeChangedSignal(Attributes.Time):Connect(queue)
 	workspace:GetAttributeChangedSignal(Attributes.Weather):Connect(queue)

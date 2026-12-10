@@ -1,10 +1,12 @@
 local Attributes = require("@self/Attributes")
+local Flight = require("@self/Flight")
 local Times = require("@self/Times")
 local Trample = require("@self/Trample")
 local Types = require("@self/Types")
 
 local EnvironmentLibrary = {
 	Attributes = Attributes,
+	Flight = Flight,
 	Times = Times,
 	Trample = Trample,
 }
@@ -69,6 +71,14 @@ end
 
 function EnvironmentLibrary.Overlay(name: string?): Types.Overlay?
 	return entry("Overlays", name)
+end
+
+function EnvironmentLibrary.Swarm(name: string?): Types.Swarm?
+	return entry("Swarms", name)
+end
+
+function EnvironmentLibrary.Wildlife(name: string?): Types.Wildlife?
+	return entry("Wildlife", name)
 end
 
 function EnvironmentLibrary.Weathers(): { string }

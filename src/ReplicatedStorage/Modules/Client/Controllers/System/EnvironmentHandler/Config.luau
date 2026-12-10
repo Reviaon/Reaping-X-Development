@@ -76,6 +76,11 @@ return {
 	Duck = 0.5, --@ Share of that group's volume kept under a weather sound when the weather names no `Duck`
 
 	Visuals = { "Storage", "Particles", "EnvironmentVFX" }, --@ Under ReplicatedStorage; ambient VFX models named in `Visuals`
+	WildlifeFolder = "Wildlife", --@ Client folder under `VisualsFolder` where each client draws the server's wildlife; the server sends only where they fly and sit
+	WildlifeSettle = 4, --@ How quickly a butterfly eases back onto the server's path when the two drift apart
+	WildlifeSnap = 8, --@ Studs apart past which it jumps straight there instead
+	WildlifeModels = { "Storage", "Models", "Wildlife" }, --@ Under ReplicatedStorage; the templates a `Wildlife` module's `Models` names
+	SwarmFolder = "Swarms", --@ Client folder under `VisualsFolder` the swarms' pooled parts live in; nothing is replicated
 	VisualsFolder = { "World", "Visuals" }, --@ Under Workspace; where live ambient VFX are kept
 	VisualLinger = 4, --@ Seconds a switched-off VFX stays for its particles to die out
 

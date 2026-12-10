@@ -880,6 +880,27 @@ function Implementations.weatherServer(context)
 	return context.reply(("weather %s; weathers: %s"):format(EnvironmentService:Weather() or "clear", table.concat(EnvironmentService:Weathers(), ", ")))
 end
 
+function Implementations.swarmServer(context)
+	local EnvironmentService = Jloader.GetService("EnvironmentService")
+	local word = argumentsOf(context)[1]
+
+	if not Jloader.GetService("TestService"):Enabled() then
+		return context.err("test-mode-off", "starting a swarm needs test mode ('testmode on')")
+	end
+
+	local target = if word and string.lower(word) ~= "me" then playerNamed(word) else playerOf(context.entity)
+
+	if not target then
+		return context.err("bad-argument", ("no player '%s'"):format(tostring(word)))
+	end
+
+	if not EnvironmentService:Swarm(target) then
+		return context.err("swarm-failed", ("no swarm on %s: butterflies aren't out (Forest, day, clear sky), they aren't among foliage, one is already on them, or there was no ground to gather on"):format(target.Name))
+	end
+
+	return context.reply(("a swarm is gathering on %s"):format(target.Name))
+end
+
 function Implementations.testModeServer(context)
 	local TestService = Jloader.GetService("TestService")
 	local word = argumentsOf(context)[1]
@@ -1314,6 +1335,21 @@ function KonsoleService:Init()
 				type = "string",
 				required = false,
 				suggestions = { "on", "off", "toggle" },
+			},
+		},
+	})
+
+	Konsole.define({
+		name = "swarm",
+		rank = settings.CommandRank,
+		aliases = { "butterflies" },
+		description = "Sends a butterfly swarm at a player (you, else the one named); it gathers ahead of them, settles on them and nibbles. Needs test mode, the Forest by day and a clear sky.",
+		server = "swarmServer",
+		args = {
+			{
+				name = "player",
+				type = "string",
+				required = false,
 			},
 		},
 	})

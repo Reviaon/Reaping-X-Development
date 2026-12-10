@@ -1,3 +1,5 @@
+local EnvironmentTypes = require("@game/ReplicatedStorage/Libraries/EnvironmentLibrary/Types")
+
 export type Wind = {
 	Speed: number,
 	Power: number,
@@ -107,6 +109,11 @@ export type Config = {
 	Duck: number,
 	Visuals: { string },
 	VisualsFolder: { string },
+	SwarmFolder: string,
+	WildlifeFolder: string,
+	WildlifeModels: { string },
+	WildlifeSettle: number,
+	WildlifeSnap: number,
 	VisualLinger: number,
 	Properties: { [string]: { string } },
 }
@@ -116,6 +123,71 @@ export type Volume = {
 	Zone: string,
 	Priority: number,
 	Size: number,
+}
+
+export type FlyRecord = {
+	Lights: { { Light: Light, Brightness: number } },
+	Emitters: { { Emitter: ParticleEmitter, Rate: number, Brightness: number } },
+	Trails: { { Trail: Trail, Enabled: boolean } },
+	Transparency: number,
+}
+
+export type Fly = {
+	Part: BasePart,
+	Anchor: Vector3,
+	Push: Vector3,
+	Seed: number,
+	EmitIn: number,
+	Glow: number?,
+}
+
+export type Bunch = {
+	Center: Vector3,
+	Alpha: number,
+	Leaving: boolean,
+	Flies: { Fly },
+}
+
+export type Traveller = Fly & {
+	At: Vector3,
+	Heading: Vector3,
+	Speed: number,
+	Life: number,
+	Age: number,
+	Alpha: number,
+	CheckIn: number,
+}
+
+export type Flock = {
+	Name: string,
+	Def: any,
+	Template: BasePart,
+	Folder: Folder,
+	Running: boolean,
+	Bunches: { Bunch },
+	Travellers: { Traveller },
+	Records: { [BasePart]: FlyRecord },
+	Cache: { BasePart },
+	Rng: Random,
+}
+
+export type Critter = {
+	Id: number,
+	Kind: string,
+	Def: EnvironmentTypes.Wildlife,
+	Model: Model,
+	Root: BasePart,
+	Body: EnvironmentTypes.Body,
+	Parts: { [BasePart]: number },
+	Tracks: { [string]: AnimationTrack },
+	Playing: string?,
+	Speed: number,
+	ClipSpeed: number,
+	Frenzy: boolean,
+	Drift: Vector3,
+	Alpha: number,
+	Shown: number,
+	Leaving: boolean,
 }
 
 return {}

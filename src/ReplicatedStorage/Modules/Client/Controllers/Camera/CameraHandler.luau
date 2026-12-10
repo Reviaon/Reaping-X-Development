@@ -547,6 +547,7 @@ function CameraHandler:UpdateOrigin(DeltaTime, controller)
 		and (
 			status:CheckStatuses(Character, { IsAttacking = true })
 			or status:CheckStatuses(Character, { IsCrouching = true })
+			or status:CheckStatuses(Character, { IsSliding = true })
 			or status:CheckStatuses(Character, { DiveDirection = "S" })
 		)
 

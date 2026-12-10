@@ -3,6 +3,7 @@ local CollectionService = game:GetService("CollectionService")
 local Jloader = require("@game/ReplicatedStorage/JLoader")
 
 local Rig = require("./MobService/Body/Rig")
+local Arena = require("@self/Arena")
 local Zone = require("@self/Zone")
 local Placement = require("@self/Placement")
 local Population = require("@self/Population")
@@ -24,6 +25,7 @@ MobSpawnService.Settings = {
 	SpawnAttempts = 6, --@ Random anchor points tried per group before the zone waits RetryDelay
 	RetryDelay = 2, --@ Seconds a zone waits after finding no usable spot
 	GroundProbe = 200, --@ Studs below a zone's top the ground raycast searches
+	ArenaRayHeight = 120, --@ Studs above a player an arena spot's ground raycast starts (it searches `GroundProbe` below that player too)
 }
 
 local MobService = nil
@@ -87,7 +89,11 @@ local function refill(zone, room: number, now: number): number
 		return 0
 	end
 
-	local group, why = Placement.Group(zone, bodyOf(kind), count, spawning.Spread, settings)
+	local pick = function()
+		return Zone.RandomTop(zone)
+	end
+
+	local group, why = Placement.Group(pick, zone.Part.Size.Y + settings.GroundProbe, bodyOf(kind), count, spawning.Spread, settings)
 
 	if group and #group.Points < math.min(spawning.Min, count) then
 		why = `room for only {#group.Points}`
@@ -140,6 +146,12 @@ local function pass(now: number)
 			warn(`[MobSpawnService] Zone {zone.Part:GetFullName()} failed to spawn:\n{result}`)
 		end
 	end
+
+	local ran, result = xpcall(Arena.Pass, debug.traceback, MobService, settings, room, now, bodyOf)
+
+	if not ran then
+		warn(`[MobSpawnService] The arena's mobs failed to spawn:\n{result}`)
+	end
 end
 
 local function addZone(part: Instance)
@@ -168,6 +180,10 @@ function MobSpawnService:Describe(): { string }
 
 	for part, zone in Zones do
 		table.insert(lines, `{part.Name} ({tostring(part:GetAttribute("Mob"))}): {zone.Status}`)
+	end
+
+	for _, line in Arena.Describe() do
+		table.insert(lines, line)
 	end
 
 	return lines

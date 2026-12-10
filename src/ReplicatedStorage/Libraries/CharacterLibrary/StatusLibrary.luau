@@ -65,6 +65,11 @@ return{
 			Priority = 4;
 		};
 
+		IsSliding = { --@ Held by SlideComponent; its LinearVelocity moves the body, so the humanoid walks nowhere
+			WalkSpeed = 0,
+			Priority = 4;
+		};
+
 		IsBlocking = {
 			WalkSpeed = 8,
 			JumpPower = 0,
