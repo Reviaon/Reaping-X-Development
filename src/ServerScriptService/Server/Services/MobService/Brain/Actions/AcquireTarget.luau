@@ -1,3 +1,4 @@
+local Bounds = require("../../World/Bounds")
 local Perception = require("../../Senses/Perception")
 local Sight = require("../../Senses/Sight")
 
@@ -44,7 +45,7 @@ local function search(mob, lost: Model)
 	if not settings or not Perception.IsValidTarget(lost) then return end
 
 	local _, position = Sight.LastSeen(mob, lost)
-	if not position then return end
+	if not position or Bounds.OffLimits(position) then return end
 
 	mob.Blackboard.Search = { Target = lost, Position = position, Until = os.clock() + settings.time }
 end
@@ -58,6 +59,11 @@ return function(mob, args)
 		elseif team then packTarget(mob, team, lose, detect)
 		else soloTarget(mob, lose, detect)
 	local blackboard = mob.Blackboard
+	local root = Perception.RootOf(target)
+
+	if root and Bounds.OffLimits(root.Position) then
+		target = nil
+	end
 
 	mob:SetTarget(target)
 

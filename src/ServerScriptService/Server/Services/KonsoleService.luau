@@ -821,12 +821,13 @@ function Implementations.mapServer(context)
 
 		local arena = EnvironmentService:ArenaOf(name)
 		local problem = arena and arena.Map and MapService:Problem(arena.Map)
+		local kept = arena ~= nil and arena.Map ~= nil and MapService:Has(arena.Map)
 
 		if problem or not EnvironmentService:SetArena(name) then
 			return context.err("map-not-ready", problem or ("'%s' could not be started"):format(name))
 		end
 
-		return context.reply(("building %s"):format(name))
+		return context.reply((if kept then "%s is already up; players moved to its platforms" else "building %s"):format(name))
 	end
 
 	return context.reply(("arena %s, map %s; arenas: %s"):format(EnvironmentService:Arena() or "none",

@@ -4,6 +4,7 @@ return {
 	Life = 3, --@ Seconds before the copy is taken away
 	EmitAttribute = "EmitCount", --@ Burst per emitter, authored on it
 	EmitCount = 1,
+	Size = NumberRange.new(0.1, 1), --@ Least and most a sender's `Size` may scale the spray (sizes, speeds and bursts); a sender's `Pitch` sets the sound's speed. A body's splash sends neither, so it plays at 1
 	Skip = { --@ The kit's flat 3D ripples, left out now that the Entry sheet draws the ring on the water
 		["Water Surface Ripple"] = true,
 		Emit1 = true,

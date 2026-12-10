@@ -17,7 +17,12 @@ local function lineFor(state, style: string)
 			state.lineParams = ProjectileService.Params(state.lineShot)
 		end,
 		cast = function(from: number, to: number)
-			return ProjectileService.Cast(state.lineShot, from, to, state.lineParams)
+			local result, at = ProjectileService.Cast(state.lineShot, from, to, state.lineParams)
+			local entry, entered = ProjectileService.Entry(state.lineShot, from, at)
+
+			if entry then return entry, entered end
+
+			return result, at
 		end,
 	}
 

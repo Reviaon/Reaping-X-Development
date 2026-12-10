@@ -99,6 +99,22 @@ local function pickFrom(lists: { { BasePart } }, total: number, rng: Random): Ba
 	return nil
 end
 
+function Anchors.Any(def: any, origin: Vector3, radius: number): boolean
+	for tag in def.Anchors do
+		local lists = near(watch(tag, def.AnchorCell), origin, radius)
+
+		for _, list in lists do
+			for _, part in list do
+				local offset = part.Position - origin
+
+				if Vector3.new(offset.X, 0, offset.Z).Magnitude <= radius then return true end
+			end
+		end
+	end
+
+	return false
+end
+
 function Anchors.Pick(def: any, rng: Random, origin: Vector3, radius: number): BasePart?
 	local choices = {}
 	local weight = 0

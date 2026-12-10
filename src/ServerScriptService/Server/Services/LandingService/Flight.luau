@@ -23,13 +23,16 @@ local function ignored(): { Instance }
 	return list
 end
 
-function Flight.Find(shot: Types.Shot): (RaycastResult?, number)
+function Flight.Find(shot: Types.Shot): (RaycastResult?, number, Vector3?)
 	local params = ProjectileService.Params(shot, ignored())
 	local floor = workspace.FallenPartsDestroyHeight
 	local t = 0
 
 	while t < Config.MaxFlight and ProjectileService.PathAt(shot, t).Y > floor do
 		local result, at = ProjectileService.Cast(shot, t, t + Config.Step, params)
+		local entry, entered = ProjectileService.Entry(shot, t, at)
+
+		if entry then return nil, entered, entry.Position end
 		if result then return result, at end
 
 		t += Config.Step

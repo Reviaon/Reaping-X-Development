@@ -32,6 +32,18 @@ local function ripple(position: Vector3, scale: number?, kind: string?)
 	Jloader.GlobalFunctions.Ripples.Emit(chosen, position, nil, { Scale = size })
 end
 
+local function shrink(emitter: ParticleEmitter, size: number)
+	local keys = {}
+
+	for _, key in emitter.Size.Keypoints do
+		table.insert(keys, NumberSequenceKeypoint.new(key.Time, key.Value * size, key.Envelope * size))
+	end
+
+	emitter.Size = NumberSequence.new(keys)
+	emitter.Speed = NumberRange.new(emitter.Speed.Min * size, emitter.Speed.Max * size)
+	emitter.Acceleration *= size
+end
+
 return function(info)
 	local position = if type(info) == "table" then info.Position else nil
 	if typeof(position) ~= "Vector3" then return end
@@ -39,6 +51,8 @@ return function(info)
 	ripple(position, if type(info.Scale) == "number" then info.Scale else nil, if type(info.Ripple) == "string" then info.Ripple else nil)
 
 	local volume = if type(info.Volume) == "number" then info.Volume else 1
+	local pitch = if type(info.Pitch) == "number" then info.Pitch else 1
+	local size = math.clamp(if type(info.Size) == "number" then info.Size else 1, Config.Size.Min, Config.Size.Max)
 
 	local set = fetch()
 	if not set then return end
@@ -50,10 +64,17 @@ return function(info)
 	for _, descendant in attachment:GetDescendants() do
 		if descendant:IsA("ParticleEmitter") then
 			if not Config.Skip[descendant.Name] then
-				descendant:Emit(tonumber(descendant:GetAttribute(Config.EmitAttribute)) or Config.EmitCount)
+				local count = tonumber(descendant:GetAttribute(Config.EmitAttribute)) or Config.EmitCount
+
+				if size ~= 1 then
+					shrink(descendant, size)
+				end
+
+				descendant:Emit(math.max(math.round(count * size), 1))
 			end
 		elseif descendant:IsA("Sound") then
 			descendant.Volume *= volume
+			descendant.PlaybackSpeed *= pitch
 			descendant:Play()
 		end
 	end

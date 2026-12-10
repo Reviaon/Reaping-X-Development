@@ -1,20 +1,69 @@
+local RABBITS = {
+	Near = 2, --@ Groups kept within reach of each player (the group size is the mob's own `spawn.group`)
+	Most = 12, --@ Groups in the whole arena
+	Range = NumberRange.new(70, 180), --@ Studs from a player a group is let go, out of their sight
+	Every = 2, --@ Seconds between groups let go
+	Cover = { --@ Let go hidden in cover, with home out in the open, so they hop out of it
+		Tags = { WindGrass = 3, WindFoliage = 1 }, --@ CollectionService tags on the map that count as cover, by weight
+		Share = 0.8, --@ Share of groups let go in cover; the rest anywhere
+		Spread = 3, --@ Studs from a cover part the group's spot may be (from the edge, for water)
+		Out = NumberRange.new(26, 40), --@ Studs from the cover their home is; past `wander_radius` (22), so they set off for it at once; leave out to keep home where they're let go
+		Open = 8, --@ Studs of no cover round a home for it to count as open; goes with `Out`
+	},
+}
+
+local FROGS = {
+	Near = 1, --@ One group (1–2 frogs) within reach of each player
+	Most = 6, --@ Groups in the whole arena
+	Range = NumberRange.new(70, 180), --@ Studs from a player a group is let go, out of their sight
+	Every = 6, --@ Seconds between groups let go
+	Cover = { --@ Let go by water first, else in grass or bushes; home is where they're let go
+		Tags = { Water = 4, WindGrass = 1, WindFoliage = 1 }, --@ CollectionService tags they're let go near, by weight; with no water in reach they go to grass
+		Share = 0.85, --@ Share of groups let go near these; the rest anywhere
+		Spread = 6, --@ Studs out from the water's edge, or from a grass or bush part
+	},
+}
+
+local SNAKES = {
+	Near = 2, --@ Snakes kept within reach of each player; each lies alone (`spawn.group` 1)
+	Most = 10, --@ Snakes in the whole arena
+	Range = NumberRange.new(60, 180), --@ Studs from a player one is let go, out of their sight
+	Every = 5, --@ Seconds between snakes let go
+	Cover = { --@ Let go lying in the grass, throughout it; home is where they're let go, so they keep to it
+		Tags = { WindGrass = 1 }, --@ CollectionService tags they're let go in
+		Share = 1, --@ Share let go in the grass; the rest anywhere
+		Spread = 2, --@ Studs from a grass part
+	},
+}
+
+local WOLVES = {
+	Near = 1, --@ One pack within reach of each player
+	Most = 4, --@ Packs in the whole arena
+	Range = NumberRange.new(120, 220), --@ Further out, so a pack finds you rather than appearing on you
+	Every = 20, --@ Seconds between packs let go
+}
+
+local WOLVES_BY_DAY = {
+	Near = 1, --@ One pack within reach of each player
+	Most = 2, --@ Packs in the whole arena; fewer than at night
+	Range = NumberRange.new(120, 220), --@ Further out, so a pack finds you rather than appearing on you
+	Every = 45, --@ Seconds between packs let go
+}
+
 return {
 	Map = "Forest Arena", --@ Map folder under `ServerStorage.Maps.Arenas`, built in chunks
 	Lighting = "Forest Arena", --@ Folder under `Storage.Lighting`; one preset per time of day
 	Sounds = "Environment.Arenas.Forest", --@ Looped SoundLibrary path for the arena: OST and ambience in one track
 	Swarms = { Night = { "Fireflies" } }, --@ `Swarms` modules flown round the player, by time of day: fireflies come out at night only
 	Wildlife = { Day = { "Butterflies" } }, --@ `Wildlife` modules flown round the players, by time of day: butterflies by day only
-	Habitat = { --@ Where wildlife and mobs may be let go: inside the map's disaster zones, so the start area at the centre, which none of them touch, stays empty
+	Habitat = { --@ Where wildlife and mobs may be: inside the map's disaster zones, so the start area at the centre, which none of them touch, stays empty
 		Zones = "ForestClockDisasterZones", --@ Folder in the map whose parts are the zones (the twelve clock sectors)
-		Margin = 60, --@ Studs a spot must keep inside the zones, so nothing wanders or flees into the start area
+		Margin = 60, --@ Studs a spot must keep inside the zones to let anything go there, so nothing wanders or flees into the start area
+		Keep = 20, --@ Studs outside the start area's edge mobs stop at: a hunter gives up on anyone past it and turns back, and none follows anyone in
 	},
-	Mobs = { --@ Mobs kept round the players, by MobLibrary name; passive ones only for now
-		Rabbit = {
-			Near = 2, --@ Groups kept within reach of each player (the group size is the rabbit's own `spawn.group`)
-			Most = 12, --@ Groups in the whole arena
-			Range = NumberRange.new(70, 180), --@ Studs from a player a group is let go, out of their sight
-			Every = 2, --@ Seconds between groups let go
-		},
+	Mobs = { --@ Mobs kept round the players, by time of day, then MobLibrary name
+		Day = { Rabbit = RABBITS, Frog = FROGS, Snake = SNAKES, Wolf = WOLVES_BY_DAY },
+		Night = { Rabbit = RABBITS, Snake = SNAKES, Wolf = WOLVES },
 	},
 	DayLength = 960, --@ Real seconds for a whole day
 	StartHour = 8, --@ Hour the clock reads when this arena starts

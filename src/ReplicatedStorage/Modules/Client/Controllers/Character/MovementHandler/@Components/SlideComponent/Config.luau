@@ -3,15 +3,15 @@ return {
 	Source = "Slide", --@ NoRotate source and FOV hold key
 
 	MinEntrySpeed = 24, --@ Flat studs/s the run needs to drop into a slide; slower, the crouch key just crouches
-	EntryBoost = 2, --@ Studs/s the drop adds on top of the run
-	MaxSpeed = 40, --@ Studs/s cap, downhill included
+	EntryBoost = 8, --@ Studs/s the drop adds on top of the run; a 35 studs/s sprint drops in at 43
+	MaxSpeed = 50, --@ Studs/s cap, downhill included
 
-	Friction = 24, --@ Studs/s² lost on flat ground, times the floor's material share
-	GravityScale = 0.3, --@ Share of world gravity that pulls the slide along a slope, both ways
-	EndSpeed = 13, --@ Studs/s the slide stands up below
+	Friction = 17, --@ Studs/s² lost on flat ground, times the floor's material share; from a 35 studs/s sprint on flat grass 1.9 s and 50 studs (was 1.0 s and 25)
+	GravityScale = 0.4, --@ Share of world gravity that pulls the slide along a slope, both ways
+	EndSpeed = 11, --@ Studs/s the slide stands up below
 	MinTime = 0.4, --@ Seconds before it may stand up on speed
-	MaxTime = 1.4, --@ Seconds one slide lasts at most, even downhill
-	Cooldown = 0.6, --@ Seconds after a slide before the next can start
+	MaxTime = 2.4, --@ Seconds one slide lasts at most, even downhill
+	Cooldown = 2.5, --@ Seconds after a slide before the next can start
 
 	TurnRate = 60, --@ Degrees per second the movement keys bend the slide
 	TurnCost = 0.3, --@ Share of speed lost per 180 degrees turned

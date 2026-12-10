@@ -1,48 +1,18 @@
 local Debris = game:GetService("Debris")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local PartCache = require("../World/PartCache")
 local DebugService = require("../Debug/DebugService")
 local Config = require("@self/Config")
-local WeaponModelService = require("../Character/WeaponModelService")
+local Pool = require("@self/Pool")
+local Ray = require("@self/Ray")
+local Stuck = require("@self/Stuck")
+local Sink = require("@self/Sink")
+local Types = require("@self/Types")
 local WeaponTiers = require("@game/ReplicatedStorage/Libraries/TierLibrary/WeaponTiers")
 
 local ProjectileService = { Config = Config }
 
-local pools = {}
-local stuck: { [string]: () -> () } = {}
-local claimed: { [string]: boolean } = {}
-
-local function visualsFolder(): Instance
-	local world = workspace:FindFirstChild("World")
-	return world and world:FindFirstChild("Visuals") or workspace
-end
-
-local function thrownTemplate(weapon: string, tier: string?): BasePart?
-	local piece = WeaponModelService.Build(weapon, tier)
-
-	if piece and not piece:FindFirstChild(Config.Tip) then
-		warn(`[ProjectileService] {weapon}'s {tier} model has no "{Config.Tip}" attachment, so it will fly sideways`)
-	end
-
-	return piece
-end
-
-local function poolFor(shot)
-	local key = if shot.Thrown then `{shot.Thrown}/{shot.Tier}` else shot.Model
-	if not key then return nil end
-	if pools[key] then return pools[key] end
-
-	local template = if shot.Thrown then thrownTemplate(shot.Thrown, shot.Tier) else ProjectileService.Template(shot.Model)
-	if not template then return nil end
-
-	local pool = PartCache.new(template, Config.PoolSize, visualsFolder())
-	pool.ExpansionSize = Config.PoolSize
-	pools[key] = pool
-
-	return pool
-end
+local visualsFolder = Pool.Folder
 
 local function debugSegment(a: Vector3, b: Vector3, color: Color3)
 	if not DebugService.IsEnabled() then return end
@@ -134,6 +104,7 @@ function ProjectileService.Params(shot, ignore: { Instance }?): RaycastParams
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = exclude
+	params.RespectCanCollide = true
 
 	return params
 end
@@ -145,53 +116,35 @@ function ProjectileService.MarkDodge(model: Model, seconds: number)
 	model:SetAttribute(Config.Dodge.Until, now + seconds)
 end
 
-function ProjectileService.Dodging(model: Instance?, at: number, lead: number?): boolean
-	if not model then return false end
+ProjectileService.Dodging = Ray.Dodging
 
-	local from = model:GetAttribute(Config.Dodge.From)
-	local untilTime = model:GetAttribute(Config.Dodge.Until)
-
-	if typeof(from) ~= "number" or typeof(untilTime) ~= "number" then return false end
-
-	return at >= from + (lead or 0) and at <= untilTime
-end
-
-local function dodger(instance: Instance): Model?
-	local now = workspace:GetServerTimeNow()
-	local current = instance.Parent
-
-	while current and current ~= workspace do
-		if current:IsA("Model") and ProjectileService.Dodging(current, now) then
-			return current
-		end
-
-		current = current.Parent
-	end
-
-	return nil
+function ProjectileService.Ray(origin: Vector3, delta: Vector3, params: RaycastParams): RaycastResult?
+	return Ray.Cast(origin, delta, params)
 end
 
 function ProjectileService.Cast(shot, from: number, to: number, params: RaycastParams): (RaycastResult?, number)
 	local a = ProjectileService.PathAt(shot, from)
 	local b = ProjectileService.PathAt(shot, to)
-	local result = workspace:Raycast(a, b - a, params)
-	local passes = 0
-
-	while result and passes < Config.MaxPasses do
-		local through = if Config.PassThrough[result.Instance.Name] then result.Instance else dodger(result.Instance)
-		if not through then break end
-
-		params:AddToFilter(through)
-		result = workspace:Raycast(a, b - a, params)
-		passes += 1
-	end
+	local result = Ray.Cast(a, b - a, params)
 
 	if not result then return nil, to end
 
 	local length = (b - a).Magnitude
-	local share = if length > 0 then result.Distance / length else 0
+	local share = if length > 0 then math.min((result.Position - a).Magnitude / length, 1) else 0
 
 	return result, from + (to - from) * share
+end
+
+function ProjectileService.Surface(a: Vector3, b: Vector3): (Vector3?, number, BasePart?)
+	return Sink.Entry(a, b)
+end
+
+function ProjectileService.Entry(shot, from: number, to: number): (Types.Entry?, number)
+	local a = ProjectileService.PathAt(shot, from)
+	local point, share, part = Sink.Entry(a, ProjectileService.PathAt(shot, to))
+	if not point then return nil, to end
+
+	return { Position = point, Normal = Vector3.yAxis, Instance = part, Distance = (point - a).Magnitude }, from + (to - from) * share
 end
 
 local function orient(position: Vector3, velocity: Vector3): CFrame
@@ -216,30 +169,14 @@ function ProjectileService.Stuck(part: BasePart, position: Vector3, direction: V
 	return ProjectileService.Place(part, position + depth, direction)
 end
 
-function ProjectileService.Template(model: string?): BasePart?
-	local folder = ReplicatedStorage.Storage.Models:FindFirstChild("Projectiles")
-	local template = folder and model and folder:FindFirstChild(model)
-
-	return if template and template:IsA("BasePart") then template else nil
-end
+ProjectileService.Template = Pool.Template
 
 function ProjectileService.ShotId(player: Player, localId: number): string
 	return `{player.UserId}:{localId}`
 end
 
-function ProjectileService.Claim(id: string)
-	local release = stuck[id]
-
-	if release then
-		release()
-	else
-		claimed[id] = true
-	end
-end
-
-function ProjectileService.Unclaim(id: string)
-	claimed[id] = nil
-end
+ProjectileService.Claim = Stuck.Claim
+ProjectileService.Unclaim = Stuck.Unclaim
 
 local function trailOf(part: BasePart?, name: string?): Trail?
 	local trail = part and typeof(name) == "string" and part:FindFirstChild(name, true)
@@ -256,132 +193,11 @@ local function setTrail(trail: Trail?, enabled: boolean)
 	trail.Enabled = enabled
 end
 
-local function nearestBone(hit: Instance?, point: Vector3): Bone?
-	if not hit or not hit:IsA("MeshPart") then return nil end
-
-	local ok, skinned = pcall(function() return hit.HasSkinnedMesh end)
-	local model = ok and skinned and hit:FindFirstAncestorWhichIsA("Model")
-	if not model then return nil end
-
-	local best, bestDistance = nil, math.huge
-
-	for _, bone in model:GetDescendants() do
-		if bone:IsA("Bone") then
-			local distance = (bone.TransformedWorldCFrame.Position - point).Magnitude
-
-			if distance < bestDistance then
-				best, bestDistance = bone, distance
-			end
-		end
-	end
-
-	return best
-end
-
-local function giveBack(pool, part: BasePart)
-	if part.Parent then
-		pool:ReturnPart(part)
-		return
-	end
-
-	local index = table.find(pool.InUse, part)
-
-	if index then
-		table.remove(pool.InUse, index)
-	end
-end
-
-local function take(pool): BasePart
-	local part = pool:GetPart()
-
-	while not part.Parent do
-		giveBack(pool, part)
-		part = pool:GetPart()
-	end
-
-	return part
-end
-
-local function stick(pool, part: BasePart, result: RaycastResult, velocity: Vector3, shot)
-	local id: string? = shot.Id
-
-	if id and claimed[id] then
-		claimed[id] = nil
-		giveBack(pool, part)
-		return
-	end
-
-	part.CFrame = ProjectileService.Stuck(part, result.Position, velocity, shot.Depth)
-
-	local hit = result.Instance
-	local bone = nearestBone(hit, result.Position)
-	local weld, follow, gone
-	local returned = false
-
-	local release: () -> ()
-
-	function release()
-		if returned then return end
-		returned = true
-
-		if id and stuck[id] == release then
-			stuck[id] = nil
-		end
-
-		if follow then
-			follow:Disconnect()
-		end
-
-		if gone then
-			gone:Disconnect()
-		end
-
-		if weld then
-			weld:Destroy()
-		end
-
-		giveBack(pool, part)
-	end
-
-	if id then
-		stuck[id] = release
-	end
-
-	if bone then
-		local offset = bone.TransformedWorldCFrame:ToObjectSpace(part.CFrame)
-
-		follow = RunService.PreRender:Connect(function()
-			if not bone:IsDescendantOf(workspace) then
-				release()
-				return
-			end
-
-			part.CFrame = bone.TransformedWorldCFrame * offset
-		end)
-	elseif hit and not hit.Anchored then
-		part.Anchored = false
-		part.Massless = true
-
-		weld = Instance.new("WeldConstraint")
-		weld.Part0 = hit
-		weld.Part1 = part
-		weld.Parent = part
-
-		gone = hit.AncestryChanged:Connect(function()
-			if not hit:IsDescendantOf(workspace) then
-				release()
-			end
-		end)
-	end
-
-	task.delay(Config.Stick.Time, release)
-end
-
 function ProjectileService.Fire(shot, callbacks)
 	callbacks = callbacks or {}
 
-	local pool = poolFor(shot)
-	local part = pool and take(pool)
+	local pool = Pool.For(shot)
+	local part = pool and Stuck.Take(pool)
 	local params = ProjectileService.Params(shot, callbacks.ignore)
 	local lifetime = ProjectileService.Lifetime(shot)
 	local started = os.clock() - (if typeof(callbacks.elapsed) == "number" then math.max(callbacks.elapsed, 0) else 0)
@@ -400,6 +216,28 @@ function ProjectileService.Fire(shot, callbacks)
 	connection = RunService.Heartbeat:Connect(function()
 		local now = math.min(os.clock() - started, lifetime)
 		local result, at = ProjectileService.Cast(shot, last, now, params)
+		local entry, entered = ProjectileService.Entry(shot, last, at)
+
+		if entry then
+			connection:Disconnect()
+			setTrail(trail, false)
+			debugSegment(ProjectileService.PathAt(shot, last), entry.Position, Config.Debug.HitColor)
+
+			local velocity = ProjectileService.VelocityAt(shot, entered)
+
+			Sink.Splash(entry.Position, velocity)
+
+			if part then
+				Sink.Run(pool, part, entry.Position, velocity, params, shot.Id, ProjectileService.Place)
+			end
+
+			if callbacks.onWater then
+				task.spawn(callbacks.onWater, entry, entered)
+			end
+
+			return
+		end
+
 		local reached = ProjectileService.PathAt(shot, at)
 
 		debugSegment(ProjectileService.PathAt(shot, last), reached, if result then Config.Debug.HitColor else Config.Debug.Color)
@@ -409,7 +247,8 @@ function ProjectileService.Fire(shot, callbacks)
 			setTrail(trail, false)
 
 			if part then
-				stick(pool, part, result, ProjectileService.VelocityAt(shot, at), shot)
+				local frame = ProjectileService.Stuck(part, result.Position, ProjectileService.VelocityAt(shot, at), shot.Depth)
+				Stuck.Stick(pool, part, frame, result, shot.Id)
 			end
 
 			if callbacks.onHit then
@@ -430,7 +269,7 @@ function ProjectileService.Fire(shot, callbacks)
 			setTrail(trail, false)
 
 			if part then
-				giveBack(pool, part)
+				Stuck.GiveBack(pool, part)
 			end
 
 			if callbacks.onExpire then

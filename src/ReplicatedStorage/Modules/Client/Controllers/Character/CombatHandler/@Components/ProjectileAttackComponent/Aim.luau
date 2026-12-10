@@ -60,21 +60,12 @@ function Aim.Point(controller, projectile): Vector3
 	local ray = view:ViewportPointToRay(from.X, from.Y)
 	local range = if typeof(projectile.max_range) == "number" then projectile.max_range else Config.FallbackRange
 
-	local ignore = { controller.Character }
-	local world = workspace:FindFirstChild("World")
-	local visuals = world and world:FindFirstChild("Visuals")
+	local params = controller.ProjectileService.Params({ Shooter = controller.Character })
+	local reach = ray.Direction * range
+	local result = controller.ProjectileService.Ray(ray.Origin, reach, params)
+	local point = if result then result.Position else ray.Origin + reach
 
-	if visuals then
-		table.insert(ignore, visuals)
-	end
-
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = ignore
-
-	local result = workspace:Raycast(ray.Origin, ray.Direction * range, params)
-
-	return if result then result.Position else ray.Origin + ray.Direction * range
+	return controller.ProjectileService.Surface(ray.Origin, point) or point
 end
 
 local function turnFor(root: BasePart, muzzle: Vector3?, axis: Vector3?, distance: number): number

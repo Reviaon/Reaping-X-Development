@@ -6,6 +6,7 @@ local Types = require("./Types")
 local Hold = {}
 
 local lineup: Types.Lineup? = nil
+local holding = false
 local starts = 0
 local held: { [BasePart]: number } = {}
 local connections: { RBXScriptConnection } = {}
@@ -29,6 +30,9 @@ local function place(player: Player, character: Model)
 
 	if starts ~= mine then return end
 
+	local seat = from:Take(player)
+	if not seat or not seat.Stand.Platform:IsDescendantOf(workspace) then return end
+
 	local spot = from:Spot(player, character)
 	if not spot then return end
 
@@ -42,7 +46,7 @@ local function place(player: Player, character: Model)
 		held[root] = os.clock()
 	end
 
-	if not lineup and held[root] then
+	if not holding and held[root] then
 		release(root, held[root])
 	end
 end
@@ -58,6 +62,7 @@ function Hold.Start(next: Types.Lineup)
 	if #next.Stands == 0 then return end
 
 	lineup = next
+	holding = true
 	starts += 1
 	next:Fill(Players:GetPlayers())
 
@@ -76,8 +81,17 @@ function Hold.Start(next: Types.Lineup)
 	end))
 end
 
+function Hold.Open()
+	holding = false
+
+	for root, placedAt in held do
+		release(root, placedAt)
+	end
+end
+
 function Hold.Stop()
 	lineup = nil
+	holding = false
 
 	for _, connection in connections do
 		connection:Disconnect()

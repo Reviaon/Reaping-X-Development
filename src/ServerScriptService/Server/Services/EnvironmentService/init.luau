@@ -60,9 +60,14 @@ function EnvironmentService:SetArena(name: string): boolean
 		return false
 	end
 
-	if arena.Map and not Jloader.GetService("MapService"):Build(arena.Map) then
+	local MapService = Jloader.GetService("MapService")
+	local kept = self:Arena() == name and arena.Map ~= nil and MapService:Has(arena.Map)
+
+	if arena.Map and not MapService:Build(arena.Map) then
 		return false
 	end
+
+	if kept then return true end
 
 	DayClock.Mark(arena.StartHour, arena.DayLength)
 	workspace:SetAttribute(Attributes.Arena, name)
@@ -114,6 +119,14 @@ function EnvironmentService:InHabitat(point: Vector3): boolean
 	return Habitat.Inside(point)
 end
 
+function EnvironmentService:ZoneOf(point: Vector3): string?
+	return Habitat.ZoneOf(point)
+end
+
+function EnvironmentService:InStartArea(point: Vector3): boolean
+	return Habitat.StartArea(point)
+end
+
 function EnvironmentService:Wildlife(): { string }
 	return Wildlife.Active()
 end
@@ -127,6 +140,9 @@ function EnvironmentService:Load()
 	task.spawn(Exposure.Run)
 	task.spawn(Trample.Run)
 	Wildlife.Run(self.WildlifeSync)
+	workspace:GetAttributeChangedSignal(Config.MapLoaded):Connect(function()
+		task.defer(Habitat.Warm)
+	end)
 	task.spawn(Weather.Run, Config.WeatherPoll)
 	task.spawn(Strikes.Run, function(position: Vector3, normal: Vector3, water: boolean)
 		self.Struck:FireAll(position, normal, water)

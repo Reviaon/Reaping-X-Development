@@ -6,6 +6,12 @@ return function(B)
 		}),
 
 		B.Sequence({
+			B.Condition("InStartArea"),
+			B.Action("BeginReturn"),
+			B.State("Return"),
+		}),
+
+		B.Sequence({
 			B.Condition("Asleep"),
 			B.Selector({
 				B.Sequence({

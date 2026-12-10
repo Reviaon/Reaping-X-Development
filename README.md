@@ -278,6 +278,7 @@ Pressing C while sprinting at speed slides instead of crouching (`@Components/Sl
 - **Motion:** a horizontal `@impulse_velocity` (priority 1, below the dive) set every frame. Friction is scaled by the floor material; slopes pull both ways; the movement keys steer slowly and brake when held against it. `IsSliding` zeroes the walk speed. The camera sinks `CameraDrop` (1.3 studs, `Humanoid.CameraOffset`) with the body and rises back as the clips blend out.
 - **Clips:** `SlideWindup` hands to `SlideLoop` as it ends (`Storage.Animations.Player.Movement`, Action2).
 - **Jump:** Space mid-slide or just after it settles back to sprint before the humanoid leaves the ground, so it's the plain sprint jump (`RunJumpComponent`, `sprintjump`), C held or not. Nothing extra is added.
+- **Length:** the drop adds `EntryBoost` 8 to the run (cap 50) and `Friction` is 17, so a 35 studs/s sprint on flat grass slides 1.9 s and 50 studs. Slopes pull at 0.4 of gravity. A slide can't start again for `Cooldown` 2.5 s; C in that window just crouches.
 - **Tuning:** every number is in `SlideComponent/Config`.
 
 ---
@@ -632,6 +633,12 @@ The Spear, Trident and Dagger can be thrown. A thrown weapon leaves its owner's 
   - Stuck more than `MaxHeight` 8 studs up, one falls after its `LodgeTime`.
   - One that lands nowhere, or has no ground below it, falls where it was launched from.
 - **No duplicates:** the real one is tagged `LandedShot` with the shot's id. When it reaches a client, that client's own stuck copy is removed (`LandedHandler`, `ProjectileService.Claim`).
+- **Through decoration:** shots, the aim ray and the aim line pass through anything with `CanCollide` off (grass, flowers, leaves, water). Bodies under `World.Live` are the exception and are hit on every limb (`ProjectileService/Ray`: a world ray that respects CanCollide, plus a ray against the living).
+- **Into water:** a shot that crosses a `Water` part's top face goes in instead of sticking (`ProjectileService/Sink`, `Config.Water`).
+  - Each client plays a small entry: an `Entry` ripple at 0.3, `WaterSplash` at `Size` 0.3, and `DiveSplash` droplets at 0.3.
+  - Its copy keeps a quarter of its speed, slows, sinks, and fades out in about 1.3 s.
+  - The server lays its drop on the bottom below the entry point after `Sink` 1.3 s.
+  - The aim also stops on the surface (`ProjectileService.Surface`), so pointing at a lake aims at the water, not the bed.
 
 ### Pickups
 
@@ -751,8 +758,27 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
     - **Checking a spot:** `EnvironmentService:InHabitat(point)`.
     - **Butterflies:** they're only let go inside it, never sit on someone who walks out of it, and never swarm
       anyone outside it. A swarm whose player runs out of it scatters.
-  - **`Mobs`:** mobs `MobSpawnService` keeps round the players inside the habitat (see "Mobs"). The Forest has
-    rabbits only, passive for now.
+    - **Start area off-limits** (`Keep`, 20 studs; `EnvironmentService:InStartArea(point)`): the start area is measured
+      once per map build, from the zones' centre out to their inner edge in 72 directions. No mob enters it or the
+      `Keep` band round it:
+      - a mob that finds itself there turns back home (`InStartArea` at the top of the `Hunter` and `Prey` trees);
+      - a target standing there is dropped, provoker included (`AcquireTarget`, through `MobService/World/Bounds`);
+      - a lost target is never searched for there.
+  - **`Mobs`:** mobs `MobSpawnService` keeps round the players inside the habitat (see "Mobs"), by time of day, then name.
+    - **The Forest by day:** rabbits, frogs (by water first), snakes, and a few wolves (2 packs at most, one every 45 s).
+    - **The Forest by night:** rabbits, snakes and wolves (4 packs at most).
+    - **Snakes:** 2 near each player and 10 in the arena, each alone, all let go lying in grass (`WindGrass`, within 2 studs).
+      Home stays where they're let go, so they keep to the grass.
+    - **`Cover`** (rabbits): 80% of groups are let go within 3 studs of grass or foliage (`WindGrass` 3, `WindFoliage` 1).
+      Their home is 26–40 studs away, somewhere with no cover within 8 studs. That's past their `wander_radius`, so
+      they hop out into the open at once, unless they spawned asleep.
+    - **`Cover` with water** (frogs: `Water` 4, `WindGrass` 1, `WindFoliage` 1): lakes are found from the `Water` parts
+      themselves, by how far their edge is (a big lake's centre can be far off). A frog spot is 1–`Spread` studs out from
+      the shore, on the side facing the player. With no lake in reach they go to grass or bushes. Without `Out`, home
+      stays where they're let go. The Forest's central lake is in the start area, so it's never used.
+    - **Spread across the zones** (`EnvironmentService:ZoneOf(point)` names the clock zone): each try samples 8 spots and
+      takes the one in the zone with the fewest groups of that mob, then the zone it used longest ago. Spots still come
+      from near the players, so this spreads groups between the zones round each player.
 - **Presets** (place-only): `ReplicatedStorage.Storage.Lighting.<Set>.<Time>`. Each is a folder of three:
   - `Lighting`: value objects named after Lighting's properties.
   - `InLighting`: effects matched by name to Lighting's children. Missing ones are cloned in.
@@ -1058,6 +1084,9 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
     half-built copy is cleared by the next build.
   - **A fresh copy every build:** ServerStorage is never touched, so anything destroyed in a round comes
     back on the next build.
+  - **Kept when it's up:** `Build` (and `SetArena` or `map`) for the map that is already built or building
+    doesn't rebuild it. A built map fires `Reused` with its stands instead, and `SetArena` leaves the time,
+    weather and wildlife alone. Maps can then be built ahead of time, before players come up the platforms.
   - Folders are copied with their attributes and tags. Models and parts are never split.
   - The Workspace attribute `Map` names the built map, and is unset while one builds. `Anchored`,
     `Progress` and `Built` fire on the server. Clients receive the map through StreamingEnabled.
@@ -1097,6 +1126,8 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
     stream request. Only a newer build cancels the move.
   - **Facing:** a held character faces the stand's yaw. On release, the lock-centre camera controller
     turns them to wherever the camera points, because the camera isn't turned yet.
+  - **After the build** the lineup stays on: anyone who spawns, respawns or joins is put on their platform
+    and let go after `Settle`. `Reused` does the same for everyone already in the server.
   - It also unlocks the `map` command.
 - **Console:**
   - `map` lists the arenas and what's loaded.
@@ -1384,7 +1415,7 @@ A new module goes in the folder for what it is *about*. A system with several fi
 | `Inspect/` | Read-only debugging. `Sections/<Name>` each give a one-line `Brief` (for the overhead) and a multi-line `Report` (for the console): `State`, `Threat`, `Sight`, `Path`, `Team`. `Verbs/<Name>` act on the selection: `Reselect` (drop the threat focus and dwell, rebalance the pack, re-decide), `Calm` (clear threat), `Stats` (state counts, step cost, path queue, sight rays per second), `Zones` (each spawn zone's status). A new section or verb is a new module; `Inspect/Config` sets the radius, report order and overhead rows. Sections read through each system's own describe hooks (`Threat.Dump`, `Path.Describe`, `Team:Describe`, which asks every `Team/` part with a `Describe`). The state machine writes `MobState` on every transition; while `debug` is on, each think publishes the brief to the `DebugOverhead` attribute, only when it changes. |
 | `Body/Spacing.luau` | Body-shaped separation between all mobs, via a per-frame spatial grid. |
 | `Body/Healing.luau` | Slow healing at home: only with no prey, no return or search, and nothing hurting it for `healing.delay` seconds. A full heal lets it rally again. |
-| `MobSpawnService/` | Zones (Parts tagged `MobZone`) spawn **a whole group at once**, never one mob at a time. Group size comes from the mob's `spawn.group` (rolled per wave; the zone's `Cap` attribute clamps it). A zone refills only once it is empty: after `spawn.respawn` seconds from the last kill (the zone's `Respawn` attribute overrides), or right away if the group was despawned for being abandoned. `Placement` picks one anchor and lands the rest within `spawn.spread`. Each spot must be walkable ground (`MaxSlope`, no water), have a clear body-sized box (`ClearanceMargin`), sit `MinPlayerDistance` from every player, and be out of every player's sight within `ConcealRange`. Parts at least 95% transparent don't count as cover (`Obstacles.Sightline`, which wolf sight uses too). A group that doesn't fit its minimum waits `RetryDelay`. Every member's `Home` is the anchor. `Budget` fills the zones nearest a player first, under `GlobalCap`. `Population` despawns mobs left `DespawnRange` from every player for `DespawnGrace`. `ai zones` prints each zone's status. **Arena mobs** (`Arena.luau`): the current arena's `Mobs` (`EnvironmentLibrary/Arenas`), per MobLibrary name, keep `Near` groups within reach of every player and `Most` in the whole arena, one group per `Every` seconds. Spots are `Range` studs from a player, inside the arena's `Habitat` (so never in the Forest's start area), and pass the same `Placement` checks. They share `GlobalCap` with the zones, which fill first, and despawn like them. A new arena despawns the old one's. `ai zones` lists them too. |
+| `MobSpawnService/` | Zones (Parts tagged `MobZone`) spawn **a whole group at once**, never one mob at a time. Group size comes from the mob's `spawn.group` (rolled per wave; the zone's `Cap` attribute clamps it). A zone refills only once it is empty: after `spawn.respawn` seconds from the last kill (the zone's `Respawn` attribute overrides), or right away if the group was despawned for being abandoned. `Placement` picks one anchor and lands the rest within `spawn.spread`. Each spot must be walkable ground (`MaxSlope`, no water), have a clear body-sized box (`ClearanceMargin`), sit `MinPlayerDistance` from every player, and be out of every player's sight within `ConcealRange`. Parts at least 95% transparent don't count as cover (`Obstacles.Sightline`, which wolf sight uses too). A group that doesn't fit its minimum waits `RetryDelay`. Every member's `Home` is the anchor. `Budget` fills the zones nearest a player first, under `GlobalCap`. `Population` despawns mobs left `DespawnRange` from every player for `DespawnGrace`. `ai zones` prints each zone's status. **Arena mobs** (`Arena.luau`): the current arena's `Mobs` (`EnvironmentLibrary/Arenas`), per MobLibrary name, keep `Near` groups within reach of every player and `Most` in the whole arena, one group per `Every` seconds. Spots are `Range` studs from a player, inside the arena's `Habitat` (so never in the Forest's start area), and pass the same `Placement` checks. They share `GlobalCap` with the zones, which fill first, and despawn like them. A group whose time of day is over (frogs at night) despawns once nobody is within `ArenaRetire`, unless it's in a fight. A failed try retries after `RetryDelay` (wolves fit few spots in the dense forest). Groups with `Cover` are let go in cover, with home out in the open (`Cover.luau`). A new arena despawns the old one's. `ai zones` lists them too. |
 | `Core/Scheduler.luau` / `Core/Telemetry.luau` | Distance tiers for brain rate and animation culling; a cost readout on `JLoader.Services.MobService` attributes. |
 
 What keeps a mob aggressive (all in `Defaults`): it chases where you are *going* (`chase_lead`), bursts

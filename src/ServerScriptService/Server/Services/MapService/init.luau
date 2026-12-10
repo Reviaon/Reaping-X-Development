@@ -14,10 +14,12 @@ local MapService = Jloader.CreateService({ Name = script.Name })
 MapService.Anchored = Jloader.GlobalFunctions.Signal.new()
 MapService.Progress = Jloader.GlobalFunctions.Signal.new()
 MapService.Built = Jloader.GlobalFunctions.Signal.new()
+MapService.Reused = Jloader.GlobalFunctions.Signal.new()
 
 local requests = Instance.new("BindableEvent")
 local builds: { Types.Build } = {}
 local current: string? = nil
+local pending: string? = nil
 local generation = 0
 
 local function find(root: Instance, path: { string }): Instance?
@@ -69,6 +71,7 @@ end
 local function run(name: string?)
 	generation += 1
 	current = nil
+	pending = name
 	workspace:SetAttribute(Config.LoadedAttribute, nil)
 	Budget.Reset()
 
@@ -78,6 +81,7 @@ local function run(name: string?)
 	local target = find(workspace, Config.Target)
 
 	if not source or not map or not target then
+		pending = nil
 		retire(nil)
 		return
 	end
@@ -131,6 +135,7 @@ local function run(name: string?)
 	end
 
 	current = map.Name
+	pending = nil
 	workspace:SetAttribute(Config.LoadedAttribute, map.Name)
 	MapService.Built:Fire(map.Name)
 
@@ -142,6 +147,20 @@ end
 
 function MapService:Current(): string?
 	return current
+end
+
+function MapService:Has(name: string): boolean
+	return current == name or pending == name
+end
+
+function MapService:Stands(): { Types.Stand }
+	for _, build in builds do
+		if build.Name == current then
+			return Placement.Stands(build.Root)
+		end
+	end
+
+	return {}
 end
 
 function MapService:Lineup(stands: { Types.Stand }): Types.Lineup
@@ -167,6 +186,13 @@ function MapService:Build(name: string): boolean
 	if problem then
 		warn(`[MapService] {problem}`)
 		return false
+	end
+
+	if pending == name then return true end
+
+	if current == name then
+		self.Reused:Fire(name, self:Stands())
+		return true
 	end
 
 	requests:Fire(name)

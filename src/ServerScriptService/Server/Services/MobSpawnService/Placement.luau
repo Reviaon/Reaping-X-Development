@@ -117,6 +117,10 @@ local function usable(point: Vector3, yaw: number, body, query, settings): (bool
 	return hidden(point, body, query, settings)
 end
 
+function Placement.Ground(from: Vector3, depth: number, settings): Vector3?
+	return (ground(from, depth, queries(settings), settings))
+end
+
 function Placement.Group(pick: () -> Vector3?, depth: number, body, count: number, spread: number, settings)
 	local query = queries(settings)
 	local reason = "no attempts"

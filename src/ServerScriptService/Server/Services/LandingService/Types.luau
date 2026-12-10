@@ -29,6 +29,7 @@ export type Config = {
 	Step: number,
 	MaxFlight: number,
 	Settle: number,
+	Sink: number,
 	LodgeTime: number,
 	DeathDelay: number,
 	Scatter: number,

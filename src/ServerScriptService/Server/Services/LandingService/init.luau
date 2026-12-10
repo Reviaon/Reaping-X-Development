@@ -2,6 +2,7 @@
 	**LandingService**: follows a shot to where it lands, and leaves a real pickup there
 	- **Anything** can be left: a shot's `Drop` names a `PickupService` kind, an item and its details. Arrows (`QuiverService`) and thrown weapons (`RangedService/Spend`) both land here
 	- **`Track`** follows the shot through the world (`Flight`), then leaves its drop where it hit (`Drops`)
+	- **Into water** it sinks: its drop lies on the bottom below where it went in, after `Sink`
 	- **`Lodge`** is for a shot that hit a body: its drop falls beside them when they die, or after its `LodgeTime`
 	- **`Kept`** drops are never lost
 	  - Stuck too high to reach, they fall after their `LodgeTime`
@@ -23,7 +24,18 @@ end
 function LandingService:Track(shot: Types.Shot, drop: Types.Drop)
 	shot.Drop = drop
 
-	local result, at = Flight.Find(shot)
+	local result, at, entry = Flight.Find(shot)
+
+	if entry then
+		task.delay(math.max(shot.FiredAt + at - workspace:GetServerTimeNow(), 0) + Config.Sink, function()
+			if not shot.Lodged then
+				Drops.Fall(shot, entry)
+			end
+		end)
+
+		return
+	end
+
 	if not result and not drop.Kept then return end
 
 	local high = drop.Kept == true and result ~= nil and Drops.High(result)

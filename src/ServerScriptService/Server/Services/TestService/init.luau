@@ -33,7 +33,14 @@ function TestService:Init()
 		end
 	end)
 
-	MapService.Built:Connect(Hold.Stop)
+	MapService.Reused:Connect(function(_name: string, stands: { Types.Stand })
+		if self:Enabled() then
+			Hold.Start(MapService:Lineup(stands))
+			Hold.Open()
+		end
+	end)
+
+	MapService.Built:Connect(Hold.Open)
 end
 
 return TestService

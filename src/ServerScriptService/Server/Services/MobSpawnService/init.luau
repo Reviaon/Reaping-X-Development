@@ -25,6 +25,7 @@ MobSpawnService.Settings = {
 	SpawnAttempts = 6, --@ Random anchor points tried per group before the zone waits RetryDelay
 	RetryDelay = 2, --@ Seconds a zone waits after finding no usable spot
 	GroundProbe = 200, --@ Studs below a zone's top the ground raycast searches
+	ArenaRetire = 150, --@ Studs every player must be from an arena group its time of day no longer calls for (wolves at dawn) before it despawns; one in a fight stays
 	ArenaRayHeight = 120, --@ Studs above a player an arena spot's ground raycast starts (it searches `GroundProbe` below that player too)
 }
 

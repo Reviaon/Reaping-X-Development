@@ -186,6 +186,15 @@ export type Sky = {
 export type Habitat = {
 	Zones: string,
 	Margin: number,
+	Keep: number,
+}
+
+export type Cover = {
+	Tags: { [string]: number },
+	Share: number,
+	Spread: number,
+	Out: NumberRange?,
+	Open: number?,
 }
 
 export type Population = {
@@ -193,6 +202,7 @@ export type Population = {
 	Most: number,
 	Range: NumberRange,
 	Every: number,
+	Cover: Cover?,
 }
 
 export type Arena = Layer & {
@@ -203,7 +213,7 @@ export type Arena = Layer & {
 	Sky: Sky?,
 	Weather: Schedule?,
 	Habitat: Habitat?,
-	Mobs: { [string]: Population }?,
+	Mobs: Timed<{ [string]: Population }>?,
 }
 
 export type Strikes = {
