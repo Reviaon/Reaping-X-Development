@@ -1,6 +1,6 @@
 local Attacks = require("../../../Combat/Attacks")
-local Call = require("../../../Combat/Call")
-local Flight = require("../../../Body/Flight")
+local Call = require("../../../Combat/Reactions/Call")
+local Flight = require("../../../Body/Movement/Flight")
 local MobTypes = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/MobTypes")
 
 local FALLBACK_LENGTH = 1

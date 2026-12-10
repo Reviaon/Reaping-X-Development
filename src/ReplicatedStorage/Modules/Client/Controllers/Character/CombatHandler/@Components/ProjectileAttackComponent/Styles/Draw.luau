@@ -8,7 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local AmmoService = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Combat/AmmoService")
 
-local Cycle = require("../Cycle")
+local Cycle = require("../Shooting/Cycle")
 local Types = require("../Types")
 
 local Draw = {}

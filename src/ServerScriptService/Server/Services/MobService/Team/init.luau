@@ -10,17 +10,17 @@ local Config = require("@self/Config")
 local Group = require("@self/Group")
 
 local Pack = Group.Class({
-	require("@self/Targets"),
-	require("@self/Balance"),
-	require("@self/Reach"),
-	require("@self/Sightings"),
+	require("@self/Knowledge/Targets"),
+	require("@self/Engage/Balance"),
+	require("@self/Knowledge/Reach"),
+	require("@self/Knowledge/Sightings"),
 }, "pack")
 
 local Fight = Group.Class({
-	require("@self/Slots"),
-	require("@self/BreakIns"),
-	require("@self/Reservations"),
-	require("@self/Orbit"),
+	require("@self/Engage/Slots"),
+	require("@self/Engage/BreakIns"),
+	require("@self/Engage/Reservations"),
+	require("@self/Engage/Orbit"),
 }, "fight")
 
 local packs = Group.Registry(Pack)

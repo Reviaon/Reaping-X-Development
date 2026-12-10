@@ -1,4 +1,4 @@
-local Arc = require("../../../Body/Arc")
+local Arc = require("../../../Body/Movement/Arc")
 local Attacks = require("../../../Combat/Attacks")
 local Tempo = require("../../../Combat/Tempo")
 

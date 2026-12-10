@@ -2,12 +2,13 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Jloader = require("@game/ReplicatedStorage/JLoader")
 
-local Budget = require("@self/Budget")
-local Chunks = require("@self/Chunks")
 local Config = require("@self/Config")
-local Lineup = require("@self/Lineup")
-local Placement = require("@self/Placement")
 local Types = require("@self/Types")
+local Anchor = require("@self/Build/Anchor")
+local Budget = require("@self/Build/Budget")
+local Chunks = require("@self/Build/Chunks")
+local Lineup = require("@self/Stands/Lineup")
+local Platforms = require("@self/Stands/Platforms")
 
 local MapService = Jloader.CreateService({ Name = script.Name })
 
@@ -88,7 +89,7 @@ local function run(name: string?)
 
 	local started = os.clock()
 	local plan: Types.Plan = Chunks.Plan(map)
-	local offset = Placement.Offset(map, source:FindFirstChild(Config.Slot))
+	local offset = Anchor.Offset(map, source:FindFirstChild(Config.Slot))
 	local build: Types.Build = { Name = map.Name, Root = shell(map, target), Clones = {} }
 	local mirror: { [Instance]: Instance } = { [map] = build.Root }
 	local done = 0
@@ -106,7 +107,7 @@ local function run(name: string?)
 			local clone = unit.Instance:Clone()
 
 			if clone then
-				Placement.Move(clone, offset)
+				Anchor.Move(clone, offset)
 				clone.Parent = mirror[unit.Parent]
 				table.insert(build.Clones, clone)
 			end
@@ -126,7 +127,7 @@ local function run(name: string?)
 
 	if generation ~= mine then return end
 
-	MapService.Anchored:Fire(map.Name, Placement.Stands(build.Root))
+	MapService.Anchored:Fire(map.Name, Platforms.Stands(build.Root))
 
 	if not place(plan.Loose) then return end
 
@@ -156,7 +157,7 @@ end
 function MapService:Stands(): { Types.Stand }
 	for _, build in builds do
 		if build.Name == current then
-			return Placement.Stands(build.Root)
+			return Platforms.Stands(build.Root)
 		end
 	end
 
@@ -173,7 +174,7 @@ function MapService:Problem(name: string): string?
 
 	if not map then
 		return `no map "{name}" under ServerStorage.{table.concat(Config.Source, ".")}`
-	elseif not Placement.Anchor(map) then
+	elseif not Anchor.Anchor(map) then
 		return `"{name}" has no {table.concat(Config.Anchor, ".")} to build it around`
 	end
 

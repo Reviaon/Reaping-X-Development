@@ -6,10 +6,10 @@ local EnvironmentLibrary = require("@game/ReplicatedStorage/Libraries/Environmen
 local Config = require("./Config")
 local Types = require("./Types")
 local Critter = require("@self/Critter")
-local Flock = require("@self/Flock")
-local Rays = require("@self/Rays")
+local Flock = require("@self/Groups/Flock")
+local Rays = require("@self/Spots/Rays")
 local Relay = require("@self/Relay")
-local Swarm = require("@self/Swarm")
+local Swarm = require("@self/Groups/Swarm")
 
 type Kind = Types.Kind
 type Walker = Flock.Walker

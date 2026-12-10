@@ -16,14 +16,14 @@ local PLATFORM = Enum.HumanoidStateType.PlatformStanding
 
 SwimHandler.Settings = require("@self/Config") :: Types.Config
 
-require("@self/Body")(SwimHandler)
-require("@self/Steer")(SwimHandler)
-require("@self/Arc")(SwimHandler)
-require("@self/Dive")(SwimHandler)
-require("@self/Leap")(SwimHandler)
-require("@self/Lean")(SwimHandler)
-require("@self/Animating")(SwimHandler)
-require("@self/Effects")(SwimHandler)
+require("@self/Motion/Body")(SwimHandler)
+require("@self/Motion/Steer")(SwimHandler)
+require("@self/Motion/Arc")(SwimHandler)
+require("@self/Motion/Dive")(SwimHandler)
+require("@self/Motion/Leap")(SwimHandler)
+require("@self/Visuals/Lean")(SwimHandler)
+require("@self/Visuals/Animating")(SwimHandler)
+require("@self/Visuals/Effects")(SwimHandler)
 
 local function statuses()
 	return GlobalFunctions.StatusService

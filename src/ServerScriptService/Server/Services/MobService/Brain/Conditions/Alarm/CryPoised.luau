@@ -1,4 +1,4 @@
-local Flight = require("../../../Body/Flight")
+local Flight = require("../../../Body/Movement/Flight")
 
 return function(mob)
 	local cry = mob.Config.cry

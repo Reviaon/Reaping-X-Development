@@ -5,7 +5,7 @@ local KeyframeSequenceProvider = game:GetService("KeyframeSequenceProvider")
 local MobTypes = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/MobTypes")
 
 local Attacks = require("../Combat/Attacks")
-local Flight = require("./Flight")
+local Flight = require("./Movement/Flight")
 
 local Animation = {}
 Animation.__index = Animation

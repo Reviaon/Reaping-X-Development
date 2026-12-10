@@ -1,6 +1,6 @@
 local Jloader = require("@game/ReplicatedStorage/JLoader")
 local Attacks = require("../../../Combat/Attacks")
-local Call = require("../../../Combat/Call")
+local Call = require("../../../Combat/Reactions/Call")
 
 local FALLBACK_LENGTH = 3
 local SCREECHING = "IsScreeching"

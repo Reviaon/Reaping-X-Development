@@ -11,8 +11,8 @@
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require("../Config")
-local Cycle = require("../Cycle")
-local Hand = require("../Hand")
+local Cycle = require("../Shooting/Cycle")
+local Hand = require("../Arrow/Hand")
 local Types = require("../Types")
 local Weapon = require("../Weapon")
 

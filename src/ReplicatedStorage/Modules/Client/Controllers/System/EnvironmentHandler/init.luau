@@ -10,16 +10,16 @@ local RunService = game:GetService("RunService")
 
 local EnvironmentLibrary = require("@game/ReplicatedStorage/Libraries/EnvironmentLibrary")
 
-local Ambience = require("@self/Ambience")
+local Ambience = require("@self/Atmosphere/Ambience")
 local Config = require("@self/Config")
-local Presets = require("@self/Presets")
-local Sky = require("@self/Sky")
-local Sway = require("@self/Sway")
-local Grass = require("@self/Grass")
-local Swarm = require("@self/Swarm")
-local Visuals = require("@self/Visuals")
-local Wildlife = require("@self/Wildlife")
-local Zones = require("@self/Zones")
+local Presets = require("@self/Atmosphere/Presets")
+local Sky = require("@self/Atmosphere/Sky")
+local Sway = require("@self/Foliage/Sway")
+local Grass = require("@self/Foliage/Grass")
+local Swarm = require("@self/Creatures/Swarm")
+local Visuals = require("@self/Atmosphere/Visuals")
+local Wildlife = require("@self/Creatures/Wildlife")
+local Zones = require("@self/Atmosphere/Zones")
 
 local DayClock = Jloader.GlobalFunctions.DayClock
 local Attributes = EnvironmentLibrary.Attributes

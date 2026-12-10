@@ -1,9 +1,9 @@
 local Jloader = require("@game/ReplicatedStorage/JLoader")
 
-local Abilities = require("../Abilities")
+local Abilities = require("../Moves/Abilities")
 local Config = require("../Config")
-local Lunge = require("../Lunge")
-local Targets = require("../Targets")
+local Lunge = require("../Moves/Lunge")
+local Targets = require("../Moves/Targets")
 local Types = require("../Types")
 local Visuals = require("../Visuals")
 

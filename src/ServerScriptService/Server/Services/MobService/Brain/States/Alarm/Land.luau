@@ -1,4 +1,4 @@
-local Flight = require("../../../Body/Flight")
+local Flight = require("../../../Body/Movement/Flight")
 local MobTypes = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/MobTypes")
 
 local FALLBACK_LENGTH = 1

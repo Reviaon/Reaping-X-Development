@@ -1,6 +1,6 @@
 local Perception = require("./Perception")
 local Sight = require("./Sight")
-local Spacing = require("../Body/Spacing")
+local Spacing = require("../Body/Movement/Spacing")
 
 local Predators = {}
 

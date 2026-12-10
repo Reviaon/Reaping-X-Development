@@ -6,9 +6,9 @@
 	- **Then** the visit moves on to its `follow` stage; anything higher in the tree (a hit, a startle) cuts it short
 ]]
 local MobTypes = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/MobTypes")
-local Gesture = require("../../../Combat/Gesture")
+local Gesture = require("../../../Combat/Reactions/Gesture")
 local Perception = require("../../../Senses/Perception")
-local Prompt = require("../../../Combat/Prompt")
+local Prompt = require("../../../Combat/Reactions/Prompt")
 
 local FALLBACK_LENGTH = 1
 local REFRESH = 0.2

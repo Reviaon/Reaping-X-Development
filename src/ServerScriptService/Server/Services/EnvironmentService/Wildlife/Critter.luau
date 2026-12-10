@@ -1,7 +1,7 @@
 local EnvironmentLibrary = require("@game/ReplicatedStorage/Libraries/EnvironmentLibrary")
 
-local Perch = require("./Perch")
-local Rays = require("./Rays")
+local Perch = require("./Spots/Perch")
+local Rays = require("./Spots/Rays")
 local Relay = require("./Relay")
 local Types = require("../Types")
 

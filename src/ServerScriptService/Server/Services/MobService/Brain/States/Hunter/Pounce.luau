@@ -1,4 +1,4 @@
-local Arc = require("../../../Body/Arc")
+local Arc = require("../../../Body/Movement/Arc")
 
 local FLAT = Vector3.new(1, 0, 1)
 local LIFT_GRACE = 0.25

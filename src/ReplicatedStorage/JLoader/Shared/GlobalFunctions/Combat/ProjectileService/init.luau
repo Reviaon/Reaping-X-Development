@@ -3,10 +3,10 @@ local RunService = game:GetService("RunService")
 
 local DebugService = require("../Debug/DebugService")
 local Config = require("@self/Config")
-local Pool = require("@self/Pool")
 local Ray = require("@self/Ray")
-local Stuck = require("@self/Stuck")
-local Sink = require("@self/Sink")
+local Pool = require("@self/Visual/Pool")
+local Stuck = require("@self/Visual/Stuck")
+local Sink = require("@self/Visual/Sink")
 local Types = require("@self/Types")
 local WeaponTiers = require("@game/ReplicatedStorage/Libraries/TierLibrary/WeaponTiers")
 
@@ -136,12 +136,12 @@ function ProjectileService.Cast(shot, from: number, to: number, params: RaycastP
 end
 
 function ProjectileService.Surface(a: Vector3, b: Vector3): (Vector3?, number, BasePart?)
-	return Sink.Entry(a, b)
+	return Ray.Entry(a, b)
 end
 
 function ProjectileService.Entry(shot, from: number, to: number): (Types.Entry?, number)
 	local a = ProjectileService.PathAt(shot, from)
-	local point, share, part = Sink.Entry(a, ProjectileService.PathAt(shot, to))
+	local point, share, part = Ray.Entry(a, ProjectileService.PathAt(shot, to))
 	if not point then return nil, to end
 
 	return { Position = point, Normal = Vector3.yAxis, Instance = part, Distance = (point - a).Magnitude }, from + (to - from) * share
@@ -197,7 +197,7 @@ function ProjectileService.Fire(shot, callbacks)
 	callbacks = callbacks or {}
 
 	local pool = Pool.For(shot)
-	local part = pool and Stuck.Take(pool)
+	local part = pool and Pool.Take(pool)
 	local params = ProjectileService.Params(shot, callbacks.ignore)
 	local lifetime = ProjectileService.Lifetime(shot)
 	local started = os.clock() - (if typeof(callbacks.elapsed) == "number" then math.max(callbacks.elapsed, 0) else 0)
@@ -269,7 +269,7 @@ function ProjectileService.Fire(shot, callbacks)
 			setTrail(trail, false)
 
 			if part then
-				Stuck.GiveBack(pool, part)
+				Pool.GiveBack(pool, part)
 			end
 
 			if callbacks.onExpire then
