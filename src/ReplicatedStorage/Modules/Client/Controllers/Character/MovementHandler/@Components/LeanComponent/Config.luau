@@ -14,6 +14,7 @@ return {
 	TeleportDistance = 20,
 	RestEpsilon = math.rad(0.05),
 
-	UprightStatuses = { "IsStunned", "IsRagdolled", "IsDiving" },
+	UprightStatuses = { "IsStunned", "IsRagdolled", "IsDiving", "IsSwimming" },
+	OwnerAttribute = "RootJointOwner", --@ Set by whatever has taken the root joint (the swim); Lean stands aside while it's there
 	UprightDuringImpulse = true,
 }

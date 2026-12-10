@@ -7,7 +7,7 @@ local Jloader = require("@game/ReplicatedStorage/JLoader")
 local SCOPE = "Sprint"
 local SPRINT_FOV = -15 --@ Degrees added to the camera's field of view while sprinting, eased by `CameraHandler:HoldFov`
 local YIELD_TO = { IsBlocking = true, IsAiming = true }
-local SUPPRESSED_BY = { ComboLocked = true, IsStunned = true }
+local SUPPRESSED_BY = { ComboLocked = true, IsStunned = true, IsSwimming = true }
 local REFUSED_BY = { IsSprinting = true, IsBlocking = true, IsAiming = true, IsCrouching = true }
 local START_FADE = 0.1
 local STOP_FADE = 0.3

@@ -63,6 +63,15 @@ export type Zone = Layer & {
 	Priority: number?,
 }
 
+export type Overlay = {
+	Lighting: string?,
+	Sounds: string?,
+	Muffle: boolean?,
+	Fade: number?,
+	SoundIn: number?,
+	SoundOut: number?,
+}
+
 export type Trample = {
 	Speed: number,
 	Radius: number,

@@ -64,6 +64,18 @@ function LeanComponent:Update(controller, dt: number)
 	local joint, root = state.joint, state.root
 	if not joint.Parent or not root.Parent then return end
 
+	if controller.Character:GetAttribute(Config.OwnerAttribute) ~= nil then
+		if not state.rested then
+			joint.C0 = state.rest
+		end
+
+		state.pitch = 0
+		state.side = 0
+		state.rested = true
+		resetMotion(state)
+		return
+	end
+
 	local position = root.Position
 	local travelled = (position - state.lastPosition) * Vector3.new(1, 0, 1)
 	state.lastPosition = position

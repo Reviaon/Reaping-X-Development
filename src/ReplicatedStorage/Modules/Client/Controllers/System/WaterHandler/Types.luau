@@ -40,6 +40,115 @@ export type Foam = {
 	SwellReach: number,
 }
 
+export type WadeSettings = {
+	Effect: { string },
+	Timeout: number,
+	Reach: number,
+	Interval: number,
+	FadeIn: number,
+	FadeOut: number,
+}
+
+export type Particles = {
+	Rate: number,
+	Prewarm: number,
+	Lifetime: NumberRange,
+	Size: { { number } },
+	Color: Color3,
+	Transparency: { { number } },
+	LightEmission: number?,
+	Speed: NumberRange,
+	Spread: number?,
+	Acceleration: Vector3,
+	Drag: number,
+}
+
+export type FieldSettings = {
+	Box: Vector3,
+	Forward: number,
+	Texture: string,
+	Motes: Particles,
+	Risers: Particles,
+	DetailShare: number,
+	BlurName: string,
+	BlurDown: number,
+	BlurUp: number,
+	FadeDepth: number,
+	IntensityRate: number,
+	PitchRate: number,
+}
+
+export type LimbSpec = {
+	Scale: number,
+	Rate: number,
+	Splash: boolean,
+}
+
+export type LimbSettings = {
+	Wake: { string },
+	Splash: { string },
+	Ripple: string,
+	Parts: { [string]: LimbSpec },
+	Reach: number,
+	Least: number,
+	Scan: number,
+	MaxSwimmers: number,
+	Slack: number,
+	MinDepth: number,
+	MaxDepth: number,
+	Lift: number,
+	MinSpeed: number,
+	FullSpeed: number,
+	SplashSpeed: number,
+	SplashFull: number,
+	SplashGap: number,
+	SplashScale: number,
+	SplashBurst: number,
+	RippleScale: number,
+	SplashVolume: number,
+	SplashPitch: NumberRange,
+	SoundGap: number,
+	Linger: number,
+}
+
+export type LimbEmitter = {
+	Emitter: ParticleEmitter,
+	Rate: number,
+	Burst: number,
+}
+
+export type Limb = {
+	Part: BasePart,
+	Spec: LimbSpec,
+	Attachment: Attachment,
+	Emitters: { LimbEmitter },
+	Last: Vector3?,
+	Hand: Vector3?,
+	Ready: number,
+	Lit: boolean,
+}
+
+export type LimbSwimmer = {
+	Character: Model,
+	Root: BasePart,
+	Limbs: { Limb },
+	Splash: Attachment,
+	Bursts: { LimbEmitter },
+	Ripple: ParticleEmitter?,
+	Sound: Sound?,
+	Surface: number,
+	Wanted: boolean,
+	Quiet: number,
+	Splashed: boolean,
+}
+
+export type UnderwaterSettings = {
+	Key: string,
+	Overlay: string,
+	Depth: number,
+	Field: FieldSettings,
+}
+
 export type Config = {
 	Tag: string,
 	Folder: { string },
@@ -47,7 +156,25 @@ export type Config = {
 	Default: { number },
 	Wobble: number,
 	WobbleSpeed: number,
+	Wade: WadeSettings,
+	Limbs: LimbSettings,
+	Underwater: UnderwaterSettings,
 	Foam: Foam,
+}
+
+export type WearSound = {
+	Sound: Sound,
+	Volume: number,
+	Tween: Tween?,
+}
+
+export type Wear = {
+	Root: BasePart,
+	Attachment: Attachment,
+	Rest: Vector3,
+	Emitters: { ParticleEmitter },
+	Sounds: { WearSound },
+	Active: boolean,
 }
 
 export type Layer = {

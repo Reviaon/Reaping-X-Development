@@ -25,6 +25,14 @@ return {
 		Mobs = 1,
 		Environment = 1,
 		Weather = 1,
+		Underwater = 1,
+	},
+
+	Muffle = { --@ What `Muffle` does to every SoundGroup but `Clear`: an equaliser in decibels, the low band doubling as the volume cut
+		LowGain = -9,
+		MidGain = -23,
+		HighGain = -49,
+		Clear = { Underwater = true }, --@ Groups left as they are
 	},
 
 	AvoidRepeat = true, --@ A random pick never repeats the variant that path played last

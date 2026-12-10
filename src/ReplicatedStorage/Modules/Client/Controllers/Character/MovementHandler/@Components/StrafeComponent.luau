@@ -77,7 +77,7 @@ local function update(controller)
 
 	local MoveDirection = Humanoid.MoveDirection
 
-	if MoveDirection.Magnitude <= 0 then
+	if MoveDirection.Magnitude <= 0 or controller.StatusService:CheckStatuses(controller.Character, { IsSwimming = true }) then
 		stopAnimation(controller)
 		return
 	end

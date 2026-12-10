@@ -359,6 +359,11 @@ function StatusService:IsActionLocked(Entity)
 	return self:CheckStatuses(Entity, StatusLibrary.ActionLock)
 end
 
+function StatusService:IsCombatLocked(Entity)
+	if typeof(Entity) ~= "Instance" or not Entity:IsA("Model") then return false end
+	return self:CheckStatuses(Entity, StatusLibrary.CombatLock)
+end
+
 function StatusService:GetRemainingTime(Entity, Name)
 	ValidateEntity(Entity)
 	ValidateName(Name)

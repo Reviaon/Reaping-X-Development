@@ -27,9 +27,11 @@ local function root(): Instance?
 	return found
 end
 
+local fade = Config.Fade
+
 local function light(instance: Instance, name: string, value: any)
 	if type(value) == "number" or typeof(value) == "Color3" then
-		local ok, tween = pcall(TweenService.Create, TweenService, instance, Config.Fade, { [name] = value })
+		local ok, tween = pcall(TweenService.Create, TweenService, instance, fade, { [name] = value })
 
 		if ok then
 			table.insert(tweens, tween)
@@ -94,7 +96,9 @@ local function cross(sources: { [string]: Instance }, target: Instance)
 	end
 end
 
-function Presets.Apply(sets: { string }, time: string)
+function Presets.Apply(sets: { string }, time: string, over: number?)
+	fade = if over then TweenInfo.new(over, Config.Fade.EasingStyle, Config.Fade.EasingDirection) else Config.Fade
+
 	local folder = root()
 	local presets: { Instance } = {}
 

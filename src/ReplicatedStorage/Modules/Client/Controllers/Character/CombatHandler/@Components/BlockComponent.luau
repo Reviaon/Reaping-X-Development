@@ -159,7 +159,9 @@ function BlockComponent:CanActivate(controller, _combatState): boolean
 		IsAttacking = true,
 		IsCrouching = true,
 		[BlockLibrary.LockStatus] = true,
-	}) or controller.StatusService:IsHitYielded(Character) or controller.StatusService:IsActionLocked(Character) then
+	}) or controller.StatusService:IsHitYielded(Character) or controller.StatusService:IsActionLocked(Character)
+		or controller.StatusService:IsCombatLocked(Character)
+	then
 		return false
 	end
 

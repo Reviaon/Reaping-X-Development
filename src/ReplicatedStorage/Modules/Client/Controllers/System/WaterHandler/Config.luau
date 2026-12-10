@@ -11,6 +11,88 @@ return {
 	Wobble = 0.1, --@ Share of its speed a layer's scroll wanders by, on noise so it eases rather than jitters
 	WobbleSpeed = 0.08, --@ How quickly that wander moves
 
+	Wade = { --@ Splash and sound worn while walking through water shallower than the hips
+		Effect = { "Storage", "Particles", "MovementVFX", "Swimming", "Wade" }, --@ Under ReplicatedStorage; emitters authored on are switched, sounds faded
+		Timeout = 30, --@ Seconds to wait for it
+		Reach = 3.5, --@ Studs below the root the surface may sit and still be waded
+		Interval = 0.1, --@ Seconds between looks
+		FadeIn = 0.2,
+		FadeOut = 0.4,
+	},
+
+	Limbs = { --@ Spray where each body part of a swimmer crosses the waterline while it moves, and a splash where a part plunges in (each arm stroke); every player nearby, so swimmers see one another's
+		Wake = { "Storage", "Particles", "MovementVFX", "Swimming", "Wake" }, --@ Under ReplicatedStorage; its emitters authored on are copied per part, scaled
+		Splash = { "Storage", "Particles", "MovementVFX", "Swimming", "Splash" }, --@ The ripple emitter and the sound are taken from it
+		Ripple = "Water Surface Ripple", --@ Emitter in `Splash` laid flat on the water at each plunge
+		Parts = { --@ Body part -> its spray: `Scale` sizes it, `Rate` is the share of the Wake's rate at `FullSpeed`, `Splash` lets its far end (the hand, along the part's -Y) splash as it plunges in. Legs and head stay under or over the water while swimming; add them here to give them spray
+			Torso = { Scale = 0.8, Rate = 0.7, Splash = false },
+			["Left Arm"] = { Scale = 0.5, Rate = 0.6, Splash = true },
+			["Right Arm"] = { Scale = 0.5, Rate = 0.6, Splash = true },
+		},
+		Reach = 110, --@ Studs from the camera within which swimmers get spray
+		Least = 0.5, --@ Share of `Reach`, rates and bursts kept at the lowest detail
+		Scan = 0.2, --@ Seconds between looks for who is in the water
+		MaxSwimmers = 8,
+		Slack = 2, --@ Studs above the surface the root may be and still be asked about (the crawl rides above it)
+		MinDepth = -0.8, --@ Root depth range that counts as swimming; deeper is diving, shallower is wading (WaterHandler/Wade)
+		MaxDepth = 3.5,
+		Lift = 0.05, --@ Studs above the water the spray and splash sit
+		MinSpeed = 1.5, --@ Studs a second a part's crossing must move across the water to spray
+		FullSpeed = 10, --@ Crossing speed for the full rate
+		SplashSpeed = 1.5, --@ Studs a second downward a hand must plunge through the surface to splash (the crawl enters at about 2.4–3.8)
+		SplashFull = 6, --@ Plunge speed for a full splash; slower is smaller
+		SplashGap = 0.3, --@ Seconds before the same part can splash again
+		SplashScale = 0.6, --@ Size of the splash's spray against the Wake's
+		SplashBurst = 0.6, --@ Share of each Wake emitter's `EmitCount` burst a full splash throws
+		RippleScale = 0.18, --@ Size of the ripple against the Splash kit's
+		SplashVolume = 0.08, --@ Volume of a full splash's sound
+		SplashPitch = NumberRange.new(0.95, 1.3), --@ Its pitch, picked per splash
+		SoundGap = 0.15, --@ Seconds between splash sounds from one swimmer
+		Linger = 1.5, --@ Seconds spray lingers after a swimmer leaves before it is taken away
+	},
+
+	Underwater = { --@ While the camera is under: the `Underwater` environment overlay (lighting, bed, muffle) and the field
+		Key = "Underwater", --@ Overlay key on EnvironmentHandler
+		Overlay = "Underwater", --@ EnvironmentLibrary/Overlays entry
+		Depth = 0.05, --@ Studs the camera must be under before it counts
+		Field = { --@ Motes and rising bubbles in a box ahead of the camera, kept inside the pool, and a blur thicker looking down
+			Box = Vector3.new(56, 34, 60), --@ Studs; shrunk to fit a smaller pool
+			Forward = 18, --@ Studs ahead of the camera the box sits
+			Texture = "rbxasset://textures/particles/smoke_main.dds",
+			Motes = {
+				Rate = 46,
+				Prewarm = 210, --@ Burst that fills the box on entry
+				Lifetime = NumberRange.new(7, 13),
+				Size = { { 0, 0.2 }, { 1, 0.26 } },
+				Color = Color3.fromRGB(198, 232, 246),
+				Transparency = { { 0, 1 }, { 0.2, 0.62 }, { 0.8, 0.66 }, { 1, 1 } },
+				Speed = NumberRange.new(0.15, 0.8),
+				Acceleration = Vector3.new(0.4, 0.55, 0.15),
+				Drag = 1.4,
+			},
+			Risers = {
+				Rate = 7,
+				Prewarm = 16,
+				Lifetime = NumberRange.new(2.5, 5.5),
+				Size = { { 0, 0.22 }, { 1, 0.34 } },
+				Color = Color3.fromRGB(224, 248, 255),
+				Transparency = { { 0, 1 }, { 0.15, 0.4 }, { 0.85, 0.5 }, { 1, 1 } },
+				LightEmission = 0.75,
+				Speed = NumberRange.new(0.5, 1.5),
+				Spread = 55,
+				Acceleration = Vector3.new(0.2, 6.5, 0),
+				Drag = 2.2,
+			},
+			DetailShare = 0.5, --@ Share of rates and prewarm kept at the lowest detail
+			BlurName = "UnderwaterBlur",
+			BlurDown = 11, --@ Blur looking straight down
+			BlurUp = 6, --@ Blur looking straight up
+			FadeDepth = 1.5, --@ Studs under over which the field eases to full
+			IntensityRate = 10,
+			PitchRate = 8,
+		},
+	},
+
 	Foam = { --@ A line of foam laid round whatever stands in the water (banks, rocks, trunks), swelling along its length
 		Reach = 110, --@ Studs from the player within which foam is laid
 		Slack = 15, --@ Studs past `Reach` before a line is taken away, so one at the edge doesn't flicker

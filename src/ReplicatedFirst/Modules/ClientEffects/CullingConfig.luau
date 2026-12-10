@@ -13,7 +13,9 @@ CullingConfig.DistanceOverrides = {
 
 --@ Effect paths that always play regardless of distance (lower-cased). Reserve for global
 --@ cues that are not tied to a spot in the world.
-CullingConfig.AlwaysPlay = {}
+CullingConfig.AlwaysPlay = {
+	["movement.swimbody"] = true,
+}
 
 --@ Info keys searched, in order, for the effect's origin. Payloads are not uniform -- weapon
 --@ visuals carry Info.Character, ForceField carries Info.Char -- so the origin is resolved by

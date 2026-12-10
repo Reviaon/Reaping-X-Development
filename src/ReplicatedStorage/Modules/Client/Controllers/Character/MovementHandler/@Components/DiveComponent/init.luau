@@ -177,6 +177,7 @@ function DiveComponent:CanActivate(controller)
 		IsDiving = true,
 		IsRagdolled = true,
 		ComboLocked = true,
+		IsSwimming = true,
 		}) or controller.StatusService:IsHitYielded(_character) or controller.StatusService:IsActionLocked(_character) then
 		return false
 	end

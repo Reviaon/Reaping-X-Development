@@ -78,6 +78,7 @@ export type Config = {
 	Legs: { string },
 	Range: number,
 	MinSpeed: number,
+	SwimStatus: string,
 	Lift: number,
 	Contact: number,
 	Swing: LowSwing,

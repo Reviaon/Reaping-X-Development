@@ -1059,6 +1059,108 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
   `Main.Platforms.Platform`), and a folder in `Storage.Lighting` with one preset per time of day.
 - **A new zone:** add a module in `Zones`, a tagged part and any presets, sounds or VFX it names.
 - **A new time of day:** add a line in `Times` and a preset in every set.
+- **Overlays** (`EnvironmentLibrary/Overlays/<Name>`, `EnvironmentHandler:Overlay(key, name?)`): a layer laid
+  over arena, weather and zone while something holds it.
+  - **Fields:** `Lighting` (a `Storage.Lighting` set, applied last), `Sounds` (one looped SoundLibrary path),
+    `Muffle` (muffles every other sound group), `Fade`, `SoundIn` and `SoundOut` (seconds).
+  - **Keys:** each holder has its own key, and `Overlay(key, nil)` lets go. `Underwater` is the first.
+  - **Muffle** (`SoundService:Muffle(key, on, fade)`): an equaliser on every SoundGroup but those in
+    `Config.Muffle.Clear` (the `Underwater` group). Sounds on no group aren't muffled.
+
+### Water and swimming
+
+Ported from UFG's swim, `WaterRender/Wade` and `WaterRender/Underwater`. Water is any part tagged `Water`:
+the part is the volume, its top face is the surface.
+
+- **`GlobalFunctions.Water`:** `At(point, slack)` returns the surface height, the part and the depth
+  (negative above the surface). A Cylinder whose axis stands upright is a round pool, so the Forest's lakes
+  are tested as circles. Box tests only, no rays.
+- **SwimHandler** (`Controllers/Character/SwimHandler`, client): the swim starts when the water is 0.5 studs
+  over the root and the floor is out of standing reach. It ends when the shore lifts the body out.
+  - **Body:** PlatformStanding (enabled only for the swim, since spawn disables it against flings), plus three
+    constraints: `SwimVelocity`, `SwimFacing` and `SwimFloat`.
+  - **Surface:** the water is opaque, so the float sets how much of the swimmer shows (UFG's 1.3 hid all
+    but half the head). The float settles about 0.25 higher than it aims.
+    - **Treading:** aims at `FloatDepth` (0.6); the root sits 0.33 under, with the head and shoulders out.
+    - **Swimming forward:** blends to `FloatStroke` (0) at the cruise pace, because the crawl clip lays the
+      body flat. The root rides 0.27 over the water, with the head and back out.
+    - **No forward pitch:** at the surface the lean doesn't pitch the body toward a downward look
+      (`SurfacePitchDown` 0). It still turns and banks, and diving keeps the full pitch. Looking 40° down
+      used to sink the head a stud.
+    - It moves level. The root `Wake` keeps only its sound (`WakeParticles` false); the spray comes from
+      `WaterHandler/Limbs`.
+  - **Sprint** works in the water: Shift swims at `SurfaceSprint` / `DivingSprint` (11 against 7), and the
+    strokes play faster, since their rate is read against the cruise pace (up to `StrokeRateMax`, 1.4×). The
+    land sprint clip is suppressed while swimming.
+  - **Diving:** steers with the camera, pitch included, and is braked above the floor. `E` plunges from the
+    surface. `Space` under water while swimming forward is a boost stroke that widens the lens through
+    `CameraHandler:HoldFov`.
+  - **Jumping out:** `Space` at the surface ends the swim and launches straight up at `LeapSpeed` (50, the
+    normal jump). No swim starts again while the body is still rising (`LeapGrace`). This stands in for a
+    ledge climb, which comes later.
+  - **Dive leap** (`Leap.luau`, `DiveLeap`): `Space` while sprinting forward at the surface leaps forward out
+    of the water and back in.
+    - **Arc:** 35 forward and 50 up; about 0.52 s in the air, 6.5 studs high and 17 long.
+    - **Clip:** a dive clip from 0.1 s, past the crouch, with the speed set from the airtime so it reaches
+      0.6 (rolled head-down, hands leading) as the body meets the water.
+    - **Tilt:** each frame the swim lean pitches the root joint so the body points along the flight path. It
+      compares the clip's own pose with the velocity, forward up to `MaxTilt` and back up to `BackTilt`.
+      Measured within 3–12° of the path through the flight, and 146° against 145° at entry.
+    - **Re-entry:** a splash, the clip fades out (`EndFade`) and the sprint swim carries on. A leap that lands
+      on ground ends the same way.
+    - It began as an accident: the sprint's 35 walk speed steering the plain jump in the air.
+  - **A fall into deep water** starts the dive clip in the air, so the body enters on the plunge frames.
+    - **Lead:** the root meets the water `DiveLead` (0.65) s into the clip. Both clips wind up for 0.3 s,
+      roll head-down by 0.5, and hold head-down with the hands leading through about 0.9.
+    - **Short falls:** a fall that reaches the water sooner starts the clip part-way in, so entry still
+      lands at 0.65.
+    - **Measured:** drops of 12, 20, 32 and 60 studs all entered at 0.66–0.67 s, with the torso 169°
+      head-down.
+  - **Resurfacing** holds the body for `HoldBreak.Resurface` (0.2 s). After that, movement input ends the
+    hold and the clip fades under the strokes; with no input the whole 1.25 s clip plays. Swimming resumes
+    by about 0.3 s, where it used to wait out the whole clip. Add a role to `HoldBreak` to make other
+    one-shots breakable.
+  - **Strokes:** the four directional clips blend on a `GlobalFunctions.GradientBand` ring by heading. The
+    surface swaps forward for `SwimForwardSurface`.
+    - **Phase per clip** (`StrokePhases`): where each clip sits in its own cycle against the ring.
+    - **Why:** a diagonal blends two clips. In step, a side stroke against a forward one snapped an arm
+      60–145° in a single frame. Forward-left snapped the right arm 60° at the surface and 62° diving.
+    - **Measured:** each pair's clean offset range was swept, and the phases sit at least 0.10 inside every
+      one. Now forward-left peaks at 8.3° a frame at the surface and 11.3° diving, the same as straight ahead.
+    - **Re-sweep** if a clip is replaced. Anything against `SwimBackward` is clean at every offset.
+  - **Lean:** the root joint leans toward the camera and banks into turns, written last in the render step.
+    It claims `RootJointOwner`, and `LeanComponent` stands aside while it's set.
+  - **Statuses:** `IsSwimming` (walk and jump 0; refuses the dodge dive and crouch) and `NoRotate`.
+    `IsRagdolled` or `InPairScene` stops a swim.
+  - **No combat in the water:** `IsSwimming` is in `StatusLibrary.CombatLock`, read by
+    `StatusService:IsCombatLocked`.
+    - `CombatHandler:CanBeginBranch` refuses every branch: light, heavy, push, tackle and ranged.
+    - Blocking refuses, and the ranged `CancelOn` drops any aim or draw.
+    - Entering the water interrupts whatever was swinging and lowers a raised block.
+    - The weapon idle and strafe walk clips stand down while swimming.
+    - It's a client gate. The server doesn't see `IsSwimming`.
+    - Add a status to `CombatLock` to gate combat the same way.
+  - **Seen by everyone:** `Movement.SwimBody` (bubbles and trails on the limbs while diving),
+    `Movement.WaterSplash` and `Movement.DiveSplash` (rings and droplets) go out through `EffectService`.
+- **WaterHandler/Wade:** a splash and sound held at the waterline while walking through water shallower
+  than the hips.
+- **WaterHandler/Limbs:** water on the body, for every player swimming nearby (root from 0.8 over to 3.5
+  under the water). Other players' limbs animate on your client, so nothing is sent over the network.
+  - **Spray:** a scaled copy of the `Wake` spray sits where each listed part (torso, both arms) crosses the
+    waterline. It runs while that crossing moves, faster with speed.
+  - **Splash:** a hand plunging through the surface (the arm's −Y end, faster than `SplashSpeed`) bursts
+    spray, a small ripple from the Splash kit, and a quiet splash sound at a random pitch. In the crawl
+    that's once per stroke.
+  - **Cost:** about 0.02 ms of script and 9 emitters per swimmer. Add a part (head, legs) in `Parts`.
+- **WaterHandler/Underwater:** while the camera is under, it holds the `Underwater` overlay (lighting set, the
+  `Underwater.Beds.Ambience` bubbles and the muffle), and runs `Underwater/Field`: motes, rising bubbles and
+  a blur that thickens looking down.
+- **Assets** (place only):
+  - The clips are in `Storage.Animations.Player.Movement.Swimming`, re-uploaded to the group from UFG's.
+  - `Wake`, `Body`, `Splash`, `Wade` and `Droplet` are in `Storage.Particles.MovementVFX.Swimming`.
+  - The `Underwater` set (Day and Night) is in `Storage.Lighting`.
+- **Banks:** UFG left the water over banks by climbing. Until the ledge climb exists, the jump clears a bank
+  about 2 studs over the water. Most of the Forest lake's banks stand 2–9 studs over it.
 
 ---
 
@@ -1482,7 +1584,7 @@ The `luau-lsp` that ships with the VS Code extension can check from a shell. Bui
 analyze the morph folders:
 
 ```
-rojo sourcemap default.project.json -o sourcemap.json
+argon sourcemap default.project.json -o sourcemap.json
 "%USERPROFILE%/.vscode/extensions/johnnymorganz.luau-lsp-<version>-win32-x64/bin/server.exe" analyze --platform=roblox --sourcemap=sourcemap.json --definitions=@roblox="%APPDATA%/Code/User/globalStorage/johnnymorganz.luau-lsp/globalTypes.None.d.luau" src/ServerScriptService/Server/Services/MorphService src/ReplicatedStorage/Modules/Client/Controllers/Character/MorphHandler src/ReplicatedStorage/Libraries/MorphLibrary
 ```
 

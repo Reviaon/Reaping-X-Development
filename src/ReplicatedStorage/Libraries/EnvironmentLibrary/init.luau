@@ -58,6 +58,10 @@ function EnvironmentLibrary.Weather(name: string?): Types.Weather?
 	return entry("Weathers", name)
 end
 
+function EnvironmentLibrary.Overlay(name: string?): Types.Overlay?
+	return entry("Overlays", name)
+end
+
 function EnvironmentLibrary.Weathers(): { string }
 	return names("Weathers")
 end

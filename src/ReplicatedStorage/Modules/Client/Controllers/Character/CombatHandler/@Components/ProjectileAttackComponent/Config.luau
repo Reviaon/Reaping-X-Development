@@ -3,7 +3,7 @@ return {
 	Status = "IsAiming",
 	Priority = Enum.AnimationPriority.Action3,
 	OverPriority = Enum.AnimationPriority.Action4, --@ A stance phase that plays over its hold clip (`under`)
-	CancelOn = { IsBlocking = true, IsRagdolled = true, IsDiving = true },
+	CancelOn = { IsBlocking = true, IsRagdolled = true, IsDiving = true, IsSwimming = true },
 	RigPart = "RigPart", --@ Attribute the server puts on a held weapon's parts
 	NockWeld = "@NockWeld",
 	Grip = "Grip", --@ Attachment on an arrow whose frame the nock points and clips place; without one, the arrow's own centre

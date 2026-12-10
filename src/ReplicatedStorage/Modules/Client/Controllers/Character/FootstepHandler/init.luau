@@ -119,7 +119,9 @@ local function step(watch: Types.Watch)
 	local velocity = root.AssemblyLinearVelocity * FLAT
 	local speed = velocity.Magnitude
 
-	if not root.Parent or watch.Humanoid.Health <= 0 or speed < Config.MinSpeed or watch.Humanoid.FloorMaterial == Enum.Material.Air then
+	if not root.Parent or watch.Humanoid.Health <= 0 or speed < Config.MinSpeed or watch.Humanoid.FloorMaterial == Enum.Material.Air
+		or watch.Humanoid:GetState() == Enum.HumanoidStateType.PlatformStanding or watch.Character:GetAttribute(Config.SwimStatus)
+	then
 		for _, foot in watch.Feet do
 			Stride.Reset(foot)
 		end

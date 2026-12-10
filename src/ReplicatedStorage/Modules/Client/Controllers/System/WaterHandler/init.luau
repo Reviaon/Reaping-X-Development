@@ -3,11 +3,21 @@ local Jloader = require(ReplicatedStorage:WaitForChild("JLoader"))
 local WaterHandler = Jloader.CreateHandler({ Name = script.Name })
 
 local Foam = require("@self/Foam")
+local Limbs = require("@self/Limbs")
 local Scroll = require("@self/Scroll")
+local Underwater = require("@self/Underwater")
+local Wade = require("@self/Wade")
 
 function WaterHandler:Load()
 	Scroll.Run()
 	Foam.Run()
+	Wade.Run()
+	Underwater.Run()
+	Limbs.Run()
+end
+
+function WaterHandler:Under(): boolean
+	return Underwater.Under()
 end
 
 return WaterHandler

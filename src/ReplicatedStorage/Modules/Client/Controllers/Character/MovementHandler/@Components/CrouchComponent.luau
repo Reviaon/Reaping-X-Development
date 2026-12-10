@@ -3,7 +3,7 @@ local Jloader = require("@game/ReplicatedStorage/JLoader")
 
 local CrouchComponent = {}
 
-local REFUSED_BY = { IsCrouching = true, IsBlocking = true, IsSprinting = true }
+local REFUSED_BY = { IsCrouching = true, IsBlocking = true, IsSprinting = true, IsSwimming = true }
 local START_FADE = 0.3
 local STOP_FADE = 0.2
 

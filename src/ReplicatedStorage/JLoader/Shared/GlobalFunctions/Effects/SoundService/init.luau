@@ -7,6 +7,7 @@ local Emitter = require("@self/Emitter")
 local Tracker = require("@self/Tracker")
 local Resident = require("@self/Resident")
 local Groups = require("@self/Groups")
+local Muffle = require("@self/Muffle")
 
 local SoundService = {}
 
@@ -152,6 +153,10 @@ function SoundService:TuneGroup(Category: string, Volume: number, Fade: number?)
 	if Group then
 		Apply(Group, { Volume = Volume }, Fade)
 	end
+end
+
+function SoundService:Muffle(Key: string, On: boolean, Fade: number?)
+	Muffle.Set(Key, On, Fade)
 end
 
 function SoundService:PreloadList(Prefix: string?): { Sound }

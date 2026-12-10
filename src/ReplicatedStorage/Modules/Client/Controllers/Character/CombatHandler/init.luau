@@ -205,6 +205,7 @@ function CombatHandler:InitCharacter(controller)
 
 	local interrupted = false
 	local inScene = false
+	local locked = false
 
 	CombatHandler.Trove:Connect(Character.AttributeChanged, function()
 		local yielded = controller.StatusService:IsHitYielded(Character)
@@ -215,6 +216,15 @@ function CombatHandler:InitCharacter(controller)
 		end
 
 		interrupted = yielded
+
+		local combatLocked = controller.StatusService:IsCombatLocked(Character)
+
+		if combatLocked and not locked then
+			CombatHandler:Interrupt(controller)
+			CombatHandler:StopBlock(controller)
+		end
+
+		locked = combatLocked
 
 		local scened = controller.PairSceneService.IsInScene(Character)
 
@@ -321,7 +331,9 @@ function CombatHandler:CanBeginBranch(controller, branchName: string): boolean
 
 	CombatHandler:StateFor(controller).ActiveWeapon = CombatHandler:ResolveActiveWeapon(controller)
 
-	if controller.StatusService:IsHitYielded(Character) or controller.StatusService:IsActionLocked(Character) then
+	if controller.StatusService:IsHitYielded(Character) or controller.StatusService:IsActionLocked(Character)
+		or controller.StatusService:IsCombatLocked(Character)
+	then
 		return false
 	end
 

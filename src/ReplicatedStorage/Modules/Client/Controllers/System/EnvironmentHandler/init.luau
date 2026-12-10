@@ -25,6 +25,49 @@ local At = EnvironmentLibrary.At
 
 local zone: string? = nil
 local queued = false
+local overlays: { [string]: string? } = {}
+local lastOverlays: { [string]: string? } = {}
+local overlayFade: number? = nil
+
+local function applyOverlays(sets: { string })
+	local keys = {}
+
+	for key in overlays do
+		table.insert(keys, key)
+	end
+
+	table.sort(keys)
+
+	for _, key in keys do
+		local overlay = EnvironmentLibrary.Overlay(overlays[key])
+
+		if overlay and overlay.Lighting then
+			table.insert(sets, overlay.Lighting)
+		end
+	end
+
+	local Sounds = Jloader.GlobalFunctions.SoundService
+
+	for key, name in lastOverlays do
+		if overlays[key] ~= name then
+			local overlay = EnvironmentLibrary.Overlay(name)
+			local out = if overlay then overlay.SoundOut else nil
+
+			Ambience.Set(`Overlay:{key}`, nil, nil, out)
+			Sounds:Muffle(`Overlay:{key}`, false, out)
+		end
+	end
+
+	for key, name in overlays do
+		local overlay = EnvironmentLibrary.Overlay(name)
+		if not overlay then continue end
+
+		Ambience.Set(`Overlay:{key}`, overlay.Sounds, overlay.SoundIn, overlay.SoundOut)
+		Sounds:Muffle(`Overlay:{key}`, overlay.Muffle == true, overlay.SoundIn)
+	end
+
+	lastOverlays = table.clone(overlays)
+end
 
 local function apply()
 	queued = false
@@ -45,10 +88,14 @@ local function apply()
 		table.insert(sets, here.Lighting)
 	end
 
+	applyOverlays(sets)
+
 	local sounds = if here and here.Sounds ~= nil then here.Sounds else arena.Sounds
 	local visuals = if here and here.Visuals ~= nil then here.Visuals else arena.Visuals
+	local over = overlayFade
+	overlayFade = nil
 
-	Presets.Apply(sets, time)
+	Presets.Apply(sets, time, over)
 	Sky.Set(arena.Sky, if weather then weather.Sky else nil)
 	Ambience.Set("Arena", At(sounds, time))
 	local rain = if weather then At(weather.Sounds, time) else nil
@@ -86,6 +133,16 @@ end
 
 function EnvironmentHandler:Zone(): string?
 	return zone
+end
+
+function EnvironmentHandler:Overlay(key: string, name: string?)
+	if overlays[key] == name then return end
+
+	local overlay = EnvironmentLibrary.Overlay(name or overlays[key])
+
+	overlays[key] = name
+	overlayFade = if overlay then overlay.Fade else nil
+	queue()
 end
 
 function EnvironmentHandler:Load()

@@ -9,6 +9,8 @@ return{
 	HitYield = { "IsStunned", "GuardBroken", "IsGrappled", "IsChoked" },
 	HitGuard = { "IsGuarding" },
 	ActionLock = { "IsPushing", "IsSprintPushing", "IsTackling", "InPairScene", "IsCarrying", "IsGettingUp" },
+	CombatLock = { "IsSwimming" }, --@ No attack, push, tackle, shot or block starts under these, and one under way is dropped; movement (sprint) still works
+
 	PropertyModes = { JumpPower = "Min" },
 	
 	Types = {
@@ -148,6 +150,12 @@ return{
 			WalkSpeed = 0,
 			JumpPower = 0,
 			Priority = 5;
+		};
+
+		IsSwimming = { --@ Held by SwimHandler; the swim's constraints move the body, so the humanoid walks and jumps nowhere
+			WalkSpeed = 0,
+			JumpPower = 0,
+			Priority = 6;
 		};
 
 		IsCrouching = { --@ Caps walking at 5 under any status, aiming included
