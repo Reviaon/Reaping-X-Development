@@ -41,7 +41,7 @@ return{
 		};
 
 		IsSprinting = {
-			WalkSpeed = 30,
+			WalkSpeed = 35,
 			JumpPower = 50,
 			Priority = 3;
 		};	

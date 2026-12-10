@@ -12,6 +12,7 @@ WindShake.Active = 0
 
 local records: { [BasePart]: Types.Record } = {}
 local classes: { [string]: Types.Class } = {}
+local clocks: { [string]: number } = {}
 local watching: { RBXScriptConnection } = {}
 local parts: { BasePart } = table.create(512)
 local frames: { CFrame } = table.create(512)
@@ -19,10 +20,10 @@ local count = 0
 local ticking: RBXScriptConnection? = nil
 
 local direction = Vector3.new(1, 0, 0)
+local steady = Vector3.new(1, 0, 0)
 local speed = 0
 local power = 0
-
-local stamps: { [{ BasePart }]: number } = setmetatable({}, { __mode = "k" }) :: any
+local eased = 0
 
 VectorMap.Resize(Config.VoxelSize)
 
@@ -36,36 +37,71 @@ local function reach(): number
 	return most * WindShake.Scale
 end
 
-local function shake(part: BasePart, class: Types.Class, now: number, alpha: number, step: number)
+local function unit(vector: Vector3, fallback: Vector3): Vector3
+	if vector.Magnitude < 1e-3 then return fallback end
+
+	return vector.Unit
+end
+
+local function aim(record: Types.Record)
+	local pivoted = record.Origin * record.Pivot
+	local localWind = pivoted:VectorToObjectSpace(direction)
+
+	record.Pivoted = pivoted
+	record.Along = unit(localWind, Vector3.xAxis)
+	record.Across = unit(localWind:Cross(Vector3.yAxis), Vector3.zAxis)
+	record.AxisWind = direction
+end
+
+local function push(part: BasePart, frame: CFrame)
+	count += 1
+	parts[count] = part
+	frames[count] = frame
+end
+
+local function settle(part: BasePart, record: Types.Record)
+	if record.Lean == 0 and record.Flutter == 0 then return end
+
+	record.Lean = 0
+	record.Flutter = 0
+	push(part, record.Origin)
+end
+
+local function sway(part: BasePart, eye: Vector3, limit: number, strength: number, clock: number)
 	local record = records[part]
 	if not record then return end
 
-	local amp = power * class.Power * Config.Amplitude
-	local freq = now * speed * class.Speed * Config.Frequency
-	if amp < 1e-5 or freq < 1e-5 then return end
+	local centre = record.Centre
+	local away = (eye - centre).Magnitude
 
-	if record.AxisWind ~= direction then
-		local pivoted = record.Origin * record.Pivot
-		local localWind = pivoted:VectorToObjectSpace(direction)
-
-		record.Pivoted = pivoted
-		record.LocalWind = localWind
-		record.Axis = localWind:Cross(Vector3.yAxis)
-		record.AxisWind = direction
+	if away >= limit then
+		settle(part, record)
+		return
 	end
 
-	local seed = record.Seed
-	local lean = (math.noise(freq, 0, seed) + 0.4) * amp
-	local low = amp / 3
-	local blend = math.clamp(step + alpha, 0.1, 0.5)
-	local goal = (record.Pivoted :: CFrame)
-		* CFrame.fromAxisAngle(record.Axis :: Vector3, -lean)
-		* CFrame.Angles(math.noise(seed, 0, freq) * low, math.noise(seed, freq, 0) * low, math.noise(freq, seed, 0) * low)
+	if record.AxisWind ~= direction then
+		aim(record)
+	end
+
+	local edge = math.clamp((limit - away) / Config.Fade, 0, 1)
+	local phase = clock + (centre.X * steady.X + centre.Z * steady.Z) * Config.Wave + record.Phase
+	local lean = strength * edge * (Config.Bias + (1 - Config.Bias) * math.sin(phase))
+	local flutter = strength * edge * Config.Flutter * math.sin(phase * Config.FlutterRate + record.Phase)
+
+	local change = math.abs(lean - record.Lean) + math.abs(flutter - record.Flutter)
+	local moved = change * (record.Radius + Config.Shift)
+
+	if moved < math.rad(Config.Step) * math.max(away, Config.Near) then return end
+
+	record.Lean = lean
+	record.Flutter = flutter
+
+	local turned = (record.Pivoted :: CFrame)
+		* CFrame.fromAxisAngle(record.Across :: Vector3, -lean)
+		* CFrame.fromAxisAngle(record.Along :: Vector3, flutter)
 		* record.PivotInverse
 
-	count += 1
-	parts[count] = part
-	frames[count] = part.CFrame:Lerp(goal + direction * lean * amp * 2, blend)
+	push(part, turned + direction * lean * Config.Shift)
 end
 
 local function update(delta: number)
@@ -78,34 +114,34 @@ local function update(delta: number)
 
 	debug.profilebegin("WindShake")
 
-	local now = os.clock()
 	local eye = camera.CFrame.Position
-	local step = math.min(1, delta * 5)
 	local studs = VectorMap.Studs()
 	local slack = studs * 0.87
+
+	eased += (power - eased) * (1 - math.exp(-delta / Config.Ease))
+
+	for group, class in classes do
+		clocks[group] = (clocks[group] or 0) + delta * speed * class.Speed * Config.Frequency
+	end
 
 	count = 0
 	table.clear(parts)
 	table.clear(frames)
 
 	VectorMap.InView(camera, distance, function(key: Vector3, voxel: VectorMap.Voxel)
-		local centre = (key + Vector3.new(0.5, 0.5, 0.5)) * studs
-		local away = math.max((eye - centre).Magnitude - slack, 0)
+		local middle = (key + Vector3.new(0.5, 0.5, 0.5)) * studs
+		local away = math.max((eye - middle).Magnitude - slack, 0)
 
 		for group, members in voxel do
 			local class = classes[group]
 			local limit = if class then class.Distance * WindShake.Scale else 0
 
 			if limit > 0 and away <= limit then
-				local alpha = (away / limit) ^ 2
-				local last = stamps[members] or 0
+				local strength = eased * class.Power * Config.Amplitude
+				local clock = clocks[group]
 
-				if now - last >= delta * Config.Slower * alpha + Config.Refresh then
-					stamps[members] = now
-
-					for _, part in members do
-						shake(part, class, now, alpha, step)
-					end
+				for _, part in members do
+					sway(part, eye, limit, strength, clock)
 				end
 			end
 		end
@@ -131,9 +167,13 @@ function WindShake.Add(part: Instance, group: string)
 		Group = group,
 		Key = key,
 		Origin = part.CFrame,
+		Centre = part.Position,
+		Radius = part.Size.Magnitude / 2,
 		Pivot = part.PivotOffset,
 		PivotInverse = part.PivotOffset:Inverse(),
-		Seed = math.random(5000) * 0.32,
+		Phase = math.random() * math.pi * 2,
+		Lean = 0,
+		Flutter = 0,
 	}
 
 	VectorMap.Add(key, group, part)
@@ -174,12 +214,17 @@ function WindShake.Watch(tag: string, class: Types.Class)
 	end
 end
 
-function WindShake.Wind(heading: Vector3, newSpeed: number, newPower: number)
+function WindShake.Wind(heading: Vector3, newSpeed: number, newPower: number, newSteady: Vector3?)
 	if heading.Magnitude > 1e-3 then
 		direction = heading.Unit
 	end
 
-	speed, power = newSpeed, newPower
+	if newSteady and newSteady.Magnitude > 1e-3 then
+		steady = newSteady.Unit
+	end
+
+	speed = newSpeed
+	power = newPower
 end
 
 function WindShake.Count(): number

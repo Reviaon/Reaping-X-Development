@@ -11,10 +11,7 @@ return {
 	ExposurePoll = 0.5, --@ Seconds between open-sky checks
 	StatusSource = "Weather", --@ StatusService source, so each check refreshes one entry
 	Linger = 1.5, --@ Seconds the status outlasts the last check that found open sky
-	TrampleTag = "WindGrass", --@ CollectionService tag on grass that running characters flatten
-	TrampleSpeed = 18, --@ Studs a second along the ground a character must move to flatten grass; walking (10) and crouching leave none, sprinting (30) does
-	TrampleRadius = 4, --@ Studs from the feet to a tuft's base within which it's flattened
-	TrampleHeight = 4, --@ Studs above or below the feet a tuft's base may be
+	TrampleTag = "WindGrass", --@ CollectionService tag on grass that running characters flatten; who counts as running is `EnvironmentLibrary.Trample`
 	TrampleCell = 16, --@ Studs per grid cell the tufts are filed in
 	TramplePoll = 0.1, --@ Seconds between checks of who is running through grass
 	TrampleRefresh = 2, --@ Seconds before a flattened tuft can be stamped again, so a runner doesn't resend it every check

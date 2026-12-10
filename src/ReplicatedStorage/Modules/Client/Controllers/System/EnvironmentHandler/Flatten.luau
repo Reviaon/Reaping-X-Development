@@ -13,11 +13,15 @@ local function ease(t: number): number
 	return t * t * (3 - 2 * t)
 end
 
+local function give(t: number): number
+	return 1 - (1 - t) * (1 - t)
+end
+
 local function squash(age: number): (number, boolean)
 	local settings = Config.Grass
 
 	if age < 0 then return 0, false end
-	if age < settings.FlatFall then return ease(age / settings.FlatFall), false end
+	if age < settings.FlatFall then return give(age / settings.FlatFall), false end
 
 	age -= settings.FlatFall
 	if age < settings.FlatHold then return 1, false end
@@ -50,13 +54,36 @@ local function apply(blade: Types.Blade, amount: number)
 	end
 end
 
-local function mark(blade: Types.Blade)
-	local stamp = blade.Part:GetAttribute(Attributes.Trampled)
+local function stamp(blade: Types.Blade, at: number, now: number)
+	local settings = Config.Grass
 
-	if type(stamp) == "number" then
-		blade.Since = stamp
-		crushed[blade] = true
+	if crushed[blade] then
+		local age = now - blade.Since
+		local held = settings.FlatFall + settings.FlatHold
+
+		if age >= 0 and age < held then
+			at = math.min(at, now - math.min(age, settings.FlatFall))
+
+			if at <= blade.Since then return end
+		elseif age >= held then
+			at -= settings.FlatFall * (1 - math.sqrt(1 - blade.Squash))
+		end
 	end
+
+	blade.Since = at
+	crushed[blade] = true
+end
+
+local function mark(blade: Types.Blade)
+	local at = blade.Part:GetAttribute(Attributes.Trampled)
+
+	if type(at) == "number" then
+		stamp(blade, at, workspace:GetServerTimeNow())
+	end
+end
+
+function Flatten.Press(blade: Types.Blade, now: number)
+	stamp(blade, now, now)
 end
 
 function Flatten.Watch(blade: Types.Blade)

@@ -4,6 +4,7 @@ local Jloader = require(ReplicatedStorage:WaitForChild("JLoader"))
 local EnvironmentLibrary = require("@game/ReplicatedStorage/Libraries/EnvironmentLibrary")
 
 local Config = require("./Config")
+local Sky = require("./Sky")
 
 local Sway = {}
 
@@ -25,7 +26,7 @@ local function push()
 		aimed = unit
 	end
 
-	WindShake.Wind(aimed, speed * Config.Sway.Speed, power)
+	WindShake.Wind(aimed, speed * Config.Sway.Speed, power, Sky.Heading())
 	WindShake.Scale = Jloader.GlobalFunctions.Detail.Lerp(Config.Sway.Least, 1)
 end
 

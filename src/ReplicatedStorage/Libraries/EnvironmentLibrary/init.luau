@@ -1,11 +1,27 @@
 local Attributes = require("@self/Attributes")
 local Times = require("@self/Times")
+local Trample = require("@self/Trample")
 local Types = require("@self/Types")
 
 local EnvironmentLibrary = {
 	Attributes = Attributes,
 	Times = Times,
+	Trample = Trample,
 }
+
+function EnvironmentLibrary.Feet(character: Instance): Vector3?
+	if not character:IsA("Model") then return nil end
+
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not root or not root:IsA("BasePart") or not humanoid or humanoid.Health <= 0 then return nil end
+	if humanoid.FloorMaterial == Enum.Material.Air then return nil end
+
+	local velocity = root.AssemblyLinearVelocity
+	if Vector3.new(velocity.X, 0, velocity.Z).Magnitude < Trample.Speed then return nil end
+
+	return root.Position - Vector3.new(0, root.Size.Y / 2 + humanoid.HipHeight, 0)
+end
 
 local function entry(kind: string, name: string?): any
 	local folder = script:FindFirstChild(kind)

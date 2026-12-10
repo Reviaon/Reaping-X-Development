@@ -14,6 +14,7 @@ local Types = require("./Types")
 local Grass = {}
 
 local Attributes = EnvironmentLibrary.Attributes
+local Trampling = EnvironmentLibrary.Trample
 
 local blades: { [BasePart]: Types.Blade } = {}
 local cells: { [Vector3]: { Types.Blade } } = {}
@@ -162,6 +163,29 @@ local function bend(blade: Types.Blade, lean: number, direction: Vector3, axis: 
 	end
 end
 
+local function press(now: number)
+	local character = Players.LocalPlayer.Character
+	local feet = character and EnvironmentLibrary.Feet(character)
+	if not feet then return end
+
+	local radius = Trampling.Radius
+	local span = math.ceil(radius / Config.Grass.Cell)
+	local centre = cellOf(feet.X, feet.Z)
+
+	for dx = -span, span do
+		for dz = -span, span do
+			for _, blade in cells[centre + Vector3.new(dx, 0, dz)] or {} do
+				local ox = blade.Base.X - feet.X
+				local oz = blade.Base.Z - feet.Z
+
+				if ox * ox + oz * oz <= radius * radius and math.abs(blade.Base.Y - feet.Y) <= Trampling.Height then
+					Flatten.Press(blade, now)
+				end
+			end
+		end
+	end
+end
+
 local function step(delta: number)
 	local at, feet = focus()
 	if not at then return end
@@ -178,8 +202,11 @@ local function step(delta: number)
 	local centre = cellOf(at.X, at.Z)
 	local seen: { [{ Types.Blade }]: boolean } = {}
 
+	local now = workspace:GetServerTimeNow()
+
 	clock += delta * rate
-	Flatten.Step(workspace:GetServerTimeNow())
+	press(now)
+	Flatten.Step(now)
 	table.clear(parts)
 	table.clear(frames)
 

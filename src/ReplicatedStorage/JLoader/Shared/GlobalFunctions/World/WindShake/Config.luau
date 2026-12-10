@@ -2,9 +2,16 @@ local Types = require("./Types")
 
 return {
 	License = "WindShake by boatbomber and CloneTrooper1019 (MIT), ported through UFG", --@ Kept with the code, as the MIT licence asks
-	VoxelSize = 50, --@ Studs per spatial bucket; only buckets inside the camera's view out to the reach are visited, and each class in a bucket updates together
-	Refresh = 1 / 30, --@ Seconds between updates for a bucket right at the camera; each moved part costs about 60 µs in Studio, so this halves the bill of 1/60
-	Slower = 3, --@ Frames' worth of delay added between a bucket's updates at the edge of its class's reach, so far parts update less
+	VoxelSize = 50, --@ Studs per spatial bucket; only buckets inside the camera's view out to the reach are visited
 	Amplitude = 0.2, --@ Radians of lean at a power of 1
-	Frequency = 0.08, --@ Noise travelled per second per unit of speed
+	Frequency = 0.1, --@ Radians a second the swing moves per unit of speed
+	Bias = 0.4, --@ Share of the lean held steady, the rest swinging, so leaves bend with the wind rather than about upright
+	Wave = 0.06, --@ Swing phase per stud along the steady heading, so gusts roll across the canopy
+	Flutter = 0.35, --@ Share of the lean a part also rocks across the wind
+	FlutterRate = 1.7, --@ How much faster the rock runs than the swing
+	Shift = 1.5, --@ Studs a part drifts along the wind per radian of lean
+	Fade = 20, --@ Studs at the edge of a class's reach over which the lean fades out, so a part crossing it doesn't pop
+	Step = 0.05, --@ Degrees of view a part's edge must move before it's moved again; each move costs a render update
+	Near = 10, --@ Studs closer than which `Step` stops shrinking
+	Ease = 0.5, --@ Seconds the lean takes to follow a change in wind power
 } :: Types.Config

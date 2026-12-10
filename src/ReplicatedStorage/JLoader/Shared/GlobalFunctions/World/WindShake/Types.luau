@@ -9,22 +9,33 @@ export type Record = {
 	Group: string,
 	Key: Vector3,
 	Origin: CFrame,
+	Centre: Vector3,
+	Radius: number,
 	Pivot: CFrame,
 	PivotInverse: CFrame,
-	Seed: number,
+	Phase: number,
+	Lean: number,
+	Flutter: number,
 	AxisWind: Vector3?,
 	Pivoted: CFrame?,
-	LocalWind: Vector3?,
-	Axis: Vector3?,
+	Across: Vector3?,
+	Along: Vector3?,
 }
 
 export type Config = {
 	License: string,
 	VoxelSize: number,
-	Refresh: number,
-	Slower: number,
 	Amplitude: number,
 	Frequency: number,
+	Bias: number,
+	Wave: number,
+	Flutter: number,
+	FlutterRate: number,
+	Shift: number,
+	Fade: number,
+	Step: number,
+	Near: number,
+	Ease: number,
 }
 
 return {}

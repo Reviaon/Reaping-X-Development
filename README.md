@@ -265,6 +265,7 @@ and `CameraHandler._influenceLevel`, since a client has exactly one camera.
 - **The handover** blends the outgoing clips into the incoming ones over `Posture/Config.Fade` (0.25 s). Starting or stopping on its own keeps each component's own fades.
 - **Both keys are held inputs**, so a posture refused for a moment (blocking, aiming, stunned) starts once it's allowed, if its key is still down.
 - **Each component also refuses while the other's status is on** (`IsSprinting` / `IsCrouching`), so nothing that calls them directly can stack them.
+- **Sprint narrows the view:** `SprintComponent` holds `SPRINT_FOV` (-15°) through `CameraHandler:HoldFov("Sprint", …)` and lets go on stop or reset. `CameraHandler` writes `FieldOfView` every frame from its springs, so a tween on the camera would be overwritten.
 - **A new exclusive posture** is one more `Postures` entry naming its component, which takes `Activate(controller, fade?)` / `Deactivate(controller, fade?)`, plus its key in `MovementHandler`.
 
 ---
@@ -872,20 +873,33 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
     `WindPower`), `Speed` (on top of `WindSpeed` × `Sway.Speed`) and `Distance` (reach from the camera,
     scaled by `Detail` down to `Sway.Least`). A class at `Distance` 0 isn't watched. Grass has its own
     module (below).
-  - **`WindShake`** (boatbomber's, ported through UFG, MIT): parts are bucketed into 50-stud voxels, and
-    only buckets inside the camera's view out to the longest reach are visited. Each class in a bucket
-    updates on its own clock: every `Refresh` (1/30 s) at the camera, slower towards the edge of its reach.
-    A due bucket's parts lerp toward a noise lean about their `PivotOffset`, and all of them move in one
-    `BulkMoveTo`. A part leaving the map (streamed out, map cleared) goes back to where it started.
-  - The heading is only re-aimed when the wind turns more than `Sway.Turn` (3°), since re-aiming costs a
-    CFrame per part.
+  - **`WindShake`** (boatbomber's bucketing, ported through UFG, MIT; the motion is the Grass swing):
+    - **Buckets:** parts are filed in 50-stud voxels, and only voxels inside the camera's view out to the
+      longest reach are visited.
+    - **Swing:** every frame, each part in reach leans about its `PivotOffset`. `Bias` of the lean is held
+      with the wind and the rest swings on a sine wave. A smaller rock across the wind (`Flutter`,
+      `FlutterRate`) and a drift along it (`Shift`) are added.
+    - **Smooth by design:** the swing's clock adds up wind speed over time, so gusts speed it up or slow
+      it down without a jump. Changes in power ease in over `Ease`. The phase rolls along `Sky.Heading()`
+      (`Wave`), so gusts sweep across the canopy.
+    - **Cost control:** a part is only moved once its edge has moved `Step` degrees of view, so far parts
+      move less often. Parts fade to rest over the last `Fade` studs of their reach, and go back to rest
+      past it.
+    - All moves go in one `BulkMoveTo`. A part leaving the map (streamed out, map cleared) goes back to where
+      it started.
+    - **Tuning:** `GlobalFunctions/World/WindShake/Config` (`Amplitude`, `Frequency`, `Bias`, `Wave`,
+      `Flutter`, `Shift`, `Step`); the strength per class is in `EnvironmentHandler.Config.Sway`.
+  - The heading is only re-aimed when the wind turns more than `Sway.Turn` (3°).
   - **Measured (Forest, breeze, Studio, interleaved medians):**
     - Moving a static part costs about 60 µs to render here, whatever its class.
     - Grass through WindShake cost about 3 ms for ~50 blades a frame and looked jittery, so grass moved to
       its own module (below).
-    - Trees and foliage as shipped: +0.65 ms as shed (Detail 0.25), +0.84 ms at full reach (22.7 against
-      23.4 / 23.6 ms).
-    - In the breeze, 35 of 39 parts in view moved, by up to 2.7°.
+    - **Trees and foliage, smooth swing** (dense spot, 111 tree parts in view, full reach):
+      - **Cost:** on 10.57 against off 11.90 ms, so no cost shows above Studio's noise.
+      - **Moves:** about 11 parts a frame on average and 92 at most. The old 30 Hz noise version moved most
+        of the parts in view every other frame and cost +0.84 ms.
+      - **Motion:** leaves of 2–5 studs at 24–68 studs away move on 20–50% of frames, in steps of 0.5–0.8°
+        (about a pixel at their edge).
     - Moving parts with `BulkMoveMode.FireNoEvents` was far dearer (45 against 22 ms), so `FireCFrameChanged`
       stays.
 - **Grass** (`EnvironmentHandler/Grass`, client): the `WindGrass` tufts sway the way UFG's GrassLayer does.
@@ -911,23 +925,68 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
     - **Push:** a tuft 3.6 studs from the character leant 23°.
 - **Trampled grass** (server `EnvironmentService/Trample`, client `EnvironmentHandler/Flatten`): grass a
   player runs through is flattened and darkened, then stands back up. Tracks show who passed by.
-  - **Server:** every `TramplePoll` (0.1 s), each player's character in `World.Live` moving at
-    `TrampleSpeed` (18 studs a second) or more along the ground stamps every `TrampleTag` tuft within
-    `TrampleRadius` (4 studs) of its feet with the `Trampled` attribute, the server time. Sprinting (30)
-    tramples; walking (10) and crouching don't. A tuft is restamped at most every `TrampleRefresh` (2 s).
+  - **Who tramples** (`EnvironmentLibrary.Trample`, shared by server and client): a character on the ground
+    moving at `Speed` (18 studs a second) or more flattens every tuft within `Radius` (4 studs) of its feet
+    and `Height` (4 studs) above or below them. Sprinting (30) tramples; walking (10) and crouching don't.
+  - **Server:** every `TramplePoll` (0.1 s), each player's character in `World.Live` that tramples stamps
+    those `TrampleTag` tufts with the `Trampled` attribute, the server time. A tuft is restamped at most
+    every `TrampleRefresh` (2 s).
+  - **Your own trail is predicted:** your client flattens the tufts under your own feet the same frame,
+    rather than waiting a poll and a round trip for the server's stamp. When that stamp arrives, it only
+    extends the hold, so nothing pops back up. Other players' trails come from the stamp.
   - **Why the server:** the stamp is an attribute on the tuft, so it streams in with the part. A tribute
     who arrives later, or was out of range when it happened, still sees the trail, with nothing else sent.
     `TramplePlayers` keeps mobs from trampling.
   - **Client:** each stamped tuft is squashed from the top down onto the ground, to `Flat` (30%) of its
-    height. Its `SurfaceAppearance` tint is darkened to `Dark` (55%). The squash takes `FlatFall` (0.25 s),
-    holds for `FlatHold` (45 s), then rises back over `FlatRise` (20 s).
+    height. Its `SurfaceAppearance` tint is darkened to `Dark` (55%). The squash takes `FlatFall` (0.25 s,
+    fast at first so it gives way at once), holds for `FlatHold` (45 s), then rises back over `FlatRise`
+    (20 s). Running through a rising tuft flattens it again from where it stands.
     - A flattened tuft hardly sways (the wind's lean is scaled by what's left standing).
     - It's resized only when its flatness changes by `FlatStep`.
   - **Measured:**
     - Sprinting 55 studs (30 studs a second) stamped 14 tufts; walking 23 studs stamped none.
     - Flattened tufts stood at 1.9–2.7 studs against about 8.3, with their tint at 55%.
+    - **With prediction:** a sprint through 9 tufts flattened each within 0–34 ms (a frame) of the feet
+      reaching it. The server's stamp arrived 215–370 ms later, and those tufts ended flat at 1.9–2.9.
     - At 56 s one was rising (4.4); by 67 s all were back to their own height and colour.
     - The console was clean.
+- **Water** (`WaterHandler`, client; UFG's WaterRender scroll): water reads as moving.
+  - **Scroll:** every `Texture` under a `Water`-tagged part slides each frame, by `Layers[image]` studs a
+    second as { U, V } (else `Default`), wrapped to its tile. The Forest's two layers go different ways, so
+    they slide across one another.
+  - **Wobble:** each layer's speed wanders by `Wobble` (10%) on its own noise, so the layers never move in step.
+  - Tagging is all a new map needs; a new texture image takes `Default` until it's given its own entry in
+    `Layers`.
+  - **Playtest:** the two Forest layers moved (1.0, 0.4) and (-1.5, 1.0) studs in a second.
+  - **Foam** (`WaterHandler/Foam/{init,Shape,Ring}`, UFG's ObjectFoam): a pale line where anything solid
+    stands in the water (banks, rocks, trunks), swelling along its length.
+    - **Surfaces:** a `Water` part's level top face counts if it's at least `MinSurface` across both ways.
+      A cylinder standing upright counts as a round pool, so foam stops at its edge.
+    - **Every `Scan` (0.5 s):** anchored, solid, visible parts crossing the surface within `Reach` (110
+      studs, scaled by `Detail`) are found, nearest first, `Builds` per look. Rings past `Reach` + `Slack`
+      are taken away. A bank only partly in reach is laid again once the player has moved `Relay` of the
+      reach.
+    - **Outline:** a plain block is cut where its edges cross the water; anything else is found by rays
+      cast in from all round, one per `SegmentLength` (2.5 studs) of its footprint, up to 96. Each point gets
+      an attachment just outside the object, and the points are joined by `Beam`s, pooled and capped at
+      `MaxBeams` (600).
+    - **No detached pieces:** ray points further apart than `MaxGap` (7 studs) aren't joined, so a sparse
+      outline goes bare rather than cutting a straight line across the water.
+    - **Hidden points are skipped:** a point with something solid within `Cover` (4 studs) over it, like
+      a bank's terrace laid over the pool's edge, gets no foam.
+    - **Readable from low down:** the line's outer edge is tilted `Tilt` (35°) up off the water, and it's
+      drawn `Front` (0.5 studs) toward the camera (`Beam.ZOffset`). A flat line seen nearly edge-on was
+      under a pixel tall and broke into dashes.
+    - **Budget:** a look casts at most `Rays` (400). An object that got no foam is tried again after
+      `Retry` (8 s) or once you've moved, since a mesh's collision may not have streamed in the first time.
+    - **Swell:** lines within `SwellReach` (60 studs) swell by `Swell` (40%) on a wave `Wave` studs long,
+      written `Rate` (12) times a second, a few rings a frame. Further out they hold still.
+    - **Playtest (Forest lake shore):**
+      - The line follows the bank and the rocks unbroken, from above and from water level.
+      - At 900 pieces, foam cost about 1.1 ms (drawing about 0.6, swelling about 0.45). With the budget,
+        coarser outlines and the near-only swell, 595 pieces measured on 19.12 against off 19.22 ms, within
+        noise.
+  - **Next, from UFG:** ripples, lilies, then wading and swimming.
 - **Arenas and their maps:** `Forest` ("Forest Arena"), `Amphitheater` ("Capitol Amphitheater Arena") and
   `City` ("Abandoned City Arena"). Each one's lighting set has the same name as its map folder.
 - **Map chunks** (`MapService`, server):

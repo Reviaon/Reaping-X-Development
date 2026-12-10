@@ -63,6 +63,12 @@ export type Zone = Layer & {
 	Priority: number?,
 }
 
+export type Trample = {
+	Speed: number,
+	Radius: number,
+	Height: number,
+}
+
 export type Attributes = {
 	Arena: string,
 	Time: string,

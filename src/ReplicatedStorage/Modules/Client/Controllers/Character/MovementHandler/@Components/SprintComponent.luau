@@ -2,12 +2,22 @@ local SprintComponent = {}
 
 local RunService = game:GetService("RunService")
 
+local Jloader = require("@game/ReplicatedStorage/JLoader")
+
 local SCOPE = "Sprint"
+local SPRINT_FOV = -15 --@ Degrees added to the camera's field of view while sprinting, eased by `CameraHandler:HoldFov`
 local YIELD_TO = { IsBlocking = true, IsAiming = true }
 local SUPPRESSED_BY = { ComboLocked = true, IsStunned = true }
 local REFUSED_BY = { IsSprinting = true, IsBlocking = true, IsAiming = true, IsCrouching = true }
 local START_FADE = 0.1
 local STOP_FADE = 0.3
+
+local function holdFov(held: boolean)
+	local camera = Jloader.GetHandler("CameraHandler")
+	if not camera or typeof(camera.HoldFov) ~= "function" then return end
+
+	camera:HoldFov(SCOPE, if held then SPRINT_FOV else nil)
+end
 
 local function stopSprint(controller, fade: number?)
 	local state = controller:Scope(SCOPE)
@@ -56,9 +66,12 @@ function SprintComponent:Activate(controller, fade: number?)
 
 	if not controller.StatusService:CheckStatuses(Character, SUPPRESSED_BY) then
 		state.track:Play(fade or START_FADE)
+		state.track:AdjustSpeed(1.25)
 	end
 
 	state.trove = controller.Trove.new()
+
+	holdFov(true)
 
 	state.trove:Add(RunService.Heartbeat:Connect(function()
 		if controller.StatusService:CheckStatuses(Character, YIELD_TO) then
@@ -97,12 +110,14 @@ function SprintComponent:Deactivate(controller, fade: number?)
 		controller.StatusService:RemoveStatus(Character, "IsSprinting")
 	end
 
+	holdFov(false)
 	stopSprint(controller, fade)
 end
 
 function SprintComponent.Reset(controller)
 	if not controller then return end
 
+	holdFov(false)
 	stopSprint(controller)
 
 	local state = controller:Scope(SCOPE)

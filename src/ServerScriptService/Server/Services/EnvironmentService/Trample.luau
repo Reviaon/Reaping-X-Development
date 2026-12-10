@@ -10,6 +10,7 @@ local Trample = {}
 type Tuft = { Part: BasePart, Base: Vector3, Key: Vector3 }
 
 local Attributes = EnvironmentLibrary.Attributes
+local Trampling = EnvironmentLibrary.Trample
 
 local tufts: { [BasePart]: Tuft } = {}
 local cells: { [Vector3]: { Tuft } } = {}
@@ -62,19 +63,11 @@ local function runner(character: Instance): (Vector3?)
 	if not character:IsA("Model") then return nil end
 	if Config.TramplePlayers and not Players:GetPlayerFromCharacter(character) then return nil end
 
-	local root = character:FindFirstChild("HumanoidRootPart")
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	if not root or not root:IsA("BasePart") or not humanoid or humanoid.Health <= 0 then return nil end
-	if humanoid.FloorMaterial == Enum.Material.Air then return nil end
-
-	local velocity = root.AssemblyLinearVelocity
-	if Vector3.new(velocity.X, 0, velocity.Z).Magnitude < Config.TrampleSpeed then return nil end
-
-	return root.Position - Vector3.new(0, root.Size.Y / 2 + humanoid.HipHeight, 0)
+	return EnvironmentLibrary.Feet(character)
 end
 
 local function crush(feet: Vector3, now: number)
-	local radius = Config.TrampleRadius
+	local radius = Trampling.Radius
 	local span = math.ceil(radius / Config.TrampleCell)
 	local centre = cellOf(feet.X, feet.Z)
 
@@ -83,7 +76,7 @@ local function crush(feet: Vector3, now: number)
 			for _, tuft in cells[centre + Vector3.new(dx, 0, dz)] or {} do
 				local ox, oz = tuft.Base.X - feet.X, tuft.Base.Z - feet.Z
 
-				if ox * ox + oz * oz <= radius * radius and math.abs(tuft.Base.Y - feet.Y) <= Config.TrampleHeight then
+				if ox * ox + oz * oz <= radius * radius and math.abs(tuft.Base.Y - feet.Y) <= Trampling.Height then
 					local last = tuft.Part:GetAttribute(Attributes.Trampled)
 
 					if type(last) ~= "number" or now - last >= Config.TrampleRefresh then
