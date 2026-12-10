@@ -11,42 +11,6 @@ export type Under = {
 	EntrySink: number,
 }
 
-export type Roll = {
-	Role: string,
-	Status: string,
-	RotateStatus: string,
-	FacingSource: string,
-	AlignName: string,
-	TurnSpeed: number,
-	StartAt: number,
-	Speed: number,
-	Priority: Enum.AnimationPriority,
-	Fade: number,
-	EndFade: number,
-	MinAirtime: number,
-	MinSpeed: number,
-	ExitSpeed: number,
-	MaxTime: number,
-	Fallback: number,
-	ForcePerMass: number,
-	ImpulsePriority: number,
-}
-
-export type Touchdown = {
-	Began: number,
-	Heading: Vector3,
-}
-
-export type Rolling = {
-	Track: AnimationTrack,
-	Velocity: LinearVelocity,
-	Align: AlignOrientation,
-	Direction: Vector3,
-	Entry: number,
-	Began: number,
-	Duration: number,
-}
-
 export type Dolphin = {
 	Began: number,
 	Direction: Vector3,
@@ -54,7 +18,6 @@ export type Dolphin = {
 
 export type DiveLeap = {
 	Under: Under,
-	Roll: Roll,
 	Speed: number,
 	Rise: number,
 	Roles: { string },
@@ -134,6 +97,8 @@ export type Config = {
 	HoldBreak: { [string]: number },
 	DiveRoom: number,
 	PlungeSpeed: number,
+	RunPlungeSpeed: number,
+	RunStatus: string,
 	PlungeMax: number,
 	DiveLead: number,
 	DiveGrace: number,
@@ -192,6 +157,7 @@ export type Config = {
 	LeapKey: Enum.KeyCode,
 	LeapSpeed: number,
 	LeapGrace: number,
+	RollHandler: string,
 	DiveLeap: DiveLeap,
 	Arc: Arc,
 	Entry: Entry,

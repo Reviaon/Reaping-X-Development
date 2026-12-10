@@ -42,6 +42,74 @@ local function Walk(Node: Instance, Prefix: string, Index: Index)
 	end
 end
 
+local function Find(Path: { string }): Instance?
+	local Node: Instance? = ReplicatedStorage
+
+	for _, Segment in Path do
+		Node = Node and Node:WaitForChild(Segment, Config.TemplateTimeout)
+	end
+
+	return Node
+end
+
+local function IdOf(Sound: Sound): number?
+	return tonumber(string.match(Sound.SoundId, "(%d+)%D*$"))
+end
+
+local function Number(Instance: Instance, Name: string): number?
+	local Value = Instance:GetAttribute(Name)
+	return if type(Value) == "number" then Value else nil
+end
+
+local function Takes(Sounds: { Sound }, Owner: Instance): SoundTypes.Entry
+	table.sort(Sounds, function(A, B)
+		return A.Name < B.Name
+	end)
+
+	local Entry: SoundTypes.Entry = {
+		Ids = {},
+		Templates = {},
+		Trim = {},
+		Pitch = Number(Owner, Config.PitchAttribute),
+		StartAt = Number(Owner, Config.StartAttribute),
+	}
+
+	for _, Sound in Sounds do
+		local Id = IdOf(Sound)
+
+		if Id and not (Entry.Templates :: any)[Id] then
+			table.insert(Entry.Ids, Id)
+			;(Entry.Templates :: any)[Id] = Sound
+			;(Entry.Trim :: any)[Id] = Number(Sound, Config.StartAttribute)
+			Entry.Pitch = Entry.Pitch or Number(Sound, Config.PitchAttribute)
+		end
+	end
+
+	return Entry
+end
+
+local function Gather(Node: Instance, Prefix: string, Index: Index)
+	for _, Child in Node:GetChildren() do
+		local Path = Join(Prefix, Child.Name)
+
+		if Child:IsA("Sound") then
+			Index[Path] = Takes({ Child }, Child)
+		elseif Child:IsA("Folder") and Child:GetAttribute(Config.Variants) == true then
+			local Sounds = {}
+
+			for _, Take in Child:GetChildren() do
+				if Take:IsA("Sound") then
+					table.insert(Sounds, Take)
+				end
+			end
+
+			Index[Path] = Takes(Sounds, Child)
+		elseif Child:IsA("Folder") then
+			Gather(Child, Path, Index)
+		end
+	end
+end
+
 function Registry.Build(): Index
 	local Existing = Registry.Index
 	if Existing then
@@ -51,6 +119,11 @@ function Registry.Build(): Index
 	local Index: Index = {}
 	local Library = ReplicatedStorage:WaitForChild("Libraries"):WaitForChild(Config.Library)
 	Walk(Library, "", Index)
+
+	local Templates = Find(Config.Templates)
+	if Templates then
+		Gather(Templates, "", Index)
+	end
 
 	local Sorted = {}
 	for Path in Index do

@@ -21,7 +21,6 @@ require("@self/Steer")(SwimHandler)
 require("@self/Arc")(SwimHandler)
 require("@self/Dive")(SwimHandler)
 require("@self/Leap")(SwimHandler)
-require("@self/Roll")(SwimHandler)
 require("@self/Lean")(SwimHandler)
 require("@self/Animating")(SwimHandler)
 require("@self/Effects")(SwimHandler)
@@ -43,7 +42,6 @@ function SwimHandler:Clean()
 	self:Stop(true)
 	self:_dropPrelude()
 	self:_land(0)
-	self:_unroll()
 
 	pcall(RunService.UnbindFromRenderStep, RunService, LEAN_STEP)
 	self:_dropLean()
@@ -227,8 +225,8 @@ function SwimHandler:Start(surface: number, depth: number): boolean
 	end
 
 	local flight = self.Flight
+	local plunge = self:_plungeSpeed()
 
-	self:_unroll()
 	self.Active = true
 	self.Sinking = nil
 	self.Dolphin = nil
@@ -283,7 +281,7 @@ function SwimHandler:Start(surface: number, depth: number): boolean
 	elseif prelude and os.clock() < prelude.Until then
 		self:_setMode("Diving")
 		self:_adopt(prelude)
-	elseif arriving.Y < -settings.PlungeSpeed and self:CanDive() then
+	elseif arriving.Y < -plunge and self:CanDive() then
 		self:_setMode("Diving")
 		self:_plunge()
 	else

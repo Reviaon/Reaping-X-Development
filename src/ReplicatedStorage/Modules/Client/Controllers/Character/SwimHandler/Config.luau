@@ -29,7 +29,9 @@ return {
 	},
 	DiveRoom = 5, --@ Studs of water under the root needed to dive at all
 
-	PlungeSpeed = 60, --@ Falling in faster than this opens diving
+	PlungeSpeed = 108, --@ Falling in faster than this dives on its own: about a 30-stud drop (60 dived from 9 studs, which Jae found too eager)
+	RunPlungeSpeed = 20, --@ The same after a sprint jump (`RunStatus` still held on entry): running into deep water dives
+	RunStatus = "IsRunJumping",
 	PlungeMax = 40, --@ Most downward speed carried into the swim
 
 	DiveLead = 0.65, --@ Seconds into the dive clip the root meets the water. Both clips wind up for 0.3 s, roll head-down by 0.5 and stay head-down with the hands leading through about 0.9, so the body enters on the dive frames. A shorter fall starts the clip part-way in, so entry still lands here
@@ -111,6 +113,7 @@ return {
 	LeapKey = Enum.KeyCode.Space, --@ At the surface, jumps straight up out of the water (a ledge climb replaces this later); sprinting, it leaps along the input even against a bank
 	LeapSpeed = 50, --@ Studs a second upward, the normal jump (StatusLibrary's default JumpPower)
 	LeapGrace = 0.6, --@ Seconds after a leap no swim starts while the body still rises
+	RollHandler = "RollHandler", --@ Handler a land leap hands its touchdown to (the forward roll)
 	DiveLeap = { --@ Space at the surface while sprinting, in whichever direction: a dive out of the water along that direction and back in, under, and up again, on the dive clip tilted along the path. A path that comes down on ground or shallow water is the land sprint jump instead, launched straight up when a bank is right ahead
 		Speed = 35, --@ Studs a second forward (the sprint's walk speed, which carries it in the air)
 		Rise = 50, --@ Studs a second upward; with Speed about a 6.5-stud-high, 17-stud-long arc
@@ -128,26 +131,6 @@ return {
 		Ripple = { --@ The ripple a sprint leap lays leaving the water and coming back in: a dive's, one fixed size at both ends (Jae: the size of diving into the water)
 			Kind = "Entry",
 			Scale = 1.4, --@ Against the Entry sheet's own 14 studs, so 19.6: what a dive from height draws (any fall of about 18 studs or more arrives fast enough to hit WaterSplash's 1.4 cap)
-		},
-		Roll = { --@ A land leap that comes down on ground rolls out of the landing, carrying its speed, in place of the light landing
-			Role = "Roll", --@ Animations key; the dodge's DiveForward stands in until a roll clip exists
-			Status = "IsLandRolling", --@ Held from take-off through the roll; LandComponent skips its landing under it
-			RotateStatus = "NoRotate", --@ Held with it under `FacingSource`, so shift lock can't turn the body; the body is faced along its path every frame, in the air and through the roll, with AutoRotate off (CameraHandler turns it back on under `NoRotate`, and it turned the roll up to 24° off)
-			FacingSource = "LandRoll",
-			AlignName = "@land_roll_facing", --@ Rigid AlignOrientation held through the roll; the torso rolling over the ground turned the body up to 27° in one physics step, which a per-frame write can't undo
-			TurnSpeed = 2, --@ Studs a second of level travel under which the facing keeps the leap's heading instead of following the path
-			StartAt = 0.06, --@ Seconds into the clip it starts (the dodge's own start)
-			Speed = 1.3, --@ The dodge's clip speed
-			Priority = Enum.AnimationPriority.Action4,
-			Fade = 0.05,
-			EndFade = 0.2,
-			MinAirtime = 0.1, --@ Seconds after take-off before ground counts as the touchdown
-			MinSpeed = 14, --@ Least studs a second the roll starts at
-			ExitSpeed = 12, --@ Studs a second it eases to by the end, where the walk or sprint takes over
-			MaxTime = 0.9, --@ Most seconds it drives the body, however long the clip
-			Fallback = 0.6, --@ Seconds when the clip has no length yet
-			ForcePerMass = 40000,
-			ImpulsePriority = 2, --@ The dodge's; a knockback outranks it
 		},
 		Under = { --@ Back in the water: a shallow dip down and up again before surfacing, the dive clip playing on through its under-water turn
 			Duration = 1, --@ Seconds from entry to coming back up; the dip sinks for the first half and rises for the second
@@ -175,7 +158,6 @@ return {
 		Dive2 = "SwimDive2",
 		Resurface = "SwimResurface",
 		Boost = "SwimBoost",
-		Roll = "DiveForward",
 	},
 	DiveRoles = { "Dive", "Dive2" }, --@ One drawn at random per plunge
 	StrokeBands = { --@ Level strokes as a ring by angle against the body's facing; Left is narrower, so forward-left is mostly crawl

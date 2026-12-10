@@ -1,3 +1,4 @@
+local Jloader = require("@game/ReplicatedStorage/JLoader")
 local Types = require("./Types")
 
 return function(SwimHandler)
@@ -62,7 +63,11 @@ return function(SwimHandler)
 		else
 			humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
 			root.AssemblyLinearVelocity = launch
-			self:_awaitRoll(heading)
+			local rolls = Jloader.GetHandler(settings.RollHandler)
+
+			if rolls then
+				rolls:Arm(heading)
+			end
 		end
 
 		return true

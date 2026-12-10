@@ -9,6 +9,11 @@
 ]]
 return {
 	Library = "SoundLibrary", --@ Folder under ReplicatedStorage.Libraries
+	Templates = { "Storage", "Sounds" }, --@ Under ReplicatedStorage: Sound instances played as they are authored (every property and effect child is copied), so they can be tuned in Studio; a path here overrides the same path in the library
+	TemplateTimeout = 10, --@ Seconds to wait for that folder
+	Variants = "Variants", --@ Folder attribute: true makes the folder one sound whose Sound children are its takes (`Movement.FootstepsSfx.Grass.Walk`); otherwise every Sound is its own path (`Environment.GrassInteractSfx`)
+	PitchAttribute = "Pitch", --@ On a Variants folder or a Sound: share each play strays in pitch either way at random
+	StartAttribute = "StartAt", --@ On a Variants folder or a Sound: seconds into the file a play starts (a Sound's own wins)
 	Separator = ".", --@ Joins path segments
 
 	Defaults = {
@@ -20,6 +25,7 @@ return {
 
 	Groups = {
 		Footsteps = 1, --@ SoundGroup volume per category
+		Movement = 1,
 		Weapons = 1,
 		Abilities = 1,
 		Mobs = 1,

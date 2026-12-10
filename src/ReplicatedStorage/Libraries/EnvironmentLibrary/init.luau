@@ -9,6 +9,15 @@ local EnvironmentLibrary = {
 	Trample = Trample,
 }
 
+function EnvironmentLibrary.Over(base: Vector3, turn: CFrame, size: Vector3, feet: Vector3): boolean
+	local spot = (CFrame.new(base) * turn):PointToObjectSpace(feet)
+	local share = Trample.Footprint
+
+	return math.abs(spot.X) <= size.X / 2 * share
+		and math.abs(spot.Z) <= size.Z / 2 * share
+		and math.abs(spot.Y) <= Trample.Height
+end
+
 function EnvironmentLibrary.Feet(character: Instance): Vector3?
 	if not character:IsA("Model") then return nil end
 

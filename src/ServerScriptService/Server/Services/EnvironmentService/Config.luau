@@ -11,9 +11,9 @@ return {
 	ExposurePoll = 0.5, --@ Seconds between open-sky checks
 	StatusSource = "Weather", --@ StatusService source, so each check refreshes one entry
 	Linger = 1.5, --@ Seconds the status outlasts the last check that found open sky
-	TrampleTag = "WindGrass", --@ CollectionService tag on grass that running characters flatten; who counts as running is `EnvironmentLibrary.Trample`
+	TrampleTag = "WindGrass", --@ CollectionService tag on grass that characters walking over it flatten; the rules (speed, being on the tuft) are `EnvironmentLibrary.Trample`
 	TrampleCell = 16, --@ Studs per grid cell the tufts are filed in
-	TramplePoll = 0.1, --@ Seconds between checks of who is running through grass
+	TramplePoll = 0.1, --@ Seconds between checks of who is walking over grass
 	TrampleRefresh = 2, --@ Seconds before a flattened tuft can be stamped again, so a runner doesn't resend it every check
 	TramplePlayers = true, --@ Only players' characters flatten grass, not mobs
 	WaterTag = "Water", --@ CollectionService tag on water surfaces; strikes land on them though they don't collide, and play the water strike

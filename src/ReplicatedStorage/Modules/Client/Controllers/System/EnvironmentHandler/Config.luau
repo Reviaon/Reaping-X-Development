@@ -33,7 +33,7 @@ return {
 		},
 	},
 
-	Grass = { --@ Grass tufts sway about their base every frame, UFG's GrassLayer way: a smooth swing rolling across with the wind, pushed aside where walked through
+	Grass = { --@ Grass tufts sway about their base every frame, UFG's GrassLayer way: a smooth swing rolling across with the wind, pushed aside by every player near them and flattened under one walking on them; each client draws and hears it all from the players' own movement, so other tributes give themselves away
 		Tag = "WindGrass", --@ CollectionService tag on the map's grass parts (upright; each leans about its bottom centre)
 		Reach = 40, --@ Studs from the character within which grass moves; past it, it stands still
 		Least = 0.5, --@ Share of the reach kept at the lowest detail
@@ -47,17 +47,27 @@ return {
 		Bias = 0.45, --@ Share of that lean held steady, the rest swinging, so grass bends with the wind rather than about upright
 		Rate = 1.8, --@ Radians a second the swing moves at `CalmSpeed`
 		Wave = 0.12, --@ Swing phase per stud along the sky's steady heading (not the gusting one, whose wobble far from the origin scrambles the phase), so gusts roll across the grass
-		PushRadius = 4, --@ Studs from the character a tuft is pushed aside within
+		PushRadius = 4, --@ Studs from any player's feet a tuft is pushed aside within (the strongest push wins); only feet on a tuft flatten it (`EnvironmentLibrary.Trample`)
 		PushHeight = 4, --@ Studs above or below the character's feet a tuft may be and still be pushed
 		PushLean = 55, --@ Degrees a tuft leans right at the character
 		Give = 7, --@ How quickly a tuft gives way when walked into
 		Return = 1.6, --@ Seconds it takes to stand back up and hand back to the wind
-		Flat = 0.3, --@ Share of its height a tuft keeps when a runner flattens it (the server stamps `Trampled`), squashed down from the top onto the ground
+		Flat = 0.3, --@ Share of its height a tuft keeps when walked on (the server stamps `Trampled` for every player; the local player's own is pressed at once), squashed down from the top onto the ground
 		Dark = 0.55, --@ Share of its colour a fully flattened tuft keeps, so a trail reads as darker grass
 		FlatFall = 0.25, --@ Seconds a tuft takes to go flat
 		FlatHold = 45, --@ Seconds it stays flat, so whoever comes after can see someone ran through
 		FlatRise = 20, --@ Seconds it takes to stand back up to its full height and colour
 		FlatStep = 0.02, --@ Change in flatness before a tuft is resized again; each resize is a render update
+		Rustle = { --@ The rustle a player makes moving through grass, played from their body on every client
+			Sound = "Environment.GrassInteractSfx", --@ Sound path; a Sound under Storage.Sounds, so its volume and the rest are tuned in Studio
+			MinSpeed = 3, --@ Studs a second along the ground under which no rustle plays
+			Stride = 3.5, --@ Studs travelled through grass between rustles; the first comes on entering it
+			Gap = 0.2, --@ Fewest seconds between two from one player
+			Brush = 0.55, --@ Loudness brushing past a tuft against walking on one
+			FullSpeed = 30, --@ Studs a second for full loudness; slower is quieter
+			Least = 0.45, --@ Quietest share, at walking pace and under
+			Reach = 110, --@ Studs from the camera within which rustles play
+		},
 	},
 
 	ZonePoll = 0.25, --@ Seconds between checks of which zone the player stands in

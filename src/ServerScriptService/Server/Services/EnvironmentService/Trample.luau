@@ -7,7 +7,7 @@ local Config = require("./Config")
 
 local Trample = {}
 
-type Tuft = { Part: BasePart, Base: Vector3, Key: Vector3 }
+type Tuft = { Part: BasePart, Base: Vector3, Key: Vector3, Turn: CFrame, Size: Vector3 }
 
 local Attributes = EnvironmentLibrary.Attributes
 local Trampling = EnvironmentLibrary.Trample
@@ -23,7 +23,7 @@ local function add(part: Instance)
 	if not part:IsA("BasePart") or tufts[part] or not part:IsDescendantOf(workspace) then return end
 
 	local base = Vector3.new(part.Position.X, part.Position.Y - part.Size.Y / 2, part.Position.Z)
-	local tuft: Tuft = { Part = part, Base = base, Key = cellOf(base.X, base.Z) }
+	local tuft: Tuft = { Part = part, Base = base, Key = cellOf(base.X, base.Z), Turn = part.CFrame.Rotation, Size = part.Size }
 
 	tufts[part] = tuft
 	cells[tuft.Key] = cells[tuft.Key] or {}
@@ -67,16 +67,15 @@ local function runner(character: Instance): (Vector3?)
 end
 
 local function crush(feet: Vector3, now: number)
-	local radius = Trampling.Radius
-	local span = math.ceil(radius / Config.TrampleCell)
+	local span = math.ceil(Trampling.Reach / Config.TrampleCell)
 	local centre = cellOf(feet.X, feet.Z)
 
 	for dx = -span, span do
 		for dz = -span, span do
-			for _, tuft in cells[centre + Vector3.new(dx, 0, dz)] or {} do
-				local ox, oz = tuft.Base.X - feet.X, tuft.Base.Z - feet.Z
+			local list: { Tuft } = cells[centre + Vector3.new(dx, 0, dz)] or {}
 
-				if ox * ox + oz * oz <= radius * radius and math.abs(tuft.Base.Y - feet.Y) <= Trampling.Height then
+			for _, tuft in list do
+				if EnvironmentLibrary.Over(tuft.Base, tuft.Turn, tuft.Size, feet) then
 					local last = tuft.Part:GetAttribute(Attributes.Trampled)
 
 					if type(last) ~= "number" or now - last >= Config.TrampleRefresh then

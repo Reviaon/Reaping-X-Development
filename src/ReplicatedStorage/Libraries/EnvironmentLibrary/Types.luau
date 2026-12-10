@@ -74,8 +74,9 @@ export type Overlay = {
 
 export type Trample = {
 	Speed: number,
-	Radius: number,
+	Footprint: number,
 	Height: number,
+	Reach: number,
 }
 
 export type Attributes = {

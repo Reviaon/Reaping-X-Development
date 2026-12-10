@@ -910,8 +910,20 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
     (`CalmPower`, `CalmSpeed`), and the lean points along the gusting `WindDirection`.
   - **The wave:** its phase rolls across the grass along the sky's steady heading (`Sky.Heading()`). On
     the gusting heading, the Forest's distance from the origin turned each wobble into a jump.
-  - **Walking through:** tufts within `PushRadius` of the character's feet are pushed aside by up to
-    `PushLean`, then stand back up over `Return` seconds and hand back to the wind.
+  - **Walking through:** tufts within `PushRadius` of any player's feet (`Grass/Walkers`, every player in
+    reach, the strongest push wins) are pushed aside by up to `PushLean`, then stand back up over `Return`
+    seconds and hand back to the wind. Each client draws it for everyone from their own replicated movement,
+    so other tributes give themselves away; nothing is sent.
+  - **Rustle** (`Grass/Rustle`, `Grass.Rustle`): a player moving through grass (on a tuft or brushing one)
+    plays `Environment.GrassInteractSfx` (the Studio Sound under `Storage.Sounds.Environment`) from their body,
+    on every client.
+    - **Timing:** the first on entering grass, then one every `Stride` (3.5) studs travelled, at most every
+      `Gap` (0.2 s).
+    - **Loudness:** `Brush` (0.55) when only passing beside a tuft; quieter at walking pace (`Least` 0.45),
+      full at `FullSpeed` (30).
+    - **Measured** walking (10 studs a second) through the Forest patch at (544, 67, −4896): 11 rustles over
+      48 studs, at gains 0.45 (on tufts) and 0.25 (brushing).
+  - **Files:** `Grass/Field` keeps the tufts in cells (`Each`, `Touch`); `Grass/init` is the sway loop.
   - The lean fades out over the last `Fade` studs of the reach, so tufts crossing it don't pop.
   - **Cost control:**
     - a tuft is only moved once its lean has changed by `Step` (0.25°), since each move is a render update;
@@ -924,10 +936,14 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
       Shadows on added about 0.3 ms.
     - **Push:** a tuft 3.6 studs from the character leant 23°.
 - **Trampled grass** (server `EnvironmentService/Trample`, client `EnvironmentHandler/Flatten`): grass a
-  player runs through is flattened and darkened, then stands back up. Tracks show who passed by.
-  - **Who tramples** (`EnvironmentLibrary.Trample`, shared by server and client): a character on the ground
-    moving at `Speed` (18 studs a second) or more flattens every tuft within `Radius` (4 studs) of its feet
-    and `Height` (4 studs) above or below them. Sprinting (30) tramples; walking (10) and crouching don't.
+  player walks over is flattened and darkened, then stands back up. Tracks show who passed by.
+  - **Who tramples** (`EnvironmentLibrary.Trample` and `EnvironmentLibrary.Over`, shared by server and
+    client): a character on the ground moving at `Speed` (4 studs a second) or more flattens a tuft only
+    when its feet are on it: inside `Footprint` (0.5) of the tuft's half-width either way, in the tuft's own
+    turn, and within `Height` (4 studs). Passing beside a tuft only sways it (Jae, 12-10).
+    - **Measured** walking through the Forest patch: every tuft walked on flattened (to about 2.5 studs);
+      tufts the path only passed (0.56–1.6 half-widths away) stayed at full height. The server polls every
+      0.1 s, so the edge has some give (one at 0.52 went flat).
   - **Server:** every `TramplePoll` (0.1 s), each player's character in `World.Live` that tramples stamps
     those `TrampleTag` tufts with the `Trampled` attribute, the server time. A tuft is restamped at most
     every `TrampleRefresh` (2 s).
@@ -1124,16 +1140,17 @@ the part is the volume, its top face is the surface.
         it only rises about 3 studs; the ledge climb is still what gets a swimmer up a wall.
       - **Mid-air:** the path is re-read every `Recheck` (0.05 s). A dive leap steered toward land drops the
         dive clip for the land fall.
-      - **Roll** (`Roll.luau`, `DiveLeap.Roll`): a land leap that touches ground rolls out of it, in place of
-        the light landing. `IsLandRolling` is held from take-off, and LandComponent skips its landing under it.
-        - **Clip:** the dodge's `DiveForward` stands in (`Animations.Roll`), from 0.06 s at 1.3×. It's a full
+      - **Roll** (now `RollHandler`, README "Rolls"): a land leap calls `RollHandler:Arm(heading)`, and
+        touching ground rolls out of it, in place of the light landing. `IsLandRolling` is held from take-off,
+        and LandComponent skips its landing under it.
+        - **Clip:** the dodge's `DiveForward` stands in (`RollHandler` `Animation`), from 0.06 s at 1.3×. It's a full
           forward roll: the torso turns about 370° in 0.4 s, then comes up.
         - **Motion:** a horizontal `LinearVelocity` carries the landing speed (at least `MinSpeed` 14) and eases
           it to `ExitSpeed` 12 over the clip (`MaxTime` 0.9). The walk or sprint takes over after.
         - **Measured** off the bank at z −5078: 0.72 s, 35 → 12 studs a second, about 17 studs, the same with
           input held or released.
         - It ends early on a swim, a refusal (ragdoll, pair scene) or death. Swap the clip by changing
-          `Animations.Roll`.
+          `RollHandler` `Animation`.
         - **Facing is locked** from take-off to the end of the roll: `NoRotate` (source `LandRoll`) keeps
           shift lock off the body, which is faced along its path every frame with AutoRotate off. A rigid
           `AlignOrientation` holds it through the roll (the torso rolling over the ground turned the body up
@@ -1157,6 +1174,12 @@ the part is the volume, its top face is the surface.
     - **Tilt maths:** the clip's angle is read on the side nearest the target, so a pose past head-down can't
       flip the correction.
     - It began as an accident: the sprint's 35 walk speed steering the plain jump in the air.
+  - **Diving on its own** needs a big drop or a run (Jae, 12-10): a fall dives only when it meets the water
+    faster than `PlungeSpeed` (108, about a 30-stud drop; 60 dived from 9 studs). After a sprint jump
+    (`RunStatus` `IsRunJumping` still held) `RunPlungeSpeed` (20) is enough, so running into deep water
+    dives. **Measured:** falls of 12 and 20 studs swim at the surface, 35 dives; a running jump off the bank
+    dives. The arc reads the run jump's lift (`_gravity`, from VectorForces on the root), so the dive clip
+    is still timed to the entry.
   - **A fall into deep water** starts the dive clip in the air, so the body enters on the plunge frames.
     - **Lead:** the root meets the water `DiveLead` (0.65) s into the clip. Both clips wind up for 0.3 s,
       roll head-down by 0.5, and hold head-down with the hands leading through about 0.9.
@@ -2344,6 +2367,23 @@ own hit at once (`AttackService:PlayHit`), and only reports it. `CombatService:L
 the client. A hit refused as immune or yielded therefore shows nowhere but, at most, the attacker's
 own screen.
 
+### Rolls
+
+- **`RollHandler`** (`Controllers/Character/RollHandler`: `init`, `Motion`, `Config`, `Types`): the forward roll
+  out of a landing (`DiveForward` stands in), carrying the landing speed down to `ExitSpeed`, facing locked.
+- **Two ways in:**
+  - **`Arm(heading)`:** the swim's land leap; it always rolls on touchdown, and the facing is held along
+    the path in the air too.
+  - **Catching a sprint jump** (`Catch`): a jump that starts with `IsRunJumping` is watched. Once it has
+    fallen `Height` (16 studs) from its peak or been up `Airtime` (1.1 s), the roll is due (`IsLandRolling`
+    goes on mid-air, so LandComponent skips) and the touchdown rolls.
+  - **Measured:** a flat sprint jump down a slope (0.91 s, 13 studs) lands normally; one off a 28-stud ledge
+    (24.9 studs) rolls with no landing clip.
+- **AutoRotate:** PropertiesHandler never applies a status's `AutoRotate`, so the roll turns it off while
+  holding the facing and back on when it ends (it used to stay off after a land leap without shift lock).
+- **Stops** on `Refused` (ragdoll, pair scene, swimming, stun) or death; the rigid `AlignOrientation` and
+  `NoRotate` (source `LandRoll`) go with it.
+
 ### Movement afterimages
 
 - **One rule** (`GlobalFunctions.Afterimage`): every emitter named `Recolor` in a movement effect is the
@@ -2401,11 +2441,17 @@ own screen.
 
 ### Sounds
 
-Every sound effect lives in `Libraries/SoundLibrary` and plays through `GlobalFunctions.SoundService` (`Effects/SoundService/`). Gameplay plays them from the places below, on every client, so nothing extra is networked.
+Every sound effect lives in `Libraries/SoundLibrary` or as a Sound instance under `Storage.Sounds`, and plays through `GlobalFunctions.SoundService` (`Effects/SoundService/`). Gameplay plays them from the places below, on every client, so nothing extra is networked.
+
+- **Studio sounds** (`Storage.Sounds`, place-only): authored Sound instances, played as clones, so every property and effect child is what the producer set in Studio.
+  - **Paths:** a Sound is its own path (`Environment.GrassInteractSfx`). A Folder with the `Variants` attribute (true) is one path whose Sound children are its takes (`Movement.FootstepsSfx.Grass.Walk` → `Walk1`–`Walk4`), picked like a library entry's ids.
+  - **Attributes:** `Pitch` (on the folder or a Sound) strays each play's pitch either way; `StartAt` starts a play that far in (a Sound's own wins over its folder's).
+  - **Precedence:** a Studio path overrides the same library path. Play options still apply: `Volume` replaces, `Gain` multiplies the authored volume.
+  - **Footsteps** moved here (12-10): `Storage.Sounds.Movement.FootstepsSfx.<Grass|Sand|Stone>.<Walk|Run>`, 20 Sounds carrying the old data (volume 0.5, roll-off 8–90, pitch 0.08, start offsets). The `Footsteps` library modules are gone. Measured: changing the template volume to 0.77 gave every played step 0.77.
 
 - **The library** is folders of modules, found by path: folders, module name and keys joined by dots.
   - `Weapons/Dagger.luau`'s `Hit` is `Weapons.Dagger.Hit`; the bow's `Impact.Rock` is `Weapons.Bow.Impact.Rock`.
-  - Categories: `Footsteps` (by surface), `Weapons` (keyed like `WeaponsLibrary`, so the fists are `Melee`), `Abilities` (`Push`, `Grab` = the chokehold, `Tackle` = the dive), `Mobs` (keyed like `MobLibrary`), `Environment` (`Arenas.<Arena>`: an arena's looped track, named by its `Sounds`).
+  - Categories: `Weapons` (keyed like `WeaponsLibrary`, so the fists are `Melee`), `Abilities` (`Push`, `Grab` = the chokehold, `Tackle` = the dive), `Mobs` (keyed like `MobLibrary`), `Environment` (`Arenas.<Arena>`: an arena's looped track, named by its `Sounds`).
 - **Adding a sound for something already wired** is data only. For example, `Hit` in `Mobs/Wolf.luau` would play at once on the wolf's bites. A new clip cue is a line in `AnimationVisualsHandler/Config.Sounds`.
   - An entry is `{ Ids = { … } }` plus optional `Volume`, `PlaybackSpeed`, `Pitch`, `Looped`, `StartAt`, `Trim`, `RollOffMaxDistance`, `Cycle` (`SoundTypes.Entry`).
   - **`Pitch = 0.08`** makes each play's `PlaybackSpeed` stray up to 8% either way at random (0.92–1.08×, on top of any set speed), so repeats don't sound identical. Player footsteps use it.
@@ -2416,14 +2462,14 @@ Every sound effect lives in `Libraries/SoundLibrary` and plays through `GlobalFu
     - `Number` in the play options plays the variant with that number (weapon sounds pass the combo index). Ids count 1, 2, 3… unless the entry lists their own `Numbers` (e.g. `{ 1, 2, 4, 5 }` for "Staff whiff 1, 2, 4, 5"). A number with no sound of its own wraps round the list.
 - **Adding sounds** is data only: an id in a list, a key in a module, or a new module or folder. The service finds it by name.
 - **The utility** (`SoundService:<Method>`):
-  - `Play(path, options?)` returns the `Sound`. Options: `Parent` (plays from that part), `Position` (from a point in the world), neither (2D), `Variant`, `Volume`, `PlaybackSpeed`, `Looped`, `StartAt`, `FadeIn`.
+  - `Play(path, options?)` returns the `Sound`. Options: `Parent` (plays from that part), `Position` (from a point in the world), neither (2D), `Variant`, `Volume`, `Gain` (times the entry's or Sound's own volume), `PlaybackSpeed`, `Looped`, `StartAt`, `FadeIn`.
   - `Get(path)` (the entry), `Paths(prefix?)` (browse the library), `Ids(path)`.
   - `Find(prefix?, scope?)` returns the sounds this machine is playing under a path prefix, optionally only those inside `scope` (a character).
   - `Stop`, `Pause`, `Resume`, `IsPlaying`, and `Tune(target, { Volume, PlaybackSpeed }, fade?)` take a `Sound`, a list from `Find`, or a path prefix. `Stop` takes an optional fade.
   - `StopAll(scope?, fade?)`; `TuneGroup(category, volume, fade?)`.
   - `TryPlay(path?, options?)` is `Play` that stays silent when the path isn't in the library. Convention lookups use it, so a weapon with no `Hit` list yet just plays nothing. `Has(path)` checks.
 - **Where each sound is played:**
-  - **Footsteps:** `FootstepHandler/Sounds` plays `Config.Sounds.Kinds[kind]` + `.Walk` / `.Run` from the planted leg (`Run` at `RunSpeed` 22 and up). The `Ground` kind uses the Stone sounds. It mutes Roblox's default `Running` sound (`Config.Sounds.Mute`) on the bodies it watches, so steps aren't doubled.
+  - **Footsteps:** `FootstepHandler/Sounds` plays `Config.Sounds.Kinds[kind]` (`Movement.FootstepsSfx.<Kind>`) + `.Walk` / `.Run` from the planted leg (`Run` at `RunSpeed` 22 and up). The `Ground` kind uses the Stone sounds. It mutes Roblox's default `Running` sound (`Config.Sounds.Mute`) on the bodies it watches, so steps aren't doubled.
   - **Mob steps:** a `footsteps` gait's optional `sound` plays from the mob on every strike (`StepShakeHandler`).
     - The wolf has a gait for every moving clip: walk, both strafes and backing off play `Mobs.Wolf.Walk`; the gallop and its three dashes play `Mobs.Wolf.Run`.
     - Gaits sharing a path share one sound entry, so giving that entry `Cycle = true` carries one numbered order across directions.

@@ -35,10 +35,10 @@ return {
 	ColorAttribute = "FootstepColor", --@ Color3 attribute on a floor part that sets its print colour outright, over `Textures`
 
 	Sounds = { --@ A step sound from the planted leg, picked by the ground's kind and the speed
-		Kinds = { --@ Kind -> SoundLibrary path the gait name is added to; a kind left out is silent
-			Grass = "Footsteps.Grass",
-			Sand = "Footsteps.Sand",
-			Ground = "Footsteps.Stone",
+		Kinds = { --@ Kind -> sound path the gait name is added to; a kind left out is silent. The takes are Sound instances under Storage.Sounds.Movement.FootstepsSfx.<Kind>.<Walk|Run> (place-only), tuned in Studio
+			Grass = "Movement.FootstepsSfx.Grass",
+			Sand = "Movement.FootstepsSfx.Sand",
+			Ground = "Movement.FootstepsSfx.Stone",
 		},
 		RunSpeed = 22, --@ Studs/s across the floor a step counts as running (`.Run`), under it walking (`.Walk`)
 		Mute = { "Running" }, --@ Roblox's default character sounds on the root, silenced on watched bodies so steps aren't doubled

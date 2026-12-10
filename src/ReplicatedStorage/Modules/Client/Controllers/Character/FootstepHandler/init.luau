@@ -15,7 +15,7 @@
 	- **Footprints** (`Marks`): on soft ground (`Config.Marks.Materials`: sand and its gravel, pebble, dirt, mud, snow, salt) each plant leaves a faint, rounded print the size of the leg's sole, facing the way the foot points
 	  - Always dark black (`Config.Marks.Color`), held a few seconds then faded; pooled, the oldest reused once `Pool` are out
 	- **`Planted`** fires with the character, the leg and its speed on every plant, so anything else can move in time with the feet (`GearHandler`)
-	- **Sounds** (`Sounds`): each plant plays the kind's `Footsteps` sound from the leg, `Run` at `Config.Sounds.RunSpeed` and over, `Walk` under it
+	- **Sounds** (`Sounds`): each plant plays the kind's takes from `Storage.Sounds.Movement.FootstepsSfx` (Studio Sound instances, cloned as authored) from the leg, `Run` at `Config.Sounds.RunSpeed` and over, `Walk` under it
 	- **Pebbles** (`Pebbles`): at sprint speed each plant flicks a few tiny blocks of the floor's material and colour back behind the runner
 	- **A new ground** is a new part under `Footstep` and lines in `Config.Kinds` / `Config.Materials`
 ]]

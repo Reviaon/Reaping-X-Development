@@ -10,81 +10,25 @@ local Config = require("./Config")
 local Flatten = require("./Flatten")
 local Sky = require("./Sky")
 local Types = require("./Types")
+local Field = require("@self/Field")
+local Rustle = require("@self/Rustle")
+local Walkers = require("@self/Walkers")
 
 local Grass = {}
 
 local Attributes = EnvironmentLibrary.Attributes
 local Trampling = EnvironmentLibrary.Trample
 
-local blades: { [BasePart]: Types.Blade } = {}
-local cells: { [Vector3]: { Types.Blade } } = {}
 local swaying: { [{ Types.Blade }]: boolean } = {}
 local parts: { BasePart } = {}
 local frames: { CFrame } = {}
 local clock = 0
 
-local function cellOf(x: number, z: number): Vector3
-	return Vector3.new(math.floor(x / Config.Grass.Cell), 0, math.floor(z / Config.Grass.Cell))
-end
-
-local function add(part: Instance)
-	if not part:IsA("BasePart") or blades[part] or not part:IsDescendantOf(workspace) then return end
-
-	local rest = part.CFrame
-	local base = Vector3.new(rest.X, rest.Y - part.Size.Y / 2, rest.Z)
-	local key = cellOf(base.X, base.Z)
-	local look = part:FindFirstChildOfClass("SurfaceAppearance")
-	local blade: Types.Blade = {
-		Part = part,
-		Rest = rest,
-		Base = base,
-		Local = CFrame.new(base):ToObjectSpace(rest),
-		Phase = math.random() * math.pi * 2,
-		Bend = 0.75 + math.random() * 0.5,
-		Key = key,
-		PushX = 0,
-		PushZ = 0,
-		ShownX = 0,
-		ShownZ = 0,
-		Size = part.Size,
-		Turn = rest.Rotation,
-		Look = look,
-		Tint = if look then look.Color else part.Color,
-		Squash = 0,
-		Since = 0,
-		Watching = nil,
-	}
-
-	if not Config.Grass.Shadows then
-		part.CastShadow = false
-	end
-
-	blades[part] = blade
-	cells[key] = cells[key] or {}
-	table.insert(cells[key], blade)
-	Flatten.Watch(blade)
-end
-
 local function remove(part: Instance)
-	if not part:IsA("BasePart") then return end
+	local emptied = Field.Remove(part)
 
-	local blade = blades[part]
-	if not blade then return end
-
-	blades[part] = nil
-	Flatten.Forget(blade)
-
-	local list = cells[blade.Key]
-	local index = list and table.find(list, blade)
-
-	if list and index then
-		list[index] = list[#list]
-		list[#list] = nil
-
-		if #list == 0 then
-			cells[blade.Key] = nil
-			swaying[list] = nil
-		end
+	if emptied then
+		swaying[emptied] = nil
 	end
 end
 
@@ -101,20 +45,17 @@ local function wind(): (number, number, Vector3)
 	return lean, rate, if flat.Magnitude > 1e-3 then flat.Unit else Vector3.xAxis
 end
 
-local function focus(): (Vector3?, number)
+local function focus(): Vector3?
 	local character = Players.LocalPlayer.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 
 	if root and root:IsA("BasePart") then
-		local hip = if humanoid then humanoid.HipHeight else 2
-
-		return root.Position, root.Position.Y - root.Size.Y / 2 - hip
+		return root.Position
 	end
 
 	local camera = workspace.CurrentCamera
 
-	return if camera then camera.CFrame.Position else nil, -math.huge
+	return if camera then camera.CFrame.Position else nil
 end
 
 local function rest(blade: Types.Blade)
@@ -124,17 +65,26 @@ local function rest(blade: Types.Blade)
 	table.insert(frames, blade.Rest)
 end
 
-local function bend(blade: Types.Blade, lean: number, direction: Vector3, axis: Vector3, at: Vector3, feet: number, give: number, back: number, reach: number)
+local function bend(blade: Types.Blade, lean: number, direction: Vector3, axis: Vector3, at: Vector3, walkers: { Types.Walker }, give: number, back: number, reach: number)
 	local settings = Config.Grass
 	local base = blade.Base
-	local ox, oz = base.X - at.X, base.Z - at.Z
-	local away = math.sqrt(ox * ox + oz * oz)
-	local edge = math.clamp((reach - away) / math.max(settings.Fade, 0.01), 0, 1)
-	local wantX, wantZ = 0, 0
+	local fx, fz = base.X - at.X, base.Z - at.Z
+	local edge = math.clamp((reach - math.sqrt(fx * fx + fz * fz)) / math.max(settings.Fade, 0.01), 0, 1)
+	local wantX, wantZ, strongest = 0, 0, 0
 
-	if away < settings.PushRadius and away > 1e-3 and math.abs(base.Y - feet) <= settings.PushHeight then
-		local share = (1 - away / settings.PushRadius) / away
-		wantX, wantZ = ox * share, oz * share
+	for _, walker in walkers do
+		local feet = walker.Feet
+		local ox, oz = base.X - feet.X, base.Z - feet.Z
+		local away = math.sqrt(ox * ox + oz * oz)
+
+		if away < settings.PushRadius and away > 1e-3 and math.abs(base.Y - feet.Y) <= settings.PushHeight then
+			local strength = 1 - away / settings.PushRadius
+
+			if strength > strongest then
+				strongest = strength
+				wantX, wantZ = ox * strength / away, oz * strength / away
+			end
+		end
 	end
 
 	local t = if wantX ~= 0 or wantZ ~= 0 then give else back
@@ -168,26 +118,15 @@ local function press(now: number)
 	local feet = character and EnvironmentLibrary.Feet(character)
 	if not feet then return end
 
-	local radius = Trampling.Radius
-	local span = math.ceil(radius / Config.Grass.Cell)
-	local centre = cellOf(feet.X, feet.Z)
-
-	for dx = -span, span do
-		for dz = -span, span do
-			for _, blade in cells[centre + Vector3.new(dx, 0, dz)] or {} do
-				local ox = blade.Base.X - feet.X
-				local oz = blade.Base.Z - feet.Z
-
-				if ox * ox + oz * oz <= radius * radius and math.abs(blade.Base.Y - feet.Y) <= Trampling.Height then
-					Flatten.Press(blade, now)
-				end
-			end
+	Field.Each(feet, Trampling.Reach, function(blade)
+		if EnvironmentLibrary.Over(blade.Base, blade.Turn, blade.Size, feet) then
+			Flatten.Press(blade, now)
 		end
-	end
+	end)
 end
 
 local function step(delta: number)
-	local at, feet = focus()
+	local at = focus()
 	if not at then return end
 
 	debug.profilebegin("GrassSway")
@@ -199,20 +138,23 @@ local function step(delta: number)
 	local give = 1 - math.exp(-settings.Give * delta)
 	local back = 1 - math.exp(-delta / math.max(settings.Return, 0.01))
 	local span = math.ceil(reach / settings.Cell)
-	local centre = cellOf(at.X, at.Z)
+	local centre = Field.CellOf(at.X, at.Z)
 	local seen: { [{ Types.Blade }]: boolean } = {}
+	local walkers = Walkers.Gather(at, reach + settings.PushRadius)
+	local camera = workspace.CurrentCamera
 
 	local now = workspace:GetServerTimeNow()
 
 	clock += delta * rate
 	press(now)
 	Flatten.Step(now)
+	Rustle.Step(walkers, delta, if camera then camera.CFrame.Position else at)
 	table.clear(parts)
 	table.clear(frames)
 
 	for dx = -span, span do
 		for dz = -span, span do
-			local list = cells[centre + Vector3.new(dx, 0, dz)]
+			local list = Field.Cells[centre + Vector3.new(dx, 0, dz)]
 
 			if list then
 				for _, blade in list do
@@ -220,7 +162,7 @@ local function step(delta: number)
 
 					if ox * ox + oz * oz <= reach * reach then
 						seen[list] = true
-						bend(blade, lean, direction, axis, at, feet, give, back, reach)
+						bend(blade, lean, direction, axis, at, walkers, give, back, reach)
 					end
 				end
 			end
@@ -249,11 +191,11 @@ end
 function Grass.Run()
 	local tag = Config.Grass.Tag
 
-	CollectionService:GetInstanceAddedSignal(tag):Connect(add)
+	CollectionService:GetInstanceAddedSignal(tag):Connect(Field.Add)
 	CollectionService:GetInstanceRemovedSignal(tag):Connect(remove)
 
 	for _, part in CollectionService:GetTagged(tag) do
-		add(part)
+		Field.Add(part)
 	end
 
 	RunService.Heartbeat:Connect(step)

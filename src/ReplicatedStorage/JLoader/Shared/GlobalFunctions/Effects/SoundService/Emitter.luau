@@ -8,8 +8,8 @@ local SoundTypes = require("../SoundTypes")
 
 local Emitter = {}
 
-local function speed(Entry: SoundTypes.Entry, Options: SoundTypes.PlayOptions): number
-	local Base = Options.PlaybackSpeed or Entry.PlaybackSpeed or Config.Defaults.PlaybackSpeed
+local function speed(Entry: SoundTypes.Entry, Options: SoundTypes.PlayOptions, Authored: number?): number
+	local Base = Options.PlaybackSpeed or Authored or Entry.PlaybackSpeed or Config.Defaults.PlaybackSpeed
 	local Pitch = Entry.Pitch
 	if not Pitch or Pitch <= 0 then
 		return Base
@@ -29,16 +29,29 @@ function Emitter.Create(Path: string, Entry: SoundTypes.Entry, Id: number, Optio
 		Looped = Entry.Looped == true
 	end
 
-	local Sound = Instance.new("Sound")
-	Sound.Name = Path
-	Sound.SoundId = Registry.ContentId(Id)
-	Sound.Volume = Options.Volume or Entry.Volume or Defaults.Volume
-	Sound.PlaybackSpeed = speed(Entry, Options)
-	Sound.Looped = Looped
-	Sound.TimePosition = Options.StartAt or (Trim and Trim[Id]) or Entry.StartAt or 0
-	Sound.RollOffMinDistance = Defaults.RollOffMinDistance
-	Sound.RollOffMaxDistance = Entry.RollOffMaxDistance or Defaults.RollOffMaxDistance
-	Sound.SoundGroup = Groups.Get(Registry.Category(Path))
+	local Template = Entry.Templates and Entry.Templates[Id]
+	local Sound: Sound
+
+	if Template then
+		Sound = Template:Clone()
+		Sound.Name = Path
+		Sound.Volume = Options.Volume or Template.Volume * (Options.Gain or 1)
+		Sound.PlaybackSpeed = speed(Entry, Options, Template.PlaybackSpeed)
+		Sound.Looped = if Options.Looped ~= nil then Options.Looped else Template.Looped
+		Sound.TimePosition = Options.StartAt or (Trim and Trim[Id]) or Entry.StartAt or 0
+		Sound.SoundGroup = Template.SoundGroup or Groups.Get(Registry.Category(Path))
+	else
+		Sound = Instance.new("Sound")
+		Sound.Name = Path
+		Sound.SoundId = Registry.ContentId(Id)
+		Sound.Volume = Options.Volume or (Entry.Volume or Defaults.Volume) * (Options.Gain or 1)
+		Sound.PlaybackSpeed = speed(Entry, Options)
+		Sound.Looped = Looped
+		Sound.TimePosition = Options.StartAt or (Trim and Trim[Id]) or Entry.StartAt or 0
+		Sound.RollOffMinDistance = Defaults.RollOffMinDistance
+		Sound.RollOffMaxDistance = Entry.RollOffMaxDistance or Defaults.RollOffMaxDistance
+		Sound.SoundGroup = Groups.Get(Registry.Category(Path))
+	end
 
 	local Position = Options.Position
 	if Position then

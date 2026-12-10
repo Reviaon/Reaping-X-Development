@@ -45,6 +45,27 @@ export type GrassSettings = {
 	FlatHold: number,
 	FlatRise: number,
 	FlatStep: number,
+	Rustle: Rustle,
+}
+
+export type Rustle = {
+	Sound: string,
+	MinSpeed: number,
+	Stride: number,
+	Gap: number,
+	Brush: number,
+	FullSpeed: number,
+	Least: number,
+	Reach: number,
+}
+
+export type Walker = {
+	Character: Model,
+	Root: BasePart,
+	Feet: Vector3,
+	Speed: number,
+	Grounded: boolean,
+	Local: boolean,
 }
 
 export type Blade = {

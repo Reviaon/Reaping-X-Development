@@ -9,6 +9,7 @@ export type Entry = {
 	RollOffMaxDistance: number?,
 	Cycle: boolean?,
 	Numbers: { number }?,
+	Templates: { [number]: Sound }?,
 }
 
 export type Group = { [string]: Entry | Group }
@@ -20,6 +21,7 @@ export type PlayOptions = {
 	Number: number?,
 	Owner: Instance?,
 	Volume: number?,
+	Gain: number?,
 	PlaybackSpeed: number?,
 	Looped: boolean?,
 	StartAt: number?,

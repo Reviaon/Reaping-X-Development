@@ -1,0 +1,31 @@
+local Types = require("./Types")
+
+return {
+	Animation = "DiveForward", --@ Under Storage.Animations; the dodge's forward dive stands in until a roll clip exists (it is a full forward roll)
+	Status = "IsLandRolling", --@ Held once a roll is due and through it; LandComponent skips its landing under it
+	RotateStatus = "NoRotate", --@ Held under `FacingSource` through the roll (and a swim land leap's flight), so shift lock can't turn the body
+	FacingSource = "LandRoll",
+	AlignName = "@land_roll_facing", --@ Rigid AlignOrientation held through the roll; the torso rolling over the ground turned the body up to 27° in one physics step
+	StepName = "LandRoll", --@ Render step the roll is driven from, after the swim lean
+	StartAt = 0.06, --@ Seconds into the clip it starts (the dodge's own start)
+	Speed = 1.3, --@ The dodge's clip speed
+	Priority = Enum.AnimationPriority.Action4,
+	Fade = 0.05,
+	EndFade = 0.2,
+	MinAirtime = 0.1, --@ Seconds after take-off before ground counts as the touchdown
+	MinSpeed = 14, --@ Least studs a second the roll starts at
+	ExitSpeed = 12, --@ Studs a second it eases to by the end, where the walk or sprint takes over
+	MaxTime = 0.9, --@ Most seconds it drives the body, however long the clip
+	Fallback = 0.6, --@ Seconds when the clip has no length yet
+	TurnSpeed = 2, --@ Studs a second of level travel under which the facing keeps the heading instead of following the path
+	ForcePerMass = 40000,
+	ImpulsePriority = 2, --@ The dodge's; a knockback outranks it
+	ArmTime = 3, --@ Seconds a swim land leap waits to touch down before it gives up
+	Refused = { IsRagdolled = true, InPairScene = true, IsSwimming = true, IsStunned = true }, --@ Any of these stops a roll or a wait for one
+	Catch = { --@ A sprint jump that falls far or stays up long catches the landing with the roll
+		Status = "IsRunJumping", --@ RunJumpComponent's armed status marks a sprint jump
+		Height = 16, --@ Studs fallen from the jump's peak; a sprint jump on level ground falls about 10.6, and 13 down a slope
+		Airtime = 1.1, --@ Seconds in the air; one on level ground lasts about 0.85
+		MaxWatch = 6, --@ Seconds a jump is watched before it's dropped
+	},
+} :: Types.Config

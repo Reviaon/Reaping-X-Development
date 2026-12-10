@@ -31,12 +31,12 @@ return function(SwimHandler)
 		return best
 	end
 
-	function SwimHandler:_arc(origin: Vector3, launch: Vector3, horizon: number): Types.Landing?
+	function SwimHandler:_arc(origin: Vector3, launch: Vector3, horizon: number, pull: number?): Types.Landing?
 		local arc = self.Settings.Arc
 		local params = self:_ensureParams()
 		if not params or horizon <= 0 then return nil end
 
-		local gravity = workspace.Gravity
+		local gravity = pull or workspace.Gravity
 
 		local function at(time: number): Vector3
 			return origin + launch * time - Vector3.yAxis * (0.5 * gravity * time * time)

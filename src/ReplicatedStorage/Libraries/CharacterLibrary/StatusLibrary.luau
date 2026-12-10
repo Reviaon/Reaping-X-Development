@@ -117,9 +117,8 @@ return{
 			Priority = 0;
 		};
 
-		IsLandRolling = { --@ Held by SwimHandler from a land leap's take-off through its roll; the roll's constraint moves the body and SwimHandler faces it along its path
-			AutoRotate = false,
-			Priority = 4; --@ At 0 it tied Default and lost on name order; under shift lock CameraHandler writes AutoRotate every frame anyway, so SwimHandler also turns it off each frame it holds the facing
+		IsLandRolling = { --@ Held by RollHandler once a roll is due and through it; LandComponent skips its landing under it. AutoRotate isn't a status property here (PropertiesHandler never applies it), so RollHandler turns it off and back on itself
+			Priority = 0;
 		};
 
 		InPairScene = {
