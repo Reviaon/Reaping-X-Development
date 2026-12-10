@@ -1,8 +1,8 @@
 local Jloader = require("@game/ReplicatedStorage/JLoader")
 local EnvironmentTypes = require("@game/ReplicatedStorage/Libraries/EnvironmentLibrary/Types")
 
-local Anchors = require("../EnvironmentService/Wildlife/Spots/Anchors")
-local EnvironmentConfig = require("../EnvironmentService/Config")
+local Anchors = require("../../World/EnvironmentService/Wildlife/Spots/Anchors")
+local EnvironmentConfig = require("../../World/EnvironmentService/Config")
 local Placement = require("./Placement")
 
 local Cover = {}

@@ -36,10 +36,29 @@ local function dropCamera(state: State, offset: number, time: number)
 	state.cameraTween:Play()
 end
 
+function Feel.HeldLoop(controller, character: Model): string?
+	local weapon = character:GetAttribute(Config.Held.Attribute)
+	if typeof(weapon) ~= "string" then return nil end
+
+	local name = weapon .. Config.Held.Suffix
+
+	return if controller.AnimatorService:HasAnimation(name) then name else nil
+end
+
+local function loopClip(state: State): Clip
+	local held = Feel.HeldLoop(state.controller, state.character)
+	if not held then return Config.Loop end
+
+	local clip = table.clone(Config.Loop)
+	clip.Track = held
+
+	return clip
+end
+
 function Feel.Start(state: State)
 	local windup = load(state, Config.Windup, false)
 
-	state.loop = load(state, Config.Loop, true)
+	state.loop = load(state, loopClip(state), true)
 	state.windup = windup
 
 	windup:Play(Config.Windup.Fade, 1, Config.Windup.Speed)

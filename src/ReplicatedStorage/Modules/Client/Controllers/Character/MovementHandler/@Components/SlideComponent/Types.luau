@@ -7,6 +7,11 @@ export type Clip = {
 	Speed: number,
 }
 
+export type Held = {
+	Attribute: string,
+	Suffix: string,
+}
+
 export type State = {
 	controller: any,
 	character: Model,

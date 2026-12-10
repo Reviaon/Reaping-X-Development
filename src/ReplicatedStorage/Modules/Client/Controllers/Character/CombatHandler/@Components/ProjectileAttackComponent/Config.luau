@@ -84,6 +84,7 @@ return {
 		Step = "ProjectileFacing",
 		Priority = Enum.RenderPriority.Camera.Value + 3,
 		MinDistance = 0.05,
+		Yield = { IsSliding = true }, --@ While any of these is held the aim leaves the body's facing to that movement and only pitches the arms; turning a low slide pose swings the torso into the ground
 	},
 
 	AimKey = "ProjectileAim", --@ What this component's camera holds are named

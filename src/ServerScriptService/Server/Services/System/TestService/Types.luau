@@ -1,4 +1,4 @@
-local MapTypes = require("@game/ServerScriptService/Server/Services/MapService/Types")
+local MapTypes = require("@game/ServerScriptService/Server/Services/World/MapService/Types")
 
 export type Config = {
 	Enabled: boolean,

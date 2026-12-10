@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Animations = ReplicatedStorage:WaitForChild("Storage"):WaitForChild("Animations")
+local SlideConfig = require("@game/ReplicatedStorage/Modules/Client/Controllers/Character/MovementHandler/@Components/SlideComponent/Config")
 
 local IDLE_PRIORITY = Enum.AnimationPriority.Action
 local IDLE_SUFFIX = "Idle"
@@ -59,6 +60,11 @@ local function pausedByAim(controller, equipped: string): boolean
 		and controller.StatusService:CheckStatuses(controller.Character, { IsAiming = true })
 end
 
+local function slidingHeld(controller, equipped: string): boolean
+	return controller.StatusService:CheckStatuses(controller.Character, { [SlideConfig.Status] = true })
+		and animationExists(equipped .. SlideConfig.Held.Suffix)
+end
+
 local function shouldIdle(controller, equipped: string, weapon): boolean
 	local Character = controller.Character
 	local Humanoid = controller.Humanoid
@@ -78,6 +84,7 @@ local function shouldIdle(controller, equipped: string, weapon): boolean
 	end
 
 	if pausedByAim(controller, equipped) then return false end
+	if slidingHeld(controller, equipped) then return false end
 
 	return not controller.PairSceneService.IsInScene(Character)
 end

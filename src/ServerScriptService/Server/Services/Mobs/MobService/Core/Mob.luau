@@ -16,6 +16,7 @@ local Threat = require("../Combat/Threat")
 local StateMachine = require("../Brain/StateMachine")
 local Team = require("../Team")
 local Tree = require("../Brain/Tree")
+local Adrenaline = require("@game/ReplicatedStorage/Modules/Client/Controllers/Character/AdrenalineHandler/Config")
 
 local Mob = {}
 Mob.__index = Mob
@@ -150,9 +151,14 @@ function Mob:Setting(key: string | number): any
 	return value
 end
 
+local function aim(self, target: Model?)
+	self.Target = target
+	self.Model:SetAttribute(Adrenaline.TargetAttribute, if target then target:GetAttribute(Adrenaline.IdAttribute) or target.Name else nil)
+end
+
 function Mob:GetTarget(): Model?
 	if self.Target and not Perception.IsValidTarget(self.Target) then
-		self.Target = nil
+		aim(self, nil)
 	end
 
 	return self.Target
@@ -172,7 +178,7 @@ function Mob:SetTarget(target: Model?)
 		Notice.Show(self, target)
 	end
 
-	self.Target = target
+	aim(self, target)
 end
 
 function Mob:Provoke(attacker: Model, damage: number?)

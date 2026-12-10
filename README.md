@@ -72,11 +72,27 @@ do not assume something is absent just because grep found nothing.
 **Server** — `ServerScriptService/Core/init.server.luau`
 
 ```lua
-JLoader.LoadServices({ ServerScriptService.Server.Services })
+collectServices(ServerScriptService.Server.Services)
+JLoader.LoadServices(ServiceList)
 JLoader.Load()
 ```
 
-Every ModuleScript directly inside `Server/Services` is registered as a service.
+Every ModuleScript under `Server/Services` is registered as a service. The boot walks through Folders (the
+same walk the client does for handlers) and stops at a ModuleScript, whose children are that service's
+own parts. Services are grouped by area:
+
+| Folder | Services |
+| --- | --- |
+| `Combat/` | `CombatService`, `BlockService`, `CorpseService`, `DummyService` |
+| `Combat/Grapple/` | `PushService`, `TackleService`, `StruggleService` |
+| `Combat/Ranged/` | `RangedService`, `QuiverService`, `LandingService` |
+| `Mobs/` | `MobService`, `MobSpawnService`, `MorphService` |
+| `World/` | `EnvironmentService`, `MapService`, `PickupService`, `CollisionService` |
+| `Player/` | `GameService`, `DataService`, `ClothingService`, `SheatheService`, `StealthService`, `AnimationPreloadService` |
+| `System/` | `ChronoService`, `EffectService`, `KonsoleService`, `TestService` |
+
+Services still find each other by name (`Jloader.GetService("MapService")`), so a move between folders
+changes nothing for callers that use it.
 
 **Client** — `StarterPlayer/StarterPlayerScripts/Core/init.client.luau`
 
@@ -268,6 +284,33 @@ and `CameraHandler._influenceLevel`, since a client has exactly one camera.
 - **Sprint narrows the view:** `SprintComponent` holds `SPRINT_FOV` (-15°) through `CameraHandler:HoldFov("Sprint", …)` and lets go on stop or reset. `CameraHandler` writes `FieldOfView` every frame from its springs, so a tween on the camera would be overwritten.
 - **A new exclusive posture** is one more `Postures` entry naming its component, which takes `Activate(controller, fade?)` / `Deactivate(controller, fade?)`, plus its key in `MovementHandler`.
 
+### Head look
+
+Heads turn to follow where their player's camera looks (`Character/LookHandler`, `Player/LookService`).
+
+- **On top of the animation:** each `PreSimulation`, after the Animator, `Torso.Neck`'s `Transform` is turned about the neck joint, in the torso's own frame, so a crouch or slide lean keeps its pose. It starts from the animated head's own turn, so the face lines up with the camera exactly.
+- **Limits** (`LookHandler/Config`): 70° to each side, 40° up and 35° down from the torso. Past `BackYaw` (120°), when the camera looks at the face, the head goes back to the animation. While ragdolled, diving, swimming, dead or in a pair scene it eases back too.
+- **Other players:** the owner's client sends its camera heading (yaw from the root, world pitch, whole degrees) through `LookService.Look`, at most every 0.1 s and only after a 3° change (or 0.4 s). The server rate-limits it and sets the character's `Look` attribute (Vector2). Every client turns other players' heads from it within 80 studs of the camera, down to 35% of that at the lowest `Detail` scale.
+- **Shift lock** already turns the body to the camera, so with it on only the pitch shows.
+- **A rig without `Torso.Neck`** (a morph) is skipped.
+
+### Adrenaline heartbeat
+
+A heartbeat under the music when danger is near or the player is badly hurt (`Character/AdrenalineHandler`, this client only). For now it stands alone, until the in-danger track that it will overlap exists.
+
+- **The sound** is `Storage.Sounds.Player.AdrenalineHeartbeat` (place-only, looped), played 2D through `SoundService` as `Player.AdrenalineHeartbeat`. Its authored `Volume` (0.5) and `PlaybackSpeed` (0.5) are the base; everything below multiplies them.
+- **Danger** (`Danger.Level`, every 0.1 s) joins threats and hurt so either one alone can start the beat: `1 − (1 − threat) × (1 − hurt)`.
+  - **Threat:** every living mob in `World.Live` whose MobLibrary `tree` isn't calm (`CalmTrees`: Prey, Alarm; no `tree` means Hunter). A mob counts fully at `Near` (10 studs) and not at all at `Far`.
+    - **Hunting you** (its `MobTarget` attribute is your `ProfileId`): counts out to `Far.Hunting` (70) at full weight.
+    - **Not after you:** counts out to `Far.Unaware` (30), at `UnawareShare` (0.35).
+    - Several threats stack: each one closes part of the remaining calm.
+  - **Hurt:** health lost past `HurtStart` (20%), up to `HurtShare` (0.85) at no health.
+- **The beat** starts at level `On` (0.06) and fades out under `Off` (0.03) over `StopFade` (1.5 s), or at once on death. The level climbs at `Rise` (2.5) and settles at `Fall` (0.5), so it lingers after a scare.
+  - **Volume:** 0.3× to 1× the authored volume.
+  - **Speed:** 1× to 2.2× the authored speed, so the pitch rises with it.
+- **`MobTarget`** is set on the server by `MobService/Core/Mob` whenever a mob takes or drops a target (also when a target stops being valid). Its name lives in `AdrenalineHandler/Config` so both sides share it.
+- **`AdrenalineHandler.Level()`** returns the current 0–1 level, ready for the in-danger track or screen effects.
+
 ### Crouch slide
 
 Pressing C while sprinting at speed slides instead of crouching (`@Components/SlideComponent`, ported from MythFall's slide and scaled down to read physical).
@@ -277,8 +320,24 @@ Pressing C while sprinting at speed slides instead of crouching (`@Components/Sl
 - **Hand-back:** on standing up or letting go, the slide's speed eases into the walk or sprint over `BlendOut.Time` (0.25 s) instead of snapping to it.
 - **Motion:** a horizontal `@impulse_velocity` (priority 1, below the dive) set every frame. Friction is scaled by the floor material; slopes pull both ways; the movement keys steer slowly and brake when held against it. `IsSliding` zeroes the walk speed. The camera sinks `CameraDrop` (1.3 studs, `Humanoid.CameraOffset`) with the body and rises back as the clips blend out.
 - **Clips:** `SlideWindup` hands to `SlideLoop` as it ends (`Storage.Animations.Player.Movement`, Action2).
+- **Weapon in hand:** if a `<weapon>SlideLoop` clip exists for the `EquippedWeapon`, the slide loops that instead (`Config.Held`), and the weapon's idle stands aside while sliding (`IdleComponent`).
+  - `BowSlideLoop` (99659195965912) is `SlideLoop` with the bow held upright in the lead hand and the arrow along the slide.
+  - Its source is in `ServerStorage.Archive."BowSlide clips source (built 2026-12-10)"`.
+  - The windup has no bow version; the bow idle fades out over it.
+- **Shooting mid-slide:** the bow's first stance is `IsSliding` (`WeaponsLibrary/Bow`). Draw, hold, fire and reload play `BowSlideAim`, `BowSlideAimIdle`, `BowSlideFire` and `BowSlideArrowEquip` over the slide.
+  - These clips key only the arms, the bow and its string and arrow, so the slide keeps the body.
+  - **Arms forward:** the draw, hold and fire are the crouch-walk aim's arms (`BowCrouchAimMoving`, `BowCrouchAimIdle`, `BowCrouchFireForward`), kept pointing the same way relative to the root and set on the slide's shoulders. The arrow points within 4° of straight ahead, so the bow is out in front like the crouched walking aim.
+    - The left arm and bow keep their angle. The right arm is turned, and slid up to 0.5 studs into the shoulder, so the hand meets the string.
+    - The crouch draw swings the bow in from 56° left; the slide draw holds it forward the whole way. The fire is turned 8° to start where the hold ends.
+    - `stances[1].speeds.draw = 7 / 18` stretches the 0.58 s draw to the standing draw's 1.5 s, the same as the crouch.
+  - **Reload:** the right arm follows the standing `BowArrowEquip` reach relative to the torso, so the hand still finds the quiver on the slide's leaned-back back. It eases in from the draw's start pose over 0.25 s and back to it after 0.83 s. The bow stays low and forward in the left hand.
+  - **IDs (v2):** `BowSlideAim` 114269205133622, `BowSlideAimIdle` 87718295255944, `BowSlideFire` 134168029090466, `BowSlideArrowEquip` 76705430297478. The rebuild tools (`Poser`, `Builder`), the crouch sources and the v2 AnimSaves are in the source rig. The v1 clips (arms sideways) are in `ServerStorage.Archive."BowSlide clips v1, arms sideways (replaced 2026-12-10)"`.
+  - **The server allows for the slide's speed:** a shot's start may be `OriginTolerance` (8) plus the shooter's speed × (ping + `OriginLead` 0.2 s) from the server's root (`RangedService.Settings`). A sliding archer's arrow started 8.0–8.7 studs off and was refused without a word: the client showed the arrow, but the server never spent or spawned it.
+  - While sliding, the aim doesn't turn the body (`ProjectileAttackComponent/Config.Facing.Yield`). Turning the low slide pose swung the torso into the ground and the slide ended as `Air`. The arms still pitch to the aim, and the arrow flies to the aim point.
+  - The slide's floor and wall checks look through `World.Visuals` and anything that doesn't collide (`SlideComponent/Motion.Params`). Before this, the bow's aim line ended the slide as a `Wall`.
+  - A full draw takes 1.5 s and the slide about 2 s, so a draw started early fires mid-slide.
 - **Jump:** Space mid-slide or just after it settles back to sprint before the humanoid leaves the ground, so it's the plain sprint jump (`RunJumpComponent`, `sprintjump`), C held or not. Nothing extra is added.
-- **Length:** the drop adds `EntryBoost` 8 to the run (cap 50) and `Friction` is 17, so a 35 studs/s sprint on flat grass slides 1.9 s and 50 studs. Slopes pull at 0.4 of gravity. A slide can't start again for `Cooldown` 2.5 s; C in that window just crouches.
+- **Length:** the drop adds `EntryBoost` 12 to the run (cap 55) and `Friction` is 17, so a 34 studs/s sprint on flat grass slides 2.0 s and 57 studs. Slopes pull at 0.4 of gravity. A slide can't start again for `Cooldown` 2.5 s; C in that window just crouches.
 - **Tuning:** every number is in `SlideComponent/Config`.
 
 ---
@@ -330,8 +389,9 @@ schedules cannot cancel each other.
 
 ## Adding a service
 
-Create `ServerScriptService/Server/Services/MyService.luau`, `Jloader.CreateService({...})`, `return`
-it. Only direct children of `Services` are registered — a subfolder is not walked.
+Create `ServerScriptService/Server/Services/<Area>/MyService.luau` in the area folder it belongs to,
+`Jloader.CreateService({...})`, and `return` it. Folders are walked, so any depth works. A new area gets a
+new Folder. Service names must stay unique, because they're looked up by name.
 
 A shared utility that both sides need is not a service. Put it in the matching
 `JLoader/Shared/GlobalFunctions/<Category>/` folder and reach it as `controller.MyThing`.
@@ -1371,7 +1431,7 @@ the part is the volume, its top face is the surface.
 
 ## Mobs
 
-Server-only, in `ServerScriptService/Server/Services/MobService/` plus `MobSpawnService`. Every mob runs the
+Server-only, in `ServerScriptService/Server/Services/Mobs/MobService/` plus `MobSpawnService`. Every mob runs the
 same framework; a mob is data, not code.
 
 ```
@@ -1633,7 +1693,7 @@ timings from the player's side. `morph Wolf` in the Konsole turns you into the w
 |---|---|---|
 | Entry | `Libraries/MorphLibrary/<Name>.luau` | Which mob it borrows from, its controls, test clips and morph-only tuning |
 | Types | `GlobalFunctions/Character/MorphTypes.luau` | `Entry`, `Shot`, `Hold`, `ClientProfile`, `Ability`, `AbilityResult` and the bite/dash specs, shared by server, client and every entry |
-| Server | `Services/MorphService/` | `init` (Morph/Unmorph, remotes), `Profile` (entry + resolved mob config, cached), `Swap` (body, possession, weapon stash and guard, placement), `Strike` (checks and lands reported bites; shared swing gate and victim sweep), `Abilities` (ability tools and their server-run use), `Types` |
+| Server | `Services/Mobs/MorphService/` | `init` (Morph/Unmorph, remotes), `Profile` (entry + resolved mob config, cached), `Swap` (body, possession, weapon stash and guard, placement), `Strike` (checks and lands reported bites; shared swing gate and victim sweep), `Abilities` (ability tools and their server-run use), `Types` |
 | Client | `Controllers/Character/MorphHandler/` | `Session` (one per morph), `Animator`, `Locomotion`, `Properties` (speed and jump under statuses), `Landing`, `Burst` (dash and leap mover), `Lunge` (soft-tracked bite lunges and leaps), `Input`, `Abilities` (tool clicks, miss follow-up, cooldown labels), `Hurt`, `Visuals`, `Targets`, `Types`, and `Actions/<Name>` found by name |
 
 Morph modules are annotated (no `--!strict` header) and pass `luau-lsp analyze` with no errors (see "Type checking a morph").
@@ -1790,7 +1850,7 @@ analyze the morph folders:
 
 ```
 argon sourcemap default.project.json -o sourcemap.json
-"%USERPROFILE%/.vscode/extensions/johnnymorganz.luau-lsp-<version>-win32-x64/bin/server.exe" analyze --platform=roblox --sourcemap=sourcemap.json --definitions=@roblox="%APPDATA%/Code/User/globalStorage/johnnymorganz.luau-lsp/globalTypes.None.d.luau" src/ServerScriptService/Server/Services/MorphService src/ReplicatedStorage/Modules/Client/Controllers/Character/MorphHandler src/ReplicatedStorage/Libraries/MorphLibrary
+"%USERPROFILE%/.vscode/extensions/johnnymorganz.luau-lsp-<version>-win32-x64/bin/server.exe" analyze --platform=roblox --sourcemap=sourcemap.json --definitions=@roblox="%APPDATA%/Code/User/globalStorage/johnnymorganz.luau-lsp/globalTypes.None.d.luau" src/ServerScriptService/Server/Services/Mobs/MorphService src/ReplicatedStorage/Modules/Client/Controllers/Character/MorphHandler src/ReplicatedStorage/Libraries/MorphLibrary
 ```
 
 Rojo can't read Argon's `$keepUnknowns` key; if `default.project.json` has it, build the sourcemap from a
@@ -1803,7 +1863,7 @@ shaped tables.
 
 ## Player data
 
-`Server/Services/DataService` loads each player's save with ProfileService and replicates it to their client.
+`Server/Services/Player/DataService` loads each player's save with ProfileService and replicates it to their client.
 
 - **Lifecycle:** `GameService` drives it.
   - `DataService:Open(player, "Player")` runs on join and yields, so the character is built once data is in.
@@ -1828,7 +1888,7 @@ shaped tables.
 
 ## Clothing
 
-`Server/Services/ClothingService` dresses players in 3D layered clothing: meshes welded over each R6 limb.
+`Server/Services/Player/ClothingService` dresses players in 3D layered clothing: meshes welded over each R6 limb.
 
 - **A set is a Model in `ServerStorage.Clothing`.**
   - It's worn by its name (`Set1F`, `Set1M`, `Set2F`, `Set2M`), or by its number in natural order.
@@ -2116,7 +2176,7 @@ Damage and hit validation do not exist yet — `CombatService` is where they go.
 
 ### The attacking dummy
 
-`Server/Services/DummyService.luau` gives any non-player model in `World.Live` a melee brain, so
+`Server/Services/Combat/DummyService.luau` gives any non-player model in `World.Live` a melee brain, so
 stun, knockback and impulse numbers can be tuned against a victim that hits back without a second
 person. It is off until asked for: set the model's `Aggressive` attribute (tick it in Explorer during
 a playtest, or `aggro on` in the console), or author `combat.aggressive = true` in its NPCLibrary
@@ -2508,6 +2568,9 @@ own screen.
 
 `Client/Controllers/Character/FootstepHandler` puts a footprint puff under every planted foot, and kicks pebbles up behind sprinters. Each client draws it for every player body near its camera; nothing is networked. `FootstepHandler.Planted` fires with the character, leg and speed on every plant.
 
+- **Other players hear each other's steps** without a remote. Each client watches every player's character within `Range` (120 studs) and plays its step sounds from the leg. The sounds roll off from 8 to 90 studs, so `Range` covers all of it. This uses only what reaches every client anyway: the replicated root velocity, the humanoid's floor material and state, and the leg motion from the replicated animation.
+  - **Checked (2026-12-10):** on a server-driven walker (network owner set to the server, standing in for another player), `FloorMaterial`, `GetState`, speed and leg motion all read correctly. The handler's `Stride` → `Ground` → `Sounds` path planted 12 steps in 6 s at 16 studs/s, each playing a grass step from the leg. A real two-client test is still to do.
+
 - **When a foot plants** (`Stride`): the moment it touches down. The lowest corner of a leg that has lifted `Lift` (0.15) studs off the floor comes back to `Contact` (0).
   - The player clips carry no foot markers, so the leg itself is watched. A walking leg lifts ~0.25 studs mid-swing and lands ~0.08 s before its forward swing peaks.
   - Measured against touchdown in play: steps now sound within a frame of it, walking forward or backing up. The old reach trigger (the end of the forward swing) was ~0.11 s late and sounded off-beat.
@@ -2617,7 +2680,7 @@ Every sound effect lives in `Libraries/SoundLibrary` or as a Sound instance unde
 ## The console
 
 Konsole is vendored at `ReplicatedStorage/Utilities/Konsole` and is **not edited** — add commands
-through its public API from `Server/Services/KonsoleService.luau`. Open it in game with `;` or `F2`.
+through its public API from `Server/Services/System/KonsoleService.luau`. Open it in game with `;` or `F2`.
 
 ```
 give <weapon> [target]     spawn [npc] [weapon] [count]

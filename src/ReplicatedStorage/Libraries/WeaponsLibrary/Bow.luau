@@ -71,6 +71,18 @@ return {
 
 		stances = { --@ Clip sets that replace `animations` while the archer has the status; the first that applies wins
 			{
+				status = "IsSliding", --@ Arms and bow only, so the slide keeps the body: the crouch aim's arms pointing forward, set on the slide's shoulders
+				animations = {
+					draw = "BowSlideAim",
+					hold = "BowSlideAimIdle",
+					fire = "BowSlideFire",
+					reload = "BowSlideArrowEquip", --@ The standing reach to the quiver, kept on the slide's torso, easing in from and back to the forward bow
+				},
+				speeds = {
+					draw = 7 / 18, --@ The 0.58 s crouched draw stretched to the standing draw's 1.5 s
+				},
+			},
+			{
 				status = "IsCrouching",
 				animations = {
 					draw = "BowCrouchAim",

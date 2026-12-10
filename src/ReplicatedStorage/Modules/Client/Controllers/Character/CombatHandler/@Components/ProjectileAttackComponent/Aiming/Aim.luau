@@ -100,6 +100,7 @@ function Aim.Face(controller, state, projectile, dt: number, muzzle: Vector3?, a
 	state.aimPitch = math.atan2(offset.Y, flat.Magnitude)
 
 	if flat.Magnitude < Config.Facing.MinDistance then return end
+	if controller.StatusService:CheckStatuses(controller.Character, Config.Facing.Yield) then return end
 
 	Humanoid.AutoRotate = false
 

@@ -18,6 +18,7 @@ local Spend = require("@self/Spend")
 
 RangedService.Settings = {
 	OriginTolerance = 8,
+	OriginLead = 0.2, --@ Seconds of the shooter's speed added to OriginTolerance, on top of their ping; the server's copy of a sliding archer trails the client's
 	FireIntervalLeniency = 0.15,
 	MaxClockSkew = 1,
 	PathTolerance = 4,
@@ -187,7 +188,8 @@ function RangedService:HandleShot(player: Player, weaponId, origin, direction, c
 	if direction.Magnitude < 0.5 or direction.Magnitude > 1.5 then return end
 	if not GlobalFunctions.StatusService:IsAlive(character) then return end
 	if GlobalFunctions.StatusService:IsHitYielded(character) then return end
-	if (origin - root.Position).Magnitude > settings.OriginTolerance then return end
+	local trail = root.AssemblyLinearVelocity.Magnitude * (player:GetNetworkPing() + settings.OriginLead)
+	if (origin - root.Position).Magnitude > settings.OriginTolerance + trail then return end
 
 	local now = workspace:GetServerTimeNow()
 	local tier = GlobalFunctions.ProjectileService.Tier(projectile, character)

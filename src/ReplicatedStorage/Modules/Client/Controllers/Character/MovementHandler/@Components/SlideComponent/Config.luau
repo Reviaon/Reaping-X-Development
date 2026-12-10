@@ -3,10 +3,10 @@ return {
 	Source = "Slide", --@ NoRotate source and FOV hold key
 
 	MinEntrySpeed = 24, --@ Flat studs/s the run needs to drop into a slide; slower, the crouch key just crouches
-	EntryBoost = 8, --@ Studs/s the drop adds on top of the run; a 35 studs/s sprint drops in at 43
-	MaxSpeed = 50, --@ Studs/s cap, downhill included
+	EntryBoost = 12, --@ Studs/s the drop adds on top of the run; a 35 studs/s sprint drops in at 47
+	MaxSpeed = 55, --@ Studs/s cap, downhill included
 
-	Friction = 17, --@ Studs/s² lost on flat ground, times the floor's material share; from a 35 studs/s sprint on flat grass 1.9 s and 50 studs (was 1.0 s and 25)
+	Friction = 17, --@ Studs/s² lost on flat ground, times the floor's material share; from a 34 studs/s sprint on flat grass 2.0 s and 57 studs
 	GravityScale = 0.4, --@ Share of world gravity that pulls the slide along a slope, both ways
 	EndSpeed = 11, --@ Studs/s the slide stands up below
 	MinTime = 0.4, --@ Seconds before it may stand up on speed
@@ -23,6 +23,7 @@ return {
 	ImpulsePriority = 1, --@ Below the dive (2), so a dive or knockback takes over
 
 	ProbeDepth = 4, --@ Studs below the root the floor is looked for
+	Visuals = "Visuals", --@ World folder (the bow's aim line, arrows, effects) the floor and wall checks look through; they also pass anything that doesn't collide (grass, flowers, water parts)
 	AirGrace = 0.15, --@ Seconds off the floor before a slide ends over a ledge
 	WallProbe = 2, --@ Studs ahead walls are looked for
 	WallHeadOn = 0.7, --@ A wall this square on (dot) stops the slide; shallower ones deflect it
@@ -58,6 +59,10 @@ return {
 
 	Windup = { Track = "SlideWindup", Priority = Enum.AnimationPriority.Action2, Fade = 0.1, Speed = 1.2 }, --@ The drop; hands to Loop as it ends
 	Loop = { Track = "SlideLoop", Priority = Enum.AnimationPriority.Action2, Fade = 0.15, Speed = 1 }, --@ Held until the slide ends; always looped
+	Held = { --@ A weapon in hand swaps the loop for `<weapon><Suffix>` when that clip exists (Bow: BowSlideLoop), and its idle stands aside for the slide
+		Attribute = "EquippedWeapon", --@ Character attribute naming the weapon in hand
+		Suffix = "SlideLoop",
+	},
 	BlendOut = { --@ Standing up eases the slide's speed into the walk or sprint instead of snapping to it
 		Time = 0.25, --@ Seconds the hand-back takes
 		On = { Speed = true, Time = true, Release = true }, --@ Endings that blend; the rest let go at once

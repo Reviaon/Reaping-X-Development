@@ -28,10 +28,19 @@ local function frictionOf(hit: RaycastResult): number
 end
 
 function Motion.Params(character: Model): RaycastParams
+	local ignore: { Instance } = { character }
+	local world = workspace:FindFirstChild("World")
+	local visuals = world and world:FindFirstChild(Config.Visuals)
+
+	if visuals then
+		table.insert(ignore, visuals)
+	end
+
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { character }
+	params.FilterDescendantsInstances = ignore
 	params.IgnoreWater = false
+	params.RespectCanCollide = true
 
 	return params
 end

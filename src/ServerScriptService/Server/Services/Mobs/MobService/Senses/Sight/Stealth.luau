@@ -1,4 +1,4 @@
-local StealthConfig = require("../../../StealthService/Config")
+local StealthConfig = require("../../../../Player/StealthService/Config")
 local MobTypes = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/MobTypes")
 
 local Memory = require("./Memory")
