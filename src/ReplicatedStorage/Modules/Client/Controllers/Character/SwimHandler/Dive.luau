@@ -1,28 +1,11 @@
-local Jloader = require("@game/ReplicatedStorage/JLoader")
 local Types = require("./Types")
 
 return function(SwimHandler)
-	local Water = Jloader.GlobalFunctions.Water
-
-	function SwimHandler:_falling(): (number?, number?, number?)
-		local settings = self.Settings
+	function SwimHandler:_heading(horizon: number): Types.Landing?
 		local root = self.Root
-		local gravity = workspace.Gravity
-		if not root or gravity <= 0 then return nil end
+		if not root then return nil end
 
-		local surface, _, depth = Water.At(root.Position, settings.DiveLook)
-		if not depth or depth >= 0 then return nil end
-
-		local params = self:_ensureParams()
-
-		if params and workspace:Raycast(root.Position, Vector3.new(0, depth, 0), params) then
-			return nil
-		end
-
-		local rising = root.AssemblyLinearVelocity.Y
-		local speed = math.sqrt(rising * rising + 2 * gravity * -depth)
-
-		return (rising + speed) / gravity, speed, surface
+		return self:_arc(root.Position, root.AssemblyLinearVelocity, horizon)
 	end
 
 	function SwimHandler:_preDive()
@@ -36,7 +19,14 @@ return function(SwimHandler)
 		local prelude: Types.Prelude? = self.Prelude
 
 		if prelude then
-			if rising >= 0 or now > prelude.Until + settings.DiveGrace then
+			if grounded or rising >= 0 or now > prelude.Until + settings.DiveGrace then
+				self:_dropPrelude()
+				return
+			end
+
+			local landing = self:_heading(settings.DiveLead + settings.DiveGrace)
+
+			if landing and landing.Kind ~= "Water" then
 				self:_dropPrelude()
 			end
 			return
@@ -44,19 +34,15 @@ return function(SwimHandler)
 
 		if rising >= 0 or grounded then return end
 
-		local time, speed, surface = self:_falling()
-		if not time or time > settings.DiveLead or not speed or not surface then return end
-		if speed < settings.PlungeSpeed then return end
-
-		self:_ensureParams()
-
-		if not self:_roomAt(Vector3.new(root.Position.X, surface, root.Position.Z)) then return end
+		local landing = self:_heading(settings.DiveLead)
+		if not landing or landing.Kind ~= "Water" then return end
+		if (landing.Sinking or 0) < settings.PlungeSpeed then return end
 
 		local roles = settings.DiveRoles
 		self.Rng = self.Rng or Random.new()
 
 		local role = roles[self.Rng:NextInteger(1, #roles)]
-		local length = self:_preShot(role, settings.DiveLead - time)
+		local length = self:_preShot(role, settings.DiveLead - landing.Time)
 
 		if length then
 			self.Prelude = { Role = role, Until = now + length }
@@ -69,5 +55,6 @@ return function(SwimHandler)
 		self.HeldUntil = prelude.Until
 		self.HeldMoving = nil
 		self.PlungeUntil = os.clock() + self.Settings.DiveTime
+		self.Sinking = true
 	end
 end

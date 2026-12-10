@@ -47,6 +47,10 @@ export type WadeSettings = {
 	Interval: number,
 	FadeIn: number,
 	FadeOut: number,
+	Spray: boolean,
+	Crest: string,
+	CrestSpeed: number,
+	Steps: string,
 }
 
 export type Particles = {
@@ -105,6 +109,7 @@ export type LimbSettings = {
 	SplashScale: number,
 	SplashBurst: number,
 	RippleScale: number,
+	RippleLeast: number,
 	SplashVolume: number,
 	SplashPitch: NumberRange,
 	SoundGap: number,
@@ -134,7 +139,6 @@ export type LimbSwimmer = {
 	Limbs: { Limb },
 	Splash: Attachment,
 	Bursts: { LimbEmitter },
-	Ripple: ParticleEmitter?,
 	Sound: Sound?,
 	Surface: number,
 	Wanted: boolean,
@@ -227,6 +231,9 @@ export type Ring = {
 	Beams: { Piece },
 	Widths: { number },
 	Phases: { number },
+	Edges: { Vector3 },
+	Across: { Vector3 },
+	Live: { number },
 	Phase: number,
 }
 

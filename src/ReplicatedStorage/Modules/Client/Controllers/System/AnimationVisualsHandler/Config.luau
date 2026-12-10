@@ -40,6 +40,10 @@ return {
 			{ At = 0, Effect = "StumbleRunJump", Follow = true, Airborne = true, FullJump = true },
 		},
 
+		SwimDive2 = { --@ The swim's dive leap out of the water: the sprint jump's afterimages along the flight; FullJump keeps them off the ordinary plunges that play this clip too
+			{ At = 0, Effect = "StumbleRunJump", Follow = true, Airborne = true, FullJump = true },
+		},
+
 		UniversalHitReaction1 = {
 			{ At = 0.05, Effect = "hit1", Attach = true },
 		},

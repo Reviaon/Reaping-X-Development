@@ -227,9 +227,18 @@ local function breathe(delta: number)
 		local ring = list[cursor]
 		local base = wave + ring.Phase
 
+		local live = ring.Live
+
+		for slot, attachment in ring.Attachments do
+			local width = ring.Widths[slot] * (1 + settings.Swell * math.sin(base - ring.Phases[slot]))
+
+			live[slot] = width
+			attachment.Position = ring.Edges[slot] - ring.Across[slot] * (width / 2)
+		end
+
 		for _, piece in ring.Beams do
-			piece.Beam.Width0 = ring.Widths[piece.From] * (1 + settings.Swell * math.sin(base - ring.Phases[piece.From]))
-			piece.Beam.Width1 = ring.Widths[piece.To] * (1 + settings.Swell * math.sin(base - ring.Phases[piece.To]))
+			piece.Beam.Width0 = live[piece.From]
+			piece.Beam.Width1 = live[piece.To]
 		end
 	end
 end

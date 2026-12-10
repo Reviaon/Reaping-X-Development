@@ -175,6 +175,7 @@ return function(SwimHandler)
 
 	function SwimHandler:_stepLean(deltaTime: number)
 		self:_flight()
+		self:_rollStep()
 
 		if not (self.Flight and self:_flightLean(deltaTime)) then
 			self:_lean(deltaTime, self.Active == true and self.LeanWanted == true, self.LeanHeading)

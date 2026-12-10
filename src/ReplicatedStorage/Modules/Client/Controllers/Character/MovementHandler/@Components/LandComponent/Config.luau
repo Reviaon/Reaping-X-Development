@@ -12,7 +12,7 @@ return {
 	Sprinting = {Weight = 0.35, Hold = 0.25, Fade = 0.3},
 	
 	SprintStatus = "IsSprinting",
-	SkipStatuses = {"IsRagdolled", "IsStunned", "IsDiving", "IsTackling"},
+	SkipStatuses = {"IsRagdolled", "IsStunned", "IsDiving", "IsTackling", "IsLandRolling"},
 
 	Light = {
 		Animation = "UniversalLightLand",

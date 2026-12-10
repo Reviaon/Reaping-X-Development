@@ -18,8 +18,10 @@ SwimHandler.Settings = require("@self/Config") :: Types.Config
 
 require("@self/Body")(SwimHandler)
 require("@self/Steer")(SwimHandler)
+require("@self/Arc")(SwimHandler)
 require("@self/Dive")(SwimHandler)
 require("@self/Leap")(SwimHandler)
+require("@self/Roll")(SwimHandler)
 require("@self/Lean")(SwimHandler)
 require("@self/Animating")(SwimHandler)
 require("@self/Effects")(SwimHandler)
@@ -41,6 +43,7 @@ function SwimHandler:Clean()
 	self:Stop(true)
 	self:_dropPrelude()
 	self:_land(0)
+	self:_unroll()
 
 	pcall(RunService.UnbindFromRenderStep, RunService, LEAN_STEP)
 	self:_dropLean()
@@ -143,6 +146,8 @@ function SwimHandler:_sense(deltaTime: number)
 	local surface, _, depth = Water.At(root.Position, settings.Slack)
 
 	if not self.Active then
+		self:_touch()
+
 		if self:_refused() or self:_leaping() then
 			self:_dropPrelude()
 		elseif depth and depth >= settings.EnterDepth and not humanoid.Sit
@@ -221,9 +226,12 @@ function SwimHandler:Start(surface: number, depth: number): boolean
 		return false
 	end
 
-	self:_land()
+	local flight = self.Flight
 
+	self:_unroll()
 	self.Active = true
+	self.Sinking = nil
+	self.Dolphin = nil
 	self.Shallow = nil
 	self.DiveRequested = false
 	self.BoostRequested = false
@@ -252,14 +260,27 @@ function SwimHandler:Start(surface: number, depth: number): boolean
 	self:_build(carried)
 	self:_loadTracks()
 
-	if arriving.Y < -settings.SplashSpeed then
-		self:_splash(Vector3.new(root.Position.X, surface, root.Position.Z))
+	local touched = self:_splashedLately()
+	local entry = if touched and self.SplashPoint then self.SplashPoint else Vector3.new(root.Position.X, surface, root.Position.Z)
+
+	if arriving.Y < -settings.SplashSpeed and not touched then
+		self.SplashedAt = os.clock()
+		self.SplashPoint = entry
+		self:_splash(entry, -arriving.Y)
 	end
 
 	local prelude = self.Prelude
 	self.Prelude = nil
 
-	if prelude and os.clock() < prelude.Until then
+	if flight and not self:CanDive() then
+		self:_land()
+		flight = nil
+	end
+
+	if flight then
+		self:_setMode("Diving")
+		self:_dolphin(flight)
+	elseif prelude and os.clock() < prelude.Until then
 		self:_setMode("Diving")
 		self:_adopt(prelude)
 	elseif arriving.Y < -settings.PlungeSpeed and self:CanDive() then
@@ -270,7 +291,7 @@ function SwimHandler:Start(surface: number, depth: number): boolean
 	end
 
 	if self.Mode == "Diving" then
-		self:_diveSplash(Vector3.new(root.Position.X, surface, root.Position.Z), -arriving.Y)
+		self:_diveSplash(entry, -arriving.Y)
 	end
 
 	self:_update(0, surface, depth)
@@ -286,8 +307,10 @@ function SwimHandler:Stop(immediate: boolean?): boolean
 
 	self.Active = false
 	self.Mode = nil
+	self.Dolphin = nil
 	self.Shallow = nil
 	self.PlungeUntil = nil
+	self.Sinking = nil
 	self.Held = nil
 	self.HeldUntil = nil
 	self.HeldMoving = nil

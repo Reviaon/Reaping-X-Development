@@ -2,8 +2,59 @@ export type Mode = "Surface" | "Diving"
 
 export type Band = number | { Angle: number, Width: number? }
 
+export type Under = {
+	Duration: number,
+	DipSpeed: number,
+	Brake: number,
+	ClipEnd: number,
+	MaxTime: number,
+	EntrySink: number,
+}
+
+export type Roll = {
+	Role: string,
+	Status: string,
+	RotateStatus: string,
+	FacingSource: string,
+	AlignName: string,
+	TurnSpeed: number,
+	StartAt: number,
+	Speed: number,
+	Priority: Enum.AnimationPriority,
+	Fade: number,
+	EndFade: number,
+	MinAirtime: number,
+	MinSpeed: number,
+	ExitSpeed: number,
+	MaxTime: number,
+	Fallback: number,
+	ForcePerMass: number,
+	ImpulsePriority: number,
+}
+
+export type Touchdown = {
+	Began: number,
+	Heading: Vector3,
+}
+
+export type Rolling = {
+	Track: AnimationTrack,
+	Velocity: LinearVelocity,
+	Align: AlignOrientation,
+	Direction: Vector3,
+	Entry: number,
+	Began: number,
+	Duration: number,
+}
+
+export type Dolphin = {
+	Began: number,
+	Direction: Vector3,
+}
+
 export type DiveLeap = {
-	Ahead: number,
+	Under: Under,
+	Roll: Roll,
 	Speed: number,
 	Rise: number,
 	Roles: { string },
@@ -16,11 +67,44 @@ export type DiveLeap = {
 	MaxTilt: number,
 	BackTilt: number,
 	TiltFrequency: number,
+	Recheck: number,
+	Ripple: { Kind: string, Scale: number },
+}
+
+export type Exit = {
+	Ripple: string,
+	Scale: number,
+	LeapScale: number,
+	Droplets: number,
+	Carry: number,
+	Volume: number,
+}
+
+export type Entry = {
+	Depth: number,
+	Brake: number,
+	Settle: number,
+	Rest: number,
+}
+
+export type Arc = {
+	Step: number,
+	FeetDrop: number,
+}
+
+export type LandingKind = "Water" | "Shallow" | "Ground"
+
+export type Landing = {
+	Kind: LandingKind,
+	Time: number,
+	Point: Vector3,
+	Sinking: number?,
 }
 
 export type Flight = {
 	Track: AnimationTrack,
 	Began: number,
+	Checked: number,
 }
 
 export type Config = {
@@ -52,7 +136,6 @@ export type Config = {
 	PlungeSpeed: number,
 	PlungeMax: number,
 	DiveLead: number,
-	DiveLook: number,
 	DiveGrace: number,
 
 	FloorClearance: number,
@@ -96,9 +179,12 @@ export type Config = {
 	BodyEffect: string,
 	SplashEffect: string,
 	SplashSpeed: number,
+	SplashParts: { string },
+	SplashGap: number,
 	DiveSplashEffect: string,
 	DiveSplashSpeed: number,
 	DiveSplashMax: number,
+	Exit: Exit,
 
 	MoveKeys: { Forward: Enum.KeyCode, Backward: Enum.KeyCode, Left: Enum.KeyCode, Right: Enum.KeyCode },
 	DiveKey: Enum.KeyCode,
@@ -107,6 +193,8 @@ export type Config = {
 	LeapSpeed: number,
 	LeapGrace: number,
 	DiveLeap: DiveLeap,
+	Arc: Arc,
+	Entry: Entry,
 	MoveThreshold: number,
 
 	Animations: { [string]: string },

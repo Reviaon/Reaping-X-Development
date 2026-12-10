@@ -193,6 +193,7 @@ local function emit(entry, character: Model, start: CFrame?)
 
 	local effect = GlobalFunctions.EffectService.new({ Effect = source })
 
+	GlobalFunctions.Afterimage.Recolor(effect.Effect, host)
 	effect:SetCFrame(cframe)
 	effect:SetParent(find(workspace, Config.Parent) or workspace)
 

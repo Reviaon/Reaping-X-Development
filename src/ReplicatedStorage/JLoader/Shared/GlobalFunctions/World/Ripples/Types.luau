@@ -1,0 +1,45 @@
+export type Kind = {
+	Image: string,
+	Size: number,
+	Duration: number,
+	Directional: boolean,
+	Follow: number,
+	Start: number,
+}
+
+export type Config = {
+	Kinds: { [string]: Kind },
+	Columns: number,
+	Frames: number,
+	Tile: number,
+	MaxVisible: number,
+	Lift: number,
+	Thickness: number,
+	Range: number,
+	Folder: string,
+	Fallback: Vector3,
+}
+
+export type Options = {
+	Size: number?,
+	Scale: number?,
+	Duration: number?,
+	Color: Color3?,
+	Transparency: number?,
+	Anchor: BasePart?,
+	Follow: number?,
+}
+
+export type Tile = {
+	Part: Part,
+	Image: ImageLabel,
+	Frame: number,
+	Age: number,
+	Duration: number,
+	Origin: CFrame,
+	Anchor: BasePart?,
+	AnchorFrom: Vector3,
+	Follow: number,
+}
+
+return {}

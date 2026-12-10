@@ -75,8 +75,107 @@ return function(SwimHandler)
 		self:_visual(self.Settings.BodyEffect, { Character = character, On = on })
 	end
 
-	function SwimHandler:_splash(point: Vector3)
-		self:_visual(self.Settings.SplashEffect, { Position = point })
+	local CORNERS = {
+		Vector3.new(-0.5, -0.5, -0.5), Vector3.new(0.5, -0.5, -0.5), Vector3.new(-0.5, -0.5, 0.5), Vector3.new(0.5, -0.5, 0.5),
+		Vector3.new(-0.5, 0.5, -0.5), Vector3.new(0.5, 0.5, -0.5), Vector3.new(-0.5, 0.5, 0.5), Vector3.new(0.5, 0.5, 0.5),
+	}
+
+	local function lowest(part: BasePart): Vector3
+		local best = part.Position
+		local low = math.huge
+
+		for _, corner in CORNERS do
+			local point = part.CFrame * (corner * part.Size)
+
+			if point.Y < low then
+				low = point.Y
+				best = point
+			end
+		end
+
+		return best
+	end
+
+	function SwimHandler:_splashedLately(): boolean
+		local at = self.SplashedAt
+		return at ~= nil and os.clock() - at < self.Settings.SplashGap
+	end
+
+	function SwimHandler:_touch()
+		local settings = self.Settings
+		local character, root = self.Character, self.Root
+		if not character or not root then return end
+
+		local falling = -root.AssemblyLinearVelocity.Y
+		if falling < settings.SplashSpeed or self:_splashedLately() then return end
+
+		local low: Vector3? = nil
+
+		for _, name in settings.SplashParts do
+			local part = character:FindFirstChild(name)
+
+			if part and part:IsA("BasePart") then
+				local point = lowest(part)
+
+				if not low or point.Y < low.Y then
+					low = point
+				end
+			end
+		end
+
+		if not low then return end
+
+		local surface, _, depth = Jloader.GlobalFunctions.Water.At(low, 0)
+		if not surface or not depth or depth < 0 then return end
+
+		local point = Vector3.new(low.X, surface, low.Z)
+
+		self.SplashedAt = os.clock()
+		self.SplashPoint = point
+
+		if self.Flight then
+			local ripple = settings.DiveLeap.Ripple
+			self:_splash(point, root.AssemblyLinearVelocity.Magnitude, ripple.Scale, ripple.Kind)
+		else
+			self:_splash(point, root.AssemblyLinearVelocity.Magnitude)
+		end
+	end
+
+	function SwimHandler:_splash(point: Vector3, speed: number, scale: number?, kind: string?)
+		self:_visual(self.Settings.SplashEffect, {
+			Position = point,
+			Scale = scale or speed / self.Settings.DiveSplashSpeed,
+			Ripple = kind,
+		})
+	end
+
+	function SwimHandler:_exitSplash(heading: Vector3?)
+		local settings = self.Settings
+		local exit = settings.Exit
+		local root = self.Root
+		if not root then return end
+
+		local surface = Jloader.GlobalFunctions.Water.At(root.Position, settings.Slack)
+		if not surface then return end
+
+		local point = Vector3.new(root.Position.X, surface, root.Position.Z)
+		local scale = if heading then exit.LeapScale else exit.Scale
+		local ripple = settings.DiveLeap.Ripple
+
+		self:_visual(settings.SplashEffect, {
+			Position = point,
+			Scale = if heading then ripple.Scale else scale,
+			Ripple = if heading then ripple.Kind else exit.Ripple,
+			Volume = exit.Volume,
+		})
+
+		if settings.DiveSplashEffect ~= "" then
+			self:_visual(settings.DiveSplashEffect, {
+				Position = point,
+				Scale = scale * exit.Droplets,
+				Carry = if heading then heading * exit.Carry else nil,
+			})
+		end
 	end
 
 	function SwimHandler:_diveSplash(point: Vector3, speed: number)

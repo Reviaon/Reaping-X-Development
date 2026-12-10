@@ -45,7 +45,7 @@ local function build(character: Model, root: BasePart): Types.LimbSwimmer
 		end
 	end
 
-	local splash, bursts, ripple, sound = Kit.Splash()
+	local splash, bursts, sound = Kit.Splash()
 
 	return {
 		Character = character,
@@ -53,7 +53,6 @@ local function build(character: Model, root: BasePart): Types.LimbSwimmer
 		Limbs = limbs,
 		Splash = splash,
 		Bursts = bursts,
-		Ripple = ripple,
 		Sound = sound,
 		Surface = root.Position.Y,
 		Wanted = true,
@@ -175,9 +174,7 @@ local function splash(swimmer: Types.LimbSwimmer, at: Vector3, speed: number)
 		entry.Emitter:Emit(math.max(math.floor(entry.Burst * settings.SplashBurst * share + 0.5), 1))
 	end
 
-	if swimmer.Ripple then
-		swimmer.Ripple:Emit(1)
-	end
+	Jloader.GlobalFunctions.Ripples.Emit(settings.Ripple, at, nil, { Scale = settings.RippleScale * math.max(share, settings.RippleLeast) })
 
 	local now = os.clock()
 	local sound = swimmer.Sound

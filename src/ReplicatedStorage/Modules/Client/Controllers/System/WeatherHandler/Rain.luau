@@ -11,7 +11,7 @@ local Rain = {}
 
 type Kind = { Pool: Types.Pool, Weight: number, Length: number, Life: number }
 type Splash = { Pool: Types.Pool, Chance: number, Count: number }
-type Landing = { At: number, Position: Vector3, Normal: Vector3 }
+type Landing = { At: number, Position: Vector3, Normal: Vector3, Wet: boolean }
 
 local settings: Types.RainSettings = Config.Rain
 local host: BasePart? = nil
@@ -109,7 +109,7 @@ local function drop(center: Vector3, radius: number, frame: any, now: number): b
 	kind.Pool.Points[slot].WorldCFrame = Slots.Upright(hit.Position - fall * kind.Length, -fall)
 	kind.Pool.Emitters[slot]:Emit(1)
 
-	table.insert(landings, { At = now + kind.Life, Position = hit.Position, Normal = hit.Normal })
+	table.insert(landings, { At = now + kind.Life, Position = hit.Position, Normal = hit.Normal, Wet = Jloader.GlobalFunctions.Water.Is(hit.Instance) })
 
 	return true
 end
@@ -123,6 +123,11 @@ local function splash(landing: Landing): boolean
 	end
 
 	local at = Slots.Upright(landing.Position + landing.Normal * settings.Lift, landing.Normal)
+
+	if landing.Wet and settings.Ripple ~= "" and math.random() < settings.RippleChance then
+		local scale = settings.RippleScale.Min + math.random() * (settings.RippleScale.Max - settings.RippleScale.Min)
+		Jloader.GlobalFunctions.Ripples.Emit(settings.Ripple, landing.Position, nil, { Scale = scale })
+	end
 
 	for _, entry in splashes do
 		if entry.Count > 0 then

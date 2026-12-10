@@ -8,8 +8,6 @@ type Droplet = { Part: BasePart, Position: Vector3, Velocity: Vector3, Done: boo
 
 type Splash = {
 	Folder: Folder,
-	Parts: { BasePart },
-	Meshes: { SpecialMesh },
 	Droplets: { Droplet },
 	Surface: BasePart?,
 	Local: CFrame,
@@ -23,29 +21,6 @@ local moved: { BasePart } = {}
 local moves: { CFrame } = {}
 local connection: RBXScriptConnection? = nil
 local rng = Random.new()
-local spokes: { { Turn: CFrame, Out: Vector3 } } = {}
-local chord = 2 * math.tan(math.pi / Config.Segments)
-
-for index = 1, Config.Segments do
-	local angle = (index - 1) / Config.Segments * math.pi * 2
-
-	spokes[index] = {
-		Turn = CFrame.Angles(0, math.pi * 0.5 - angle, 0),
-		Out = Vector3.new(math.cos(angle), 0, math.sin(angle)),
-	}
-end
-
-local function plain(parent: Instance): Part
-	local part = Instance.new("Part")
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.CastShadow = false
-	part.Locked = true
-	part.Parent = parent
-	return part
-end
 
 local cached: BasePart? = nil
 
@@ -77,41 +52,6 @@ local function step(delta: number)
 		end
 
 		local frame = if splash.Surface then splash.Surface.CFrame * splash.Local else splash.Local
-		local reach = Config.Radius.Max * splash.Scale
-		local from = Config.Radius.Min * splash.Scale
-
-		for ring = 0, Config.Rings - 1 do
-			local alpha = (splash.Age - ring * Config.RingDelay) / Config.RingTime
-			local first = ring * #spokes
-
-			if alpha >= 1 then
-				if splash.Parts[first + 1].Transparency < 1 then
-					for spoke = 1, #spokes do
-						splash.Parts[first + spoke].Transparency = 1
-					end
-				end
-			elseif alpha > 0 then
-				local radius = from + (reach - from) * (1 - (1 - alpha) ^ 2)
-				local width = Config.Width + (Config.WidthEnd - Config.Width) * alpha
-				local size = Vector3.new((radius + width * 0.5) * chord, Config.Height, width)
-				local transparency = Config.Transparency + (1 - Config.Transparency) * alpha
-
-				for spoke = 1, #spokes do
-					local part = splash.Parts[first + spoke]
-					local turn = spokes[spoke]
-
-					splash.Meshes[first + spoke].Scale = size
-					part.Transparency = transparency
-
-					count += 1
-					moved[count] = part
-					moves[count] = frame * (turn.Turn + turn.Out * radius)
-				end
-			end
-
-			reach *= Config.RingShrink
-		end
-
 		local fall = Vector3.new(0, -Config.DropletGravity * delta, 0)
 		local level = frame.Position.Y
 
@@ -124,6 +64,12 @@ local function step(delta: number)
 			if drop.Position.Y < level and drop.Velocity.Y < 0 then
 				drop.Done = true
 				drop.Part.Transparency = 1
+
+				if Config.Ripple ~= "" and rng:NextNumber() < Config.RippleChance then
+					Jloader.GlobalFunctions.Ripples.Emit(Config.Ripple, Vector3.new(drop.Position.X, level, drop.Position.Z), nil, {
+						Scale = rng:NextNumber(Config.RippleScale.Min, Config.RippleScale.Max),
+					})
+				end
 			else
 				count += 1
 				moved[count] = drop.Part
@@ -155,8 +101,9 @@ return function(info)
 	if (position - camera.CFrame.Position).Magnitude > Config.Range then return end
 
 	local scale = math.clamp(tonumber(info.Scale) or 1, Config.Scale.Min, Config.Scale.Max)
+	local carry = if typeof(info.Carry) == "Vector3" then info.Carry * Vector3.new(1, 0, 1) else Vector3.zero
 	local surface: BasePart? = nil
-	local at = CFrame.new(position + Vector3.new(0, Config.Height * 0.5, 0))
+	local at = CFrame.new(position)
 
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
@@ -166,28 +113,11 @@ return function(info)
 
 	if hit then
 		surface = hit.Instance :: BasePart
-		at = CFrame.new(hit.Position + Vector3.new(0, Config.Height * 0.5, 0))
+		at = CFrame.new(hit.Position)
 	end
 
 	local holder = Instance.new("Folder")
 	holder.Name = "DiveSplash"
-
-	local parts, meshes = {}, {}
-
-	for index = 1, Config.Rings * #spokes do
-		local part = plain(holder)
-		part.Size = Vector3.one
-		part.Color = Config.Color
-		part.Material = Config.Material
-		part.Transparency = 1
-
-		local mesh = Instance.new("SpecialMesh")
-		mesh.MeshType = Enum.MeshType.Brick
-		mesh.Parent = part
-
-		parts[index] = part
-		meshes[index] = mesh
-	end
 
 	local droplets = {}
 	local template = if Config.Droplets > 0 then droplet() else nil
@@ -209,9 +139,9 @@ return function(info)
 
 			table.insert(droplets, {
 				Part = part,
-				Position = at.Position + out * (Config.Radius.Min * scale * rng:NextNumber()),
+				Position = at.Position + out * (Config.DropletReach * scale * rng:NextNumber()),
 				Velocity = (Vector3.new(0, rng:NextNumber(Config.DropletSpeed.Min, Config.DropletSpeed.Max), 0)
-					+ out * rng:NextNumber(Config.DropletSpread.Min, Config.DropletSpread.Max)) * math.sqrt(scale),
+					+ out * rng:NextNumber(Config.DropletSpread.Min, Config.DropletSpread.Max)) * math.sqrt(scale) + carry,
 			})
 		end
 	end
@@ -220,14 +150,12 @@ return function(info)
 
 	table.insert(active, {
 		Folder = holder,
-		Parts = parts,
-		Meshes = meshes,
 		Droplets = droplets,
 		Surface = surface,
 		Local = if surface then surface.CFrame:ToObjectSpace(at) else at,
 		Scale = scale,
 		Age = 0,
-		Life = math.max(Config.RingTime + (Config.Rings - 1) * Config.RingDelay, Config.DropletLife),
+		Life = Config.DropletLife,
 	})
 
 	if not connection then

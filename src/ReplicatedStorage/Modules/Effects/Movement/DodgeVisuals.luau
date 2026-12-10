@@ -1,5 +1,6 @@
 local DodgeVisuals = {}
 
+local Jloader = require("@game/ReplicatedStorage/JLoader")
 local VisualsCore = require("../Combat/VisualsCore")
 local DashDebris = require("./DashDebris")
 
@@ -11,9 +12,6 @@ DodgeVisuals.Settings = {
 
 	Lifetime = 3,
 	Sustain = "Recolor",
-
-	Recolor = "Recolor",
-	RecolorPart = "Torso",
 
 	Directions = {
 		W = "FrontDash",
@@ -68,10 +66,11 @@ DodgeVisuals.Dodge = function(Info)
 		Duration = Info.Duration - delay,
 	} or nil
 
-	local recolorPart = character:FindFirstChild(settings.RecolorPart)
-	local recolor = recolorPart and recolorPart:IsA("BasePart") and {
-		Name = settings.Recolor,
-		Color = recolorPart.Color,
+	local afterimage = Jloader.GlobalFunctions.Afterimage
+	local color = afterimage.Color(character)
+	local recolor = color and {
+		Name = afterimage.Emitter,
+		Color = color,
 	} or nil
 
 	task.delay(delay, function()

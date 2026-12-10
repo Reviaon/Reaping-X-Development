@@ -974,13 +974,22 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
       outline goes bare rather than cutting a straight line across the water.
     - **Hidden points are skipped:** a point with something solid within `Cover` (4 studs) over it, like
       a bank's terrace laid over the pool's edge, gets no foam.
-    - **Readable from low down:** the line's outer edge is tilted `Tilt` (35°) up off the water, and it's
-      drawn `Front` (0.5 studs) toward the camera (`Beam.ZOffset`). A flat line seen nearly edge-on was
-      under a pixel tall and broke into dashes.
+    - **Seated on the water, leaning into the object:** the outer edge lies `Lift` (0.02 studs) over the
+      water and the line leans `Tilt` (35°) up into the object, so it reads from low down without leaving
+      a gap. It's drawn `Front` (0.5 studs) toward the camera (`Beam.ZOffset`). A flat line seen nearly
+      edge-on was under a pixel tall and broke into dashes.
+      - **Why:** the outer edge used to be the raised one, 0.38–0.45 studs over the water, and you could
+        see under it from the water (Jae, 12-10).
+      - **Against the object:** `Inset` (0.35) and `Width` (0.7) put the waterline edge 0.29 studs out and
+        the inner edge inside the object.
+      - **The swell grows inward:** it moves each attachment so the waterline edge stays put.
+      - **Measured over a swell:** the edge held at 0.016 over the water, and the inner edge stayed
+        0.06–0.73 inside the bank.
     - **Budget:** a look casts at most `Rays` (400). An object that got no foam is tried again after
       `Retry` (8 s) or once you've moved, since a mesh's collision may not have streamed in the first time.
     - **Swell:** lines within `SwellReach` (60 studs) swell by `Swell` (40%) on a wave `Wave` studs long,
-      written `Rate` (12) times a second, a few rings a frame. Further out they hold still.
+      written `Rate` (12) times a second, a few rings a frame (widths plus one attachment position per
+      point). Further out they hold still.
     - **Playtest (Forest lake shore):**
       - The line follows the bank and the rocks unbroken, from above and from water level.
       - At 900 pieces, foam cost about 1.1 ms (drawing about 0.6, swelling about 0.45). With the budget,
@@ -1093,27 +1102,69 @@ the part is the volume, its top face is the surface.
     strokes play faster, since their rate is read against the cruise pace (up to `StrokeRateMax`, 1.4×). The
     land sprint clip is suppressed while swimming.
   - **Diving:** steers with the camera, pitch included, and is braked above the floor. `E` plunges from the
-    surface. `Space` under water while swimming forward is a boost stroke that widens the lens through
+    surface.
+  - **Every dive stops at one depth** (`Entry`): the E plunge and a fall from any height come to rest with
+    6.6 studs of water over the root, E's own depth. Descent is held under `sqrt(2 × Brake × studs left)`, so
+    a fast fall slows into it. Steering takes over at once.
+    - **Measured:** E 6.7–6.8; falls from 12, 32 and 60 studs all 6.6 (before: 19.5, 27 and 35.4, still
+      sinking). The dive leap keeps its own shallow dip. `Space` under water while swimming forward is a boost stroke that widens the lens through
     `CameraHandler:HoldFov`.
   - **Jumping out:** `Space` at the surface ends the swim and launches straight up at `LeapSpeed` (50, the
     normal jump). No swim starts again while the body is still rising (`LeapGrace`). This stands in for a
     ledge climb, which comes later.
-  - **Dive leap** (`Leap.luau`, `DiveLeap`): `Space` while sprinting forward at the surface leaps forward out
-    of the water and back in.
+  - **Dive leap** (`Leap.luau`, `DiveLeap`): `Space` while sprinting at the surface, in any direction,
+    leaps out of the water along the input, facing it, and back in, with the sprint jump's afterimages
+    (README "Movement afterimages").
+    - **Water or land** (`Arc.luau`, `Arc` config): before take-off the path is swept (root and feet, every
+      0.05 s) to see whether it comes down in water deep enough to dive (`DiveRoom`) or on ground.
+      - **Water:** the dive leap below.
+      - **Ground or shallow water:** the land sprint jump instead (`Jumping` state, `sprintjump` clip, the run
+        jump's lift). From 12 studs out it lands on top of a 6-stud rock.
+      - **Bank right ahead** (the swim's wall check): straight up on the sprint jump. Pressed against the wall
+        it only rises about 3 studs; the ledge climb is still what gets a swimmer up a wall.
+      - **Mid-air:** the path is re-read every `Recheck` (0.05 s). A dive leap steered toward land drops the
+        dive clip for the land fall.
+      - **Roll** (`Roll.luau`, `DiveLeap.Roll`): a land leap that touches ground rolls out of it, in place of
+        the light landing. `IsLandRolling` is held from take-off, and LandComponent skips its landing under it.
+        - **Clip:** the dodge's `DiveForward` stands in (`Animations.Roll`), from 0.06 s at 1.3×. It's a full
+          forward roll: the torso turns about 370° in 0.4 s, then comes up.
+        - **Motion:** a horizontal `LinearVelocity` carries the landing speed (at least `MinSpeed` 14) and eases
+          it to `ExitSpeed` 12 over the clip (`MaxTime` 0.9). The walk or sprint takes over after.
+        - **Measured** off the bank at z −5078: 0.72 s, 35 → 12 studs a second, about 17 studs, the same with
+          input held or released.
+        - It ends early on a swim, a refusal (ragdoll, pair scene) or death. Swap the clip by changing
+          `Animations.Roll`.
+        - **Facing is locked** from take-off to the end of the roll: `NoRotate` (source `LandRoll`) keeps
+          shift lock off the body, which is faced along its path every frame with AutoRotate off. A rigid
+          `AlignOrientation` holds it through the roll (the torso rolling over the ground turned the body up
+          to 27° in a physics step). **Measured** with the camera side-on: 0° off in the air and the roll,
+          15.3 studs rolled.
     - **Arc:** 35 forward and 50 up; about 0.52 s in the air, 6.5 studs high and 17 long.
-    - **Clip:** a dive clip from 0.1 s, past the crouch, with the speed set from the airtime so it reaches
-      0.6 (rolled head-down, hands leading) as the body meets the water.
+    - **Clip:** `SwimDive2` from 0.1 s, past the crouch, with the speed set from the airtime so it reaches
+      0.6 (rolled head-down, hands leading) as the body meets the water. `SwimDive` isn't used: under water
+      it rolls on into a front somersault.
     - **Tilt:** each frame the swim lean pitches the root joint so the body points along the flight path. It
       compares the clip's own pose with the velocity, forward up to `MaxTilt` and back up to `BackTilt`.
       Measured within 3–12° of the path through the flight, and 146° against 145° at entry.
-    - **Re-entry:** a splash, the clip fades out (`EndFade`) and the sprint swim carries on. A leap that lands
-      on ground ends the same way.
+    - **Re-entry** (`Under`): a splash and dive rings, then a shallow dip in Diving mode. The fall speed
+      carried in is capped at `EntrySink` (10), then the body goes down and back up on a cosine (`DipSpeed` 4
+      over `Duration` 1 s), and `Brake` bleeds off the entry speed. The clip plays on through its under-water
+      pull-up (to `ClipEnd` 1.9), and the path tilt stays on.
+      - It surfaces straight into the crawl, with no resurface hold.
+      - **Measured:** 2.9–3.0 studs deep (it was 6.5), back up about 1.6 s after take-off.
+      - With no room to dive (`DiveRoom`), it lands at the surface instead. A leap that lands on ground
+        ends the flight.
+    - **Tilt maths:** the clip's angle is read on the side nearest the target, so a pose past head-down can't
+      flip the correction.
     - It began as an accident: the sprint's 35 walk speed steering the plain jump in the air.
   - **A fall into deep water** starts the dive clip in the air, so the body enters on the plunge frames.
     - **Lead:** the root meets the water `DiveLead` (0.65) s into the clip. Both clips wind up for 0.3 s,
       roll head-down by 0.5, and hold head-down with the hands leading through about 0.9.
     - **Short falls:** a fall that reaches the water sooner starts the clip part-way in, so entry still
       lands at 0.65.
+    - **The path decides:** the fall is swept the same way as the leap, sideways speed included. The clip
+      drops the moment the feet touch ground or the path stops ending in deep water. A fall steered onto a
+      rock dropped it 0.02 s after the turn and landed on the land clips.
     - **Measured:** drops of 12, 20, 32 and 60 studs all entered at 0.66–0.67 s, with the torso 169°
       head-down.
   - **Resurfacing** holds the body for `HoldBreak.Resurface` (0.2 s). After that, movement input ends the
@@ -1141,16 +1192,46 @@ the part is the volume, its top face is the surface.
     - It's a client gate. The server doesn't see `IsSwimming`.
     - Add a status to `CombatLock` to gate combat the same way.
   - **Seen by everyone:** `Movement.SwimBody` (bubbles and trails on the limbs while diving),
-    `Movement.WaterSplash` and `Movement.DiveSplash` (rings and droplets) go out through `EffectService`.
-- **WaterHandler/Wade:** a splash and sound held at the waterline while walking through water shallower
-  than the hips.
+    `Movement.WaterSplash` (spray, sound and the `Entry` sheet; the kit's own flat ripple emitters are skipped)
+    and `Movement.DiveSplash` (droplets; its BasePart rings are gone) go out through `EffectService`.
+- **Ripples** (`GlobalFunctions.Ripples`, client): 2D flipbook sheets (the Broken Crests pack) laid flat on
+  the water, replacing the 3D ripples. `Ripples.Emit(kind, at, travel?, options?)`; a new kind is an entry in
+  `Ripples/Config.Kinds`.
+  - **Sheets:** 1024 × 1024, an 8 × 8 grid of 128 px frames, played once from the kind's `Start` frame. Pooled
+    SurfaceGui tiles under `World.Visuals.Ripples`, one shared RenderStepped, the oldest reused past 48,
+    nothing past 200 studs.
+  - **Kinds:**
+    - `Entry` (14 studs, 1.94 s, from frame 6): every arrival in the water, sent by `Movement.WaterSplash`,
+      scaled by the body's speed (0.75–1.4): a dive leap about 11.6 studs, a hard fall up to 19.6. The splash goes off the moment the lowest corner of any limb meets
+      the water (`SplashParts`), not when the root is under: measured 0.00 s after contact (it was 0.04–0.08 s
+      late), and the sheet skips its blank opening frames (`Start`, about 0.18 s). The contact point is kept
+      (`SplashPoint`), and the dive droplets go off from the same spot: measured 0.00 studs apart, where they
+      used to start from the root 13 studs on during a leap.
+    - **Sprint leaps** (the dive leap and the land leap) lay the dive's own ripple leaving the water and coming
+      back in: `Entry` at a fixed `DiveLeap.Ripple.Scale` 1.4 (19.6 studs), the size a dive from height draws.
+    - `Exit` (the Entry sheet at 7.5 studs, 1.5 s, from frame 8): a straight-up Space jump out of the water. Every
+      jump out also sends the arrival's spray and a quieter splash (`Exit.Volume`), and droplets
+      (`Exit.Droplets`). A sprint leap's droplets are flung along its heading (`Exit.Carry`, the DiveSplash
+      `Carry`), and they leave Drips where they fall back.
+    - `Wade` (4.5 studs, 0.85 s): each foot planted under the water, facing the wader's travel. It rides along
+      with the wader at `Follow` 0.8 of its movement, so crests keep up (within 0.6 studs at a walk) instead of
+      trailing.
+    - `Drip` (2.1 studs, 0.7 s): each hand plunge of a swimming stroke; each dive droplet falling back onto
+      the water (`DiveSplash` `Ripple`, 14 per dive); and a share of raindrops landing on a `Water` part
+      (`WeatherHandler` `Rain.RippleChance` 0.04; 0.06 gave 46 a second over a lake).
+  - **Ids:** `Image` is the Image asset id. The Asset Manager shows the Decal id, which fails to load
+    ("Asset type does not match"); `InsertService:LoadAsset(decal)` gives its Texture.
+- **WaterHandler/Wade:** walking through water shallower than the hips.
+  - **Crests:** from `FootstepHandler.Planted`, for every player nearby (no network). A planted foot under the
+    surface, moving faster than `CrestSpeed`, lays a `Wade` sheet at the foot on the waterline.
+  - **Sound:** the wade loop is worn while walking. The kit's 3D spray is off (`Spray`).
 - **WaterHandler/Limbs:** water on the body, for every player swimming nearby (root from 0.8 over to 3.5
   under the water). Other players' limbs animate on your client, so nothing is sent over the network.
   - **Spray:** a scaled copy of the `Wake` spray sits where each listed part (torso, both arms) crosses the
     waterline. It runs while that crossing moves, faster with speed.
   - **Splash:** a hand plunging through the surface (the arm's −Y end, faster than `SplashSpeed`) bursts
-    spray, a small ripple from the Splash kit, and a quiet splash sound at a random pitch. In the crawl
-    that's once per stroke.
+    spray, a `Drip` sheet (at least `RippleLeast` of its size), and a quiet splash sound at a random pitch.
+    In the crawl that's once per stroke (8 in 6 s).
   - **Cost:** about 0.02 ms of script and 9 emitters per swimmer. Add a part (head, legs) in `Parts`.
 - **WaterHandler/Underwater:** while the camera is under, it holds the `Underwater` overlay (lighting set, the
   `Underwater.Beds.Ambience` bubbles and the muffle), and runs `Underwater/Field`: motes, rising bubbles and
@@ -2262,6 +2343,18 @@ own hit at once (`AttackService:PlayHit`), and only reports it. `CombatService:L
 `ApplyKnockback` accepts it, with the effect name resolved from weapon config rather than taken from
 the client. A hit refused as immune or yielded therefore shows nowhere but, at most, the attacker's
 own screen.
+
+### Movement afterimages
+
+- **One rule** (`GlobalFunctions.Afterimage`): every emitter named `Recolor` in a movement effect is the
+  afterimage, tinted to the body's `Torso` colour (`Afterimage/Config`).
+- **Where:**
+  - **Dodge:** `Movement.DodgeVisuals`, through VisualsCore's `Recolor` spec.
+  - **Sprint jump:** `StumbleRunJump`, played by AnimationVisualsHandler (`UniversalSprintJump`).
+    AnimationVisualsHandler tints every effect it spawns; before this, the jump showed the authored skin tone.
+  - **Swim dive leap:** the same `StumbleRunJump` on `SwimDive2` (`FullJump`, so only the leap's rise
+    fires it, not the ordinary plunges on that clip).
+- **Measured:** all three tinted the same (204,142,105, the Torso colour), with none on an E plunge.
 
 ### Mob visual kits
 

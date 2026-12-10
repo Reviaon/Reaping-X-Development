@@ -12,6 +12,9 @@ export type RainSettings = {
 	Lift: number,
 	Solid: boolean,
 	Splash: number,
+	Ripple: string,
+	RippleChance: number,
+	RippleScale: NumberRange,
 }
 
 export type LightningSettings = {

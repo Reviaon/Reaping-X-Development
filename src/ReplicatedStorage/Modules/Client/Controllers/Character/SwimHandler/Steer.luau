@@ -26,6 +26,7 @@ return function(SwimHandler)
 
 		self.Rng = self.Rng or Random.new()
 		self.PlungeUntil = os.clock() + self.Settings.DiveTime
+		self.Sinking = true
 		self:_hold(roles[self.Rng:NextInteger(1, #roles)])
 	end
 
@@ -118,6 +119,22 @@ return function(SwimHandler)
 		return hit ~= nil and hit.Normal.Y < settings.WallNormal
 	end
 
+	function SwimHandler:_sink(closed: Vector3, depth: number, plunging: boolean, steering: boolean): Vector3
+		local entry = self.Settings.Entry
+		local left = entry.Depth - depth
+		local most = math.sqrt(2 * entry.Brake * math.max(left, 0))
+
+		if closed.Y < -most then
+			closed = Vector3.new(closed.X, -most, closed.Z)
+		end
+
+		if steering or (not plunging and left <= entry.Settle and closed.Y > -entry.Rest) then
+			self.Sinking = nil
+		end
+
+		return closed
+	end
+
 	function SwimHandler:_descentAllowed(): number?
 		local settings = self.Settings
 		local room = self:_room()
@@ -141,6 +158,11 @@ return function(SwimHandler)
 
 		local leap = self.LeapRequested == true
 		self.LeapRequested = false
+
+		if self.Dolphin then
+			self:_dolphinStep(deltaTime, depth, sprint)
+			return
+		end
 
 		local now = os.clock()
 		local plunging = self.PlungeUntil ~= nil and now < self.PlungeUntil
@@ -168,6 +190,7 @@ return function(SwimHandler)
 		end
 
 		local heading = if self.Mode == "Diving" then self:_steer(move) else move
+		local leapMove = move
 
 		if heading.Magnitude > settings.MoveThreshold and self:_blocked(heading) then
 			heading = Vector3.zero
@@ -185,7 +208,7 @@ return function(SwimHandler)
 			heading = move
 		end
 
-		if self.Mode == "Surface" and leap and not frozen and self:Leap(move, sprint) then
+		if self.Mode == "Surface" and leap and not frozen and self:Leap(leapMove, sprint) then
 			return
 		end
 
@@ -246,6 +269,10 @@ return function(SwimHandler)
 
 			if allowed and closed.Y < -allowed then
 				closed = Vector3.new(closed.X, -allowed, closed.Z)
+			end
+
+			if self.Sinking then
+				closed = self:_sink(closed, depth, plunging, moving and not frozen)
 			end
 		end
 

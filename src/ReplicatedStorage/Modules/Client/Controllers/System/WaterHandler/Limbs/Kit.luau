@@ -76,7 +76,7 @@ function Kit.Wake(scale: number): (Attachment, { Types.LimbEmitter })
 	return attachment, list
 end
 
-function Kit.Splash(): (Attachment, { Types.LimbEmitter }, ParticleEmitter?, Sound?)
+function Kit.Splash(): (Attachment, { Types.LimbEmitter }, Sound?)
 	local settings = Config.Limbs
 	local attachment = host("LimbSplash")
 	local list = {}
@@ -87,13 +87,6 @@ function Kit.Splash(): (Attachment, { Types.LimbEmitter }, ParticleEmitter?, Sou
 		if child:IsA("ParticleEmitter") and child.Enabled then
 			table.insert(list, copy(child, settings.SplashScale, attachment))
 		end
-	end
-
-	local ripple: ParticleEmitter? = nil
-	local source = splash and splash:FindFirstChild(settings.Ripple, true)
-
-	if source and source:IsA("ParticleEmitter") then
-		ripple = copy(source, settings.RippleScale, attachment).Emitter
 	end
 
 	local sound: Sound? = nil
@@ -107,7 +100,7 @@ function Kit.Splash(): (Attachment, { Types.LimbEmitter }, ParticleEmitter?, Sou
 		sound = made
 	end
 
-	return attachment, list, ripple, sound
+	return attachment, list, sound
 end
 
 return Kit

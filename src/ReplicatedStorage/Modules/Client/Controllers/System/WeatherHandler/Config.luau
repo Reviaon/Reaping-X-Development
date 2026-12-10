@@ -23,6 +23,9 @@ return {
 		Lift = 0.05, --@ Studs a splash sits off the surface it hit
 		Solid = true, --@ Drops pass through parts with collision off (leaves, grass) and land on what you'd stand on
 		Splash = 1, --@ Multiplier on the kit's splash counts
+		Ripple = "Drip", --@ Ripples kind laid where a drop lands on a `Water` surface; "" for none
+		RippleChance = 0.04, --@ Share of drops on the water that draw one; 0.06 gave 46 a second treading in full rain, about 30 up at once
+		RippleScale = NumberRange.new(0.45, 0.8), --@ Picked per drop, against the sheet's own footprint
 	},
 
 	Lightning = { --@ Defaults for the `Lightning` effect, which draws the server's strikes; a weather's `Effects.Lightning` overrides any of them

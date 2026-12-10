@@ -218,6 +218,9 @@ function Ring.Build(key: BasePart, surface: Types.Surface, from: Vector3, reach:
 		Beams = {},
 		Widths = {},
 		Phases = {},
+		Edges = {},
+		Across = {},
+		Live = {},
 		Phase = (centre.X * 0.37 + centre.Z * 0.61) % (math.pi * 2),
 	}
 
@@ -226,7 +229,7 @@ function Ring.Build(key: BasePart, surface: Types.Surface, from: Vector3, reach:
 	for slot, index in kept do
 		local node = list[index]
 		local out = node.Out :: Vector3
-		local across = out * math.cos(tilt) + Vector3.yAxis * math.sin(tilt)
+		local across = out * math.cos(tilt) - Vector3.yAxis * math.sin(tilt)
 		local raised = (node.At :: Vector3) + Vector3.yAxis * ((node.Width :: number) / 2 * math.sin(tilt))
 		local taken = attachment()
 
@@ -235,6 +238,9 @@ function Ring.Build(key: BasePart, surface: Types.Surface, from: Vector3, reach:
 
 		ring.Attachments[slot] = taken
 		ring.Widths[slot] = node.Width :: number
+		ring.Edges[slot] = raised + across * ((node.Width :: number) / 2) - parent.Position
+		ring.Across[slot] = across
+		ring.Live[slot] = node.Width :: number
 		ring.Phases[slot] = node.Arc / math.max(perimeter, 1e-3) * math.pi * 2 * laps
 	end
 

@@ -119,7 +119,7 @@ local function switch(current: Types.Wear, on: boolean)
 	current.Active = on
 
 	for _, emitter in current.Emitters do
-		emitter.Enabled = on
+		emitter.Enabled = on and Config.Wade.Spray
 	end
 
 	for _, entry in current.Sounds do
@@ -156,7 +156,37 @@ local function tick()
 	end
 end
 
+local function crest(character: Instance, leg: BasePart)
+	local settings = Config.Wade
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = humanoid and humanoid.RootPart
+	if not root then return end
+
+	local travel = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
+	if travel.Magnitude < settings.CrestSpeed then return end
+
+	local tip = (leg.CFrame * CFrame.new(0, -leg.Size.Y / 2, 0)).Position
+	local surface, _, depth = Jloader.GlobalFunctions.Water.At(tip, 0)
+	if not surface or not depth or depth <= 0 then return end
+
+	Jloader.GlobalFunctions.Ripples.Emit(settings.Crest, Vector3.new(tip.X, surface, tip.Z), travel, { Anchor = root })
+end
+
+local function listen()
+	local steps = Jloader.GetHandler(Config.Wade.Steps)
+	local planted = steps and steps.Planted
+
+	if not planted then
+		warn(`[WaterHandler] No {Config.Wade.Steps}.Planted, so wading draws no crests`)
+		return
+	end
+
+	planted:Connect(crest)
+end
+
 function Wade.Run()
+	task.spawn(listen)
+
 	task.spawn(function()
 		local found: Instance? = ReplicatedStorage
 

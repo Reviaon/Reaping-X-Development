@@ -1,0 +1,62 @@
+local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Jloader = require("@game/ReplicatedStorage/JLoader")
+local Config = require("@self/Config")
+
+local template: Attachment? = nil
+
+local function fetch(): Attachment?
+	if template then return template end
+
+	local found: Instance? = ReplicatedStorage
+
+	for _, segment in Config.Path do
+		found = found and found:WaitForChild(segment, Config.Timeout)
+	end
+
+	if found and found:IsA("Attachment") then
+		template = found
+	else
+		warn(`[WaterSplash] No {table.concat(Config.Path, ".")} attachment, so nobody splashes`)
+	end
+
+	return template
+end
+
+local function ripple(position: Vector3, scale: number?, kind: string?)
+	local chosen = kind or Config.Ripple
+	if chosen == "" then return end
+
+	local size = math.clamp(scale or 1, Config.RippleScale.Min, Config.RippleScale.Max)
+	Jloader.GlobalFunctions.Ripples.Emit(chosen, position, nil, { Scale = size })
+end
+
+return function(info)
+	local position = if type(info) == "table" then info.Position else nil
+	if typeof(position) ~= "Vector3" then return end
+
+	ripple(position, if type(info.Scale) == "number" then info.Scale else nil, if type(info.Ripple) == "string" then info.Ripple else nil)
+
+	local volume = if type(info.Volume) == "number" then info.Volume else 1
+
+	local set = fetch()
+	if not set then return end
+
+	local attachment = set:Clone()
+	attachment.Parent = workspace.Terrain
+	attachment.WorldPosition = position
+
+	for _, descendant in attachment:GetDescendants() do
+		if descendant:IsA("ParticleEmitter") then
+			if not Config.Skip[descendant.Name] then
+				descendant:Emit(tonumber(descendant:GetAttribute(Config.EmitAttribute)) or Config.EmitCount)
+			end
+		elseif descendant:IsA("Sound") then
+			descendant.Volume *= volume
+			descendant:Play()
+		end
+	end
+
+	Debris:AddItem(attachment, Config.Life)
+end

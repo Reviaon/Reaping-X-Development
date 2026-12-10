@@ -11,19 +11,23 @@ return {
 	Wobble = 0.1, --@ Share of its speed a layer's scroll wanders by, on noise so it eases rather than jitters
 	WobbleSpeed = 0.08, --@ How quickly that wander moves
 
-	Wade = { --@ Splash and sound worn while walking through water shallower than the hips
-		Effect = { "Storage", "Particles", "MovementVFX", "Swimming", "Wade" }, --@ Under ReplicatedStorage; emitters authored on are switched, sounds faded
+	Wade = { --@ Walking through water shallower than the hips: a crest on the water at every planted foot, and the wade sound worn while moving
+		Effect = { "Storage", "Particles", "MovementVFX", "Swimming", "Wade" }, --@ Under ReplicatedStorage; sounds faded in and out, emitters authored on switched only with `Spray`
 		Timeout = 30, --@ Seconds to wait for it
 		Reach = 3.5, --@ Studs below the root the surface may sit and still be waded
 		Interval = 0.1, --@ Seconds between looks
 		FadeIn = 0.2,
 		FadeOut = 0.4,
+		Spray = false, --@ The kit's 3D spray at the waterline; off now that each step draws a crest
+		Crest = "Wade", --@ Ripples kind laid at each foot planted under the water, facing the wader's travel; every player nearby, from FootstepHandler's plants
+		CrestSpeed = 0.75, --@ Least studs a second of travel that draws one
+		Steps = "FootstepHandler", --@ Handler whose `Planted` signal gives the plants
 	},
 
 	Limbs = { --@ Spray where each body part of a swimmer crosses the waterline while it moves, and a splash where a part plunges in (each arm stroke); every player nearby, so swimmers see one another's
 		Wake = { "Storage", "Particles", "MovementVFX", "Swimming", "Wake" }, --@ Under ReplicatedStorage; its emitters authored on are copied per part, scaled
 		Splash = { "Storage", "Particles", "MovementVFX", "Swimming", "Splash" }, --@ The ripple emitter and the sound are taken from it
-		Ripple = "Water Surface Ripple", --@ Emitter in `Splash` laid flat on the water at each plunge
+		Ripple = "Drip", --@ Ripples kind laid on the water at each plunge
 		Parts = { --@ Body part -> its spray: `Scale` sizes it, `Rate` is the share of the Wake's rate at `FullSpeed`, `Splash` lets its far end (the hand, along the part's -Y) splash as it plunges in. Legs and head stay under or over the water while swimming; add them here to give them spray
 			Torso = { Scale = 0.8, Rate = 0.7, Splash = false },
 			["Left Arm"] = { Scale = 0.5, Rate = 0.6, Splash = true },
@@ -44,7 +48,8 @@ return {
 		SplashGap = 0.3, --@ Seconds before the same part can splash again
 		SplashScale = 0.6, --@ Size of the splash's spray against the Wake's
 		SplashBurst = 0.6, --@ Share of each Wake emitter's `EmitCount` burst a full splash throws
-		RippleScale = 0.18, --@ Size of the ripple against the Splash kit's
+		RippleScale = 1, --@ Size of the ripple against its sheet's own footprint (2.1 studs), times the splash's strength
+		RippleLeast = 0.7, --@ Least share of that a weak plunge still draws; the crawl's slow hands gave 0.35, under a stud
 		SplashVolume = 0.08, --@ Volume of a full splash's sound
 		SplashPitch = NumberRange.new(0.95, 1.3), --@ Its pitch, picked per splash
 		SoundGap = 0.15, --@ Seconds between splash sounds from one swimmer
@@ -119,16 +124,16 @@ return {
 		MaxGap = 7, --@ Studs between two outline points on such a shape past which no foam joins them, so no line cuts across open water
 		EdgeLength = 4, --@ Studs of a block's edge cut into one point
 		MergeLength = 16, --@ Studs of a straight edge one piece may cover
-		Width = 0.6, --@ Studs wide the line is at rest
-		Inset = 0.1, --@ Studs of that width tucked under the object
-		Lift = 0.1, --@ Studs the line sits above the water
-		Tilt = 35, --@ Degrees the line's outer edge is raised off the water, so it still reads from a low camera instead of thinning to nothing
+		Width = 0.7, --@ Studs wide the line is at rest
+		Inset = 0.35, --@ Sets how far out the waterline edge lies (0.29 studs at 0.7 wide and 35°): the swell grows inward from that edge, so this keeps even the narrowest swell reaching 0.05 into the object (0.1 left a hairline at the bank)
+		Lift = 0.02, --@ Studs the line's outer edge sits above the water; just enough not to flicker with it (`Front` keeps it drawn over)
+		Tilt = 35, --@ Degrees the line leans up against the object it rings: the outer edge lies on the water and the inner edge rises into the object, so it reads from a low camera without the gap a raised outer edge left over the water
 		Front = 0.5, --@ Studs the line is drawn toward the camera (`Beam.ZOffset`), so the water's textures can't draw over it at a low angle
 		Cover = 4, --@ Studs above a foam point looked through for anything solid lying over it (a bank's terrace); covered points get no foam
 		Color = Color3.fromRGB(202, 203, 209), --@ Foam colour
 		Transparency = 0, --@ Foam transparency
 		LightInfluence = 0.5, --@ 1 is lit like the world; 0 keeps its colour at night
-		Swell = 0.4, --@ Share of its width the line swells by either side of rest; 0 stands still
+		Swell = 0.4, --@ Share of its width the line swells by either side of rest; 0 stands still. It grows up and into the object from a waterline edge that stays put, so swelling never lifts the outer edge off the water
 		Period = 2.6, --@ Seconds for one swell and back
 		Wave = 24, --@ Studs along the line from one swell to the next
 		Rate = 12, --@ Times a second each object's widths are written, spread across frames
