@@ -72,6 +72,7 @@ function ProjectileService.NewShot(origin: Vector3, direction: Vector3, projecti
 		Thrown = projectile.thrown,
 		Tier = name,
 		Depth = projectile.stick_depth,
+		Radius = if typeof(projectile.hit_radius) == "number" then projectile.hit_radius else Config.Bodies.Radius,
 		Trail = projectile.trail,
 		Shooter = shooter,
 		FiredAt = workspace:GetServerTimeNow(),
@@ -125,7 +126,7 @@ end
 function ProjectileService.Cast(shot, from: number, to: number, params: RaycastParams): (RaycastResult?, number)
 	local a = ProjectileService.PathAt(shot, from)
 	local b = ProjectileService.PathAt(shot, to)
-	local result = Ray.Cast(a, b - a, params)
+	local result = Ray.Cast(a, b - a, params, shot.Radius)
 
 	if not result then return nil, to end
 

@@ -26,6 +26,7 @@ export type Watch = {
 	Root: BasePart,
 	Humanoid: Humanoid,
 	Feet: { Foot },
+	Own: boolean,
 }
 
 export type PebbleSettings = {
@@ -79,6 +80,7 @@ export type Config = {
 	Range: number,
 	MinSpeed: number,
 	SwimStatus: string,
+	Airborne: number,
 	Lift: number,
 	Contact: number,
 	Swing: LowSwing,

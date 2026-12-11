@@ -21,6 +21,15 @@ return {
 	ForcePerMass = 40000,
 	ImpulsePriority = 2, --@ The dodge's; a knockback outranks it
 	ArmTime = 3, --@ Seconds a swim land leap waits to touch down before it gives up
+	Room = { --@ Floor checked ahead of the roll every frame; where it drops away the roll brakes and finishes in place instead of carrying off the edge
+		Look = 10, --@ Studs ahead the floor is followed
+		Step = 1, --@ Studs between floor probes
+		Drop = 2.5, --@ Studs the floor may fall from one probe to the next before it counts as an edge (a slope still carries)
+		Rise = 3, --@ Studs above the root each probe starts, so a step up still finds the floor
+		Margin = 1.5, --@ Studs short of the edge the root stops
+		Brake = 0.3, --@ Seconds of travel the room left must cover; less room, slower roll
+		Ignore = { "Live", "Visuals" }, --@ Folders under Workspace.World the probes pass through
+	},
 	Refused = { IsRagdolled = true, InPairScene = true, IsSwimming = true, IsStunned = true }, --@ Any of these stops a roll or a wait for one
 	Catch = { --@ A sprint jump that falls far or stays up long catches the landing with the roll
 		Status = "IsRunJumping", --@ RunJumpComponent's armed status marks a sprint jump

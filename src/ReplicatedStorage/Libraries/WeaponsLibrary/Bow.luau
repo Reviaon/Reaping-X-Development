@@ -37,6 +37,7 @@ return {
 		speed = 250,
 		gravity = 0.35,
 		max_range = 400,
+		hit_radius = 0.75, --@ Studs round the arrow's path that still catch a body; a near miss locks onto the nearest limb it brushes
 		fire_interval = 1.6,
 
 		tiers = {

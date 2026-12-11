@@ -5,6 +5,16 @@ export type Catch = {
 	MaxWatch: number,
 }
 
+export type Room = {
+	Look: number,
+	Step: number,
+	Drop: number,
+	Rise: number,
+	Margin: number,
+	Brake: number,
+	Ignore: { string },
+}
+
 export type Config = {
 	Animation: string,
 	Status: string,
@@ -26,6 +36,7 @@ export type Config = {
 	ForcePerMass: number,
 	ImpulsePriority: number,
 	ArmTime: number,
+	Room: Room,
 	Refused: { [string]: boolean },
 	Catch: Catch,
 }

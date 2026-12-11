@@ -37,6 +37,8 @@ local DEFAULT_HIT_HEIGHT = 0.6
 
 -- Set by init: called with (rig, flags) whenever the pose should go on the stream.
 Simulator.onSample = nil :: ((any, number) -> ())?
+-- Set by the game: extra per-frame impulses on a ragdolled rig's parts, after the air (water).
+Simulator.onForces = nil :: ((Model, { BasePart }, BasePart, number) -> ())?
 -- Set by init: who the server pins a split rig's parts to (nil = server).
 Simulator.ownerOf = function(_rig): Player?
 	return nil
@@ -477,6 +479,9 @@ local function preSimulation(dt: number)
 				end
 			end
 			applyAir(state, dt)
+			if Simulator.onForces then
+				Simulator.onForces(rig.model, state.parts, rig.torso, dt)
+			end
 			if state.relaxStart then
 				relaxStep(state, now)
 			end

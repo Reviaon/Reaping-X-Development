@@ -5,6 +5,7 @@ local RagdollR6 = require("@game/ReplicatedStorage/Libraries/RagdollR6")
 local Rig = require("@game/ReplicatedStorage/Libraries/RagdollR6/Rig")
 local Simulator = require("@game/ReplicatedStorage/Libraries/RagdollR6/Simulator")
 local StatusService = require("../Character/StatusService")
+local Water = require("../World/Water")
 
 local RagdollService = {}
 
@@ -15,9 +16,35 @@ RagdollService.Settings = {
 	EnabledAttribute = "RagdollEnabled", --@ RagdollR6's switch, driven from Status
 	GravityAttribute = "RagdollGravityScale", --@ RagdollR6's airborne gravity share; set per ragdoll, cleared when it ends
 	IdentityAttributes = { "RagdollId", "RagdollReady" }, --@ Cleared on a copied rig so it gets its own stream id
+	Float = { --@ A ragdoll landing in water plunges, is slowed, and floats back up to lie at the surface instead of sinking to the bed
+		Buoyancy = 1.6, --@ Times gravity a fully submerged part is pushed up with; over 1 floats
+		Band = 1, --@ Studs of depth over which a part goes from dry to fully submerged
+		Drag = 6, --@ Share of a submerged part's speed the water takes away each second
+		Slack = 1, --@ Studs past a water part's sides the torso still counts as in it
+	},
 }
 
 local rigs = setmetatable({}, { __mode = "k" })
+
+local function float(_model: Model, parts: { BasePart }, torso: BasePart, dt: number)
+	local settings = RagdollService.Settings.Float
+	local surface = Water.At(torso.Position, settings.Slack)
+	if not surface then return end
+
+	for _, part in parts do
+		if not part.Parent or part.Anchored then continue end
+
+		local share = math.clamp((surface - part.Position.Y) / settings.Band + 0.5, 0, 1)
+		if share <= 0 then continue end
+
+		local velocity = part:GetVelocityAtPosition(part.Position)
+		local change = Vector3.yAxis * (workspace.Gravity * settings.Buoyancy * share * dt) - velocity * math.min(settings.Drag * share * dt, 1)
+
+		part:ApplyImpulseAtPosition(change * part:GetMass(), part.Position)
+	end
+end
+
+Simulator.onForces = float
 
 local function isAlive(character: Model): boolean
 	local humanoid = character:FindFirstChildOfClass("Humanoid")

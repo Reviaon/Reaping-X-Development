@@ -24,9 +24,9 @@ local function world(a: Vector3, delta: Vector3, params: RaycastParams): Raycast
 	return result
 end
 
-function Ray.Cast(a: Vector3, delta: Vector3, params: RaycastParams): RaycastResult?
+function Ray.Cast(a: Vector3, delta: Vector3, params: RaycastParams, radius: number?): RaycastResult?
 	local solid = world(a, delta, params)
-	local body = Bodies.Cast(a, delta, params)
+	local body = Bodies.Cast(a, delta, params, radius)
 
 	if solid and body then
 		return if (body.Position - a).Magnitude < (solid.Position - a).Magnitude then body else solid

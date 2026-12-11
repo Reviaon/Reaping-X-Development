@@ -788,6 +788,36 @@ function Implementations.timeServer(context)
 		EnvironmentService:Time() or "?", EnvironmentService:Hour() or -1, EnvironmentService:Arena() or "no arena"))
 end
 
+function Implementations.tributesServer(context)
+	local EnvironmentService = Jloader.GetService("EnvironmentService")
+	local TributeService = Jloader.GetService("TributeService")
+	local word = argumentsOf(context)[1]
+	local current = EnvironmentService:Arena()
+
+	if word and string.lower(word) == "cannon" then
+		if not current then
+			return context.err("no-arena", "no arena is set")
+		end
+
+		TributeService:Announce(current)
+		return context.reply(("cannon fired in %s"):format(current))
+	end
+
+	local lines = {}
+
+	for _, name in EnvironmentService:Arenas() do
+		local names = {}
+
+		for _, player in TributeService:Tributes(name) do
+			table.insert(names, player.Name)
+		end
+
+		table.insert(lines, ("%s%s: %d alive %s"):format(name, if name == current then " (current)" else "", #names, table.concat(names, ", ")))
+	end
+
+	return context.reply(table.concat(lines, "\n"))
+end
+
 local function arenaNamed(word: string): string?
 	for _, name in Jloader.GetService("EnvironmentService"):Arenas() do
 		if string.lower(name) == string.lower(word) then
@@ -832,6 +862,30 @@ function Implementations.mapServer(context)
 
 	return context.reply(("arena %s, map %s; arenas: %s"):format(EnvironmentService:Arena() or "none",
 		MapService:Current() or "building or none", table.concat(EnvironmentService:Arenas(), ", ")))
+end
+
+function Implementations.loadMatchServer(context)
+	local EnvironmentService = Jloader.GetService("EnvironmentService")
+	local TestService = Jloader.GetService("TestService")
+	local word = argumentsOf(context)[1]
+
+	if not TestService:Enabled() then
+		return context.err("test-mode-off", "loading a match needs test mode ('testmode on')")
+	end
+
+	local name = if word then arenaNamed(word) else EnvironmentService:Arena()
+
+	if not name then
+		return context.err("bad-argument", ("name an arena (%s)"):format(table.concat(EnvironmentService:Arenas(), ", ")))
+	end
+
+	local ok, problem = TestService:LoadMatch(name)
+
+	if not ok then
+		return context.err("match-not-ready", problem or ("'%s' could not be loaded"):format(name))
+	end
+
+	return context.reply(("loading a match in %s: everyone to the platforms, %d tributes"):format(name, #game:GetService("Players"):GetPlayers()))
 end
 
 function Implementations.weatherServer(context)
@@ -1325,6 +1379,22 @@ function KonsoleService:Init()
 	})
 
 	Konsole.define({
+		name = "loadmatch",
+		rank = settings.CommandRank,
+		aliases = { "match", "startmatch" },
+		description = "Test mode: loads a match in an arena (else the current one): respawns the dead, builds or reuses its map, puts every player on a platform and makes them its tributes.",
+		server = "loadMatchServer",
+		args = {
+			{
+				name = "arena",
+				type = "string",
+				required = false,
+				suggestions = { "Forest", "Amphitheater", "City" },
+			},
+		},
+	})
+
+	Konsole.define({
 		name = "testmode",
 		rank = settings.CommandRank,
 		aliases = { "test" },
@@ -1388,6 +1458,22 @@ function KonsoleService:Init()
 				type = "string",
 				required = false,
 				suggestions = { "day", "night", "6", "12", "19", "0" },
+			},
+		},
+	})
+
+	Konsole.define({
+		name = "tributes",
+		rank = settings.CommandRank,
+		aliases = { "alive", "cannon" },
+		description = "Says how many tributes are alive in each arena; 'cannon' fires a test cannon to the current arena.",
+		server = "tributesServer",
+		args = {
+			{
+				name = "action",
+				type = "string",
+				required = false,
+				suggestions = { "cannon" },
 			},
 		},
 	})

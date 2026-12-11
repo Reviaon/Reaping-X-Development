@@ -26,6 +26,7 @@ export type Sink = {
 export type Bodies = {
 	Folder: string,
 	Skin: number,
+	Radius: number,
 }
 
 export type Config = {

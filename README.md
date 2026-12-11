@@ -311,6 +311,22 @@ A heartbeat under the music when danger is near or the player is badly hurt (`Ch
 - **`MobTarget`** is set on the server by `MobService/Core/Mob` whenever a mob takes or drops a target (also when a target stops being valid). Its name lives in `AdrenalineHandler/Config` so both sides share it.
 - **`AdrenalineHandler.Level()`** returns the current 0–1 level, ready for the in-danger track or screen effects.
 
+### Tributes and the cannon
+
+Every arena counts its living tributes, and each death fires one cannon that everyone in that arena hears (`Player/TributeService` on the server, `System/CannonHandler` on the client).
+
+- **Who is a tribute:** a player whose `Arena` attribute names an arena. The attribute stays after they die, so the fallen still hear that arena's cannons.
+  - Until rounds exist, every spawn joins the server's current arena (`JoinOnSpawn`), and an arena change moves everyone into it. Round flow should call `TributeService:Enter(player, arena)` and `:Leave(player)` instead.
+- **The count:** kept per arena on the server (`Count`, `Tributes`, `IsAlive`, `ArenaOf`) and published as a workspace attribute per arena, e.g. `TributesForest`.
+  - A death drops it the moment the `Humanoid` dies, then fires `Died(player, arena, count)` and the cannon.
+  - A character removed while alive, or a player leaving, drops it quietly. `QuitFires` makes a quit fire a cannon too.
+- **The cannon:** the `Cannon` remote goes only to players whose `Arena` matches. Each client plays `Storage.Sounds.Environment.TributeDeathSfx` (place-only, reverb baked in) flat, through `SoundService`.
+  - **One at a time.** Deaths queue, and every one gets its own audible blast.
+  - **The blast** is found by `PlaybackLoudness`: it counts as started once loudness passes `Blast` (60), and as passed once it stays under `Tail` (0.3) of its peak for `Settle` (0.15 s). The clip rumbles for 0.6 s, peaks near 480 at 0.7 s, and its boom has passed at about 1.6 s.
+  - **With another queued,** the reverb fades over `Fade` (0.5 s), then the next starts. Close deaths land about 2.1 s apart. **With none queued,** it rings out in full (6 s).
+  - **Fallbacks:** the blast counts as passed `Latest` (2 s) into the clip if it was never heard, and an announcement that never starts is dropped after `Stuck` (8 s).
+- **Console:** `tributes` lists each arena's living tributes; `tributes cannon` fires a test cannon to the current arena.
+
 ### Crouch slide
 
 Pressing C while sprinting at speed slides instead of crouching (`@Components/SlideComponent`, ported from MythFall's slide and scaled down to read physical).
@@ -1196,6 +1212,10 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
   - `map Forest`, `map Amphitheater` or `map City` starts that arena, simulating a game start. It needs
     test mode, and refuses a map that isn't ready.
   - `map clear` removes the map.
+  - `loadmatch <arena>` (`match`, `startmatch`) loads a match there; with no arena, the current one. It needs test mode (`TestService:LoadMatch`).
+    - **Respawns the dead,** then starts the arena the same way `map` does, or reuses its map if it's up. Either way every player is put on a platform and held there until the map is built.
+    - **Makes every player that arena's tribute** (`TributeService:Enter`), so its count starts full.
+    - **Refuses** an unknown arena, an arena without a map, or a map that isn't ready (City has no `Main.Platforms.Platform` yet).
   - `testmode on`, `off` or `toggle`.
 - **A new arena:** add a module in `Arenas` with its `Map` and `Lighting`, the map folder (with
   `Main.Platforms.Platform`), and a folder in `Storage.Lighting` with one preset per time of day.
@@ -2689,7 +2709,8 @@ debug [on|off|toggle]      aggro [on|off|toggle]
 arm <weapon>               mob [name] [count]
 ai [section|verb] [all]    morph <mob|off> [target]
 unmorph [target]           outfit <set|off> [target]
-pickup <kind> <item> [tier]
+pickup <kind> <item> [tier]      tributes [cannon]
+loadmatch [arena]
 ```
 
 `spawn Dummy Sword 2` drops two sword dummies; `arm` re-equips every NPC in `World.Live` (Melee

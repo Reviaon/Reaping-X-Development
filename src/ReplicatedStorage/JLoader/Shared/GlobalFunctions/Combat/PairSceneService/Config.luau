@@ -26,6 +26,7 @@ return {
 	Status = "InPairScene",
 	TrackPriority = Enum.AnimationPriority.Action4,
 	BreakOn = { "IsRagdolled" },
+	Untouchable = { "IsRecovering" }, --@ No scene starts on a victim under these; getting up after a ragdoll shields from grabs
 	LivePath = { "World", "Live" },
 	IgnorePaths = { { "World", "Live" }, { "World", "Visuals" } },
 

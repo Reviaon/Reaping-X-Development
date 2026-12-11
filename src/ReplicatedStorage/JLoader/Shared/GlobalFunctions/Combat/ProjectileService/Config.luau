@@ -27,6 +27,7 @@ return {
 	Bodies = { --@ Shots and the aim pass through anything that doesn't collide (grass, flowers, leaves, water); bodies in this World folder are the exception, hit on every limb
 		Folder = "Live",
 		Skin = 0.05, --@ Studs past a passed-through body part the next look starts
+		Radius = 0, --@ Studs round a shot's path that still catch a body, unless its settings give a `hit_radius`; shots and the aim pass through hit-immune bodies
 	},
 
 	Water = { --@ A shot meeting a `Water`-tagged part goes in under its top face instead of sticking to it, then sinks and fades

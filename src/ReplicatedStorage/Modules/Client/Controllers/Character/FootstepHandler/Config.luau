@@ -22,6 +22,7 @@ return {
 	Range = 120, --@ Studs from the camera characters get footsteps within
 	MinSpeed = 2, --@ Studs/s across the floor a character must move for its feet to plant
 	SwimStatus = "IsSwimming", --@ No prints while this is held (SwimHandler); other players' swims are told by their PlatformStanding state
+	Airborne = 1, --@ Studs the lower foot of another player's body may be off the floor and still count as on the ground; their Humanoid's FloorMaterial isn't kept on this client
 	Lift = 0.15, --@ Studs a foot's lowest edge must rise off the floor before its next touchdown counts, so one swing is one step (a walk lifts it ~0.25)
 	Contact = 0, --@ Studs above the floor the lowest edge of a lifted foot plants at; raise it to sound a touch earlier
 	Swing = { --@ Low swings that never reach `Lift`, as in the crouched bow walks

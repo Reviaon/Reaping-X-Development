@@ -1,6 +1,7 @@
 local Jloader = require("@game/ReplicatedStorage/JLoader")
 local Config = require("./Config")
 local Types = require("./Types")
+local Room = require("./Room")
 
 return function(RollHandler)
 	local GlobalFunctions = Jloader.GlobalFunctions
@@ -130,6 +131,11 @@ return function(RollHandler)
 
 		local share = smoothstep(math.clamp(elapsed / rolling.Duration, 0, 1))
 		local speed = rolling.Entry + (Config.ExitSpeed - rolling.Entry) * share
+		local room = Room.Ahead(self.Character, self.Root, rolling.Direction)
+
+		if room < Config.Room.Look then
+			speed = math.min(speed, math.max(room - Config.Room.Margin, 0) / Config.Room.Brake)
+		end
 
 		rolling.Velocity.VectorVelocity = rolling.Direction * speed
 		self:_holdFacing(rolling.Direction)

@@ -71,7 +71,13 @@ local function watchOf(character: Model): Types.Watch?
 		table.insert(feet, Stride.Foot(leg))
 	end
 
-	local watch: Types.Watch = { Character = character, Root = root, Humanoid = humanoid, Feet = feet }
+	local watch: Types.Watch = {
+		Character = character,
+		Root = root,
+		Humanoid = humanoid,
+		Feet = feet,
+		Own = Players.LocalPlayer.Character == character,
+	}
 	watched[character] = watch
 
 	return watch
@@ -114,18 +120,35 @@ local function rescan()
 	Ground.Ignore(ignore)
 end
 
+local function reset(watch: Types.Watch)
+	for _, foot in watch.Feet do
+		Stride.Reset(foot)
+	end
+end
+
+local function grounded(watch: Types.Watch, heights: { [number]: number }): boolean
+	if watch.Own then
+		return watch.Humanoid.FloorMaterial ~= Enum.Material.Air
+	end
+
+	local lowest = math.huge
+
+	for _, height in heights do
+		lowest = math.min(lowest, height)
+	end
+
+	return lowest <= Config.Airborne
+end
+
 local function step(watch: Types.Watch)
 	local root = watch.Root
 	local velocity = root.AssemblyLinearVelocity * FLAT
 	local speed = velocity.Magnitude
 
-	if not root.Parent or watch.Humanoid.Health <= 0 or speed < Config.MinSpeed or watch.Humanoid.FloorMaterial == Enum.Material.Air
+	if not root.Parent or watch.Humanoid.Health <= 0 or speed < Config.MinSpeed
 		or watch.Humanoid:GetState() == Enum.HumanoidStateType.PlatformStanding or watch.Character:GetAttribute(Config.SwimStatus)
 	then
-		for _, foot in watch.Feet do
-			Stride.Reset(foot)
-		end
-
+		reset(watch)
 		return
 	end
 
@@ -142,6 +165,11 @@ local function step(watch: Types.Watch)
 		if floor then
 			heights[index] = Stride.Bottom(foot.Leg) - floor
 		end
+	end
+
+	if not grounded(watch, heights) then
+		reset(watch)
+		return
 	end
 
 	for index, foot in watch.Feet do

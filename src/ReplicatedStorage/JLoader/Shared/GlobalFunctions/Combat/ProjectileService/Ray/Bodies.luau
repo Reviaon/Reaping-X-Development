@@ -1,5 +1,6 @@
 local Config = require("../Config")
 local Dodge = require("./Dodge")
+local StatusService = require("../../../Character/StatusService")
 
 local Bodies = {}
 
@@ -16,7 +17,7 @@ local function blocked(model: Instance, filter: { Instance }): boolean
 	return false
 end
 
-local function paramsFor(params: RaycastParams): RaycastParams?
+local function targets(params: RaycastParams): { Instance }?
 	local live = living()
 	if not live or params.FilterType ~= Enum.RaycastFilterType.Exclude then return nil end
 
@@ -27,25 +28,25 @@ local function paramsFor(params: RaycastParams): RaycastParams?
 	local include = {}
 
 	for _, model in live:GetChildren() do
-		if not Dodge.Dodging(model, now) and not blocked(model, filter) then
+		if not Dodge.Dodging(model, now) and not blocked(model, filter) and not StatusService:IsHitImmune(model) then
 			table.insert(include, model)
 		end
 	end
 
-	if #include == 0 then return nil end
+	return if #include > 0 then include else nil
+end
 
+local function including(list: { Instance }): RaycastParams
 	local body = RaycastParams.new()
 	body.FilterType = Enum.RaycastFilterType.Include
-	body.FilterDescendantsInstances = include
+	body.FilterDescendantsInstances = list
 	body.RespectCanCollide = false
 
 	return body
 end
 
-function Bodies.Cast(a: Vector3, delta: Vector3, params: RaycastParams): RaycastResult?
-	local body = paramsFor(params)
-	if not body or delta.Magnitude < 1e-4 then return nil end
-
+local function thin(a: Vector3, delta: Vector3, models: { Instance }): RaycastResult?
+	local body = including(models)
 	local finish = a + delta
 	local along = delta.Unit
 	local from = a
@@ -59,6 +60,32 @@ function Bodies.Cast(a: Vector3, delta: Vector3, params: RaycastParams): Raycast
 	end
 
 	return nil
+end
+
+local function wide(a: Vector3, delta: Vector3, models: { Instance }, radius: number): RaycastResult?
+	local limbs = {}
+
+	for _, model in models do
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") and not Config.PassThrough[part.Name] and part.Transparency < 1 then
+				table.insert(limbs, part)
+			end
+		end
+	end
+
+	if #limbs == 0 then return nil end
+
+	return workspace:Spherecast(a, radius, delta, including(limbs))
+end
+
+function Bodies.Cast(a: Vector3, delta: Vector3, params: RaycastParams, radius: number?): RaycastResult?
+	local models = targets(params)
+	if not models or delta.Magnitude < 1e-4 then return nil end
+
+	local hit = thin(a, delta, models)
+	if hit or not radius or radius <= 0 then return hit end
+
+	return wide(a, delta, models, radius)
 end
 
 return Bodies
