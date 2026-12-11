@@ -7,15 +7,15 @@ export type Splash = {
 	Size: number,
 	Volume: number,
 	Pitch: number,
-	DropletScale: number,
-	Carry: number,
 }
 
 export type Sink = {
 	Probe: number,
 	Keep: number,
 	Drag: number,
-	SinkSpeed: number,
+	Rise: number,
+	Float: number,
+	MaxTime: number,
 	Turn: number,
 	FadeDelay: number,
 	FadeTime: number,

@@ -78,6 +78,24 @@ local function wide(a: Vector3, delta: Vector3, models: { Instance }, radius: nu
 	return workspace:Spherecast(a, radius, delta, including(limbs))
 end
 
+function Bodies.Owner(instance: Instance): Model?
+	local live = living()
+	if not live or not instance:IsDescendantOf(live) then return nil end
+
+	local model = instance
+
+	while model.Parent and model.Parent ~= live do
+		model = model.Parent
+	end
+
+	return if model:IsA("Model") then model else nil
+end
+
+function Bodies.Immune(instance: Instance): Model?
+	local model = Bodies.Owner(instance)
+	return if model and StatusService:IsHitImmune(model) then model else nil
+end
+
 function Bodies.Cast(a: Vector3, delta: Vector3, params: RaycastParams, radius: number?): RaycastResult?
 	local models = targets(params)
 	if not models or delta.Magnitude < 1e-4 then return nil end

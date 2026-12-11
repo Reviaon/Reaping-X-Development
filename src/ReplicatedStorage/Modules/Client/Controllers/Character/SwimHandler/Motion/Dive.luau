@@ -76,6 +76,7 @@ return function(SwimHandler)
 	function SwimHandler:_adopt(prelude: Types.Prelude)
 		self.Stroke = prelude.Role
 		self.Held = prelude.Role
+		self.HeldFrom = os.clock()
 		self.HeldUntil = prelude.Until
 		self.HeldMoving = nil
 		self.PlungeUntil = os.clock() + self.Settings.DiveTime

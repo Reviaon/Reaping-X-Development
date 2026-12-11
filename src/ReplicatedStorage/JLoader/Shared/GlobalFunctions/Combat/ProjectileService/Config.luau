@@ -30,13 +30,15 @@ return {
 		Radius = 0, --@ Studs round a shot's path that still catch a body, unless its settings give a `hit_radius`; shots and the aim pass through hit-immune bodies
 	},
 
-	Water = { --@ A shot meeting a `Water`-tagged part goes in under its top face instead of sticking to it, then sinks and fades
+	Water = { --@ A shot meeting a `Water`-tagged part goes in under its top face instead of sticking to it, glides on slowly, then floats back up and lies on the surface; the server leaves its drop where it comes up (`Sink.Surfacing`)
 		Probe = 0.05, --@ Studs under the top face a crossing is checked for water, so a path that leaves the part's bottom still counts
-		Keep = 0.25, --@ Share of its speed it keeps as it goes in
-		Drag = 6, --@ How quickly the water takes the rest; at 0.25 of 180 studs a second it slides about 7 studs on
-		SinkSpeed = 3, --@ Studs a second it settles downward
-		Turn = 3, --@ How quickly it tips toward the way it is moving
-		FadeDelay = 0.5, --@ Seconds under before it starts to fade
+		Keep = 0.15, --@ Share of its speed it keeps as it goes in
+		Drag = 2.5, --@ How quickly the water takes the rest; at 0.15 of 250 studs a second it glides about 15 studs on
+		Rise = 5, --@ Studs a second squared it is pulled back up; it rises at most Rise / Drag (2) studs a second
+		Float = 0.1, --@ Studs under the surface it lies at once it is back up
+		MaxTime = 6, --@ Most seconds under before it counts as surfaced
+		Turn = 3, --@ How quickly it tips toward the way it is moving, and flat once it floats
+		FadeDelay = 8, --@ Seconds a copy floats before it fades, if the server's real drop never replaces it
 		FadeTime = 0.8, --@ Seconds the fade takes; it goes back to its pool after
 		Ripple = { --@ `Ripples` sheet laid where it went in
 			Kind = "Entry",
@@ -46,8 +48,6 @@ return {
 			Size = 0.3, --@ WaterSplash's spray, against a body's
 			Volume = 0.5, --@ Its sound, against a body's
 			Pitch = 1.4, --@ Its sound's speed, so it reads as something small
-			DropletScale = 0.3, --@ DiveSplash's droplets, against a full dive's
-			Carry = 0.03, --@ Share of the shot's level speed the droplets are thrown along
 		},
 	},
 

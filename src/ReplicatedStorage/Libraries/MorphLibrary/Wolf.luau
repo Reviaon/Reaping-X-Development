@@ -47,7 +47,7 @@ local entry: MorphTypes.Entry = {
 
 	shots = {
 		{ animation = "Growl" }, --@ A mob animations key, or a clip in Storage.Animations.Mobs.<mob>
-		{ animation = "Howl" },
+		{ animation = "Howl", visual = "Howl" },
 		{
 			animation = "Screech",
 			visual = "Screech", --@ Method on the mob's visuals module

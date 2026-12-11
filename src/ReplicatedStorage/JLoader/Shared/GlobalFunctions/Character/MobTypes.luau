@@ -74,6 +74,15 @@ export type Gnaw = {
 	scatter: Scatter,
 }
 
+export type Howl = {
+	animation: string,
+	visual: string?,
+	cooldown: { number },
+	range: number,
+	pack: number,
+	quiet: number,
+}
+
 export type Sneak = {
 	notice: number,
 	forget: number,

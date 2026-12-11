@@ -14,10 +14,6 @@ local function spray(info: { [string]: any })
 	require("@game/ReplicatedStorage/Modules/Effects/Movement/WaterSplash")(info)
 end
 
-local function droplets(info: { [string]: any })
-	require("@game/ReplicatedStorage/Modules/Effects/Movement/DiveSplash")(info)
-end
-
 function Sink.Splash(point: Vector3, velocity: Vector3)
 	if not RunService:IsClient() then return end
 
@@ -28,7 +24,38 @@ function Sink.Splash(point: Vector3, velocity: Vector3)
 	Ripples.Emit(ripple.Kind, point, travel, { Scale = ripple.Scale })
 
 	task.spawn(spray, { Position = point, Ripple = "", Size = splash.Size, Volume = splash.Volume, Pitch = splash.Pitch })
-	task.spawn(droplets, { Position = point, Scale = splash.DropletScale, Carry = travel * splash.Carry })
+end
+
+local SURFACING_STEP = 1 / 30
+
+function Sink.At(point: Vector3, velocity: Vector3, t: number): (Vector3, Vector3)
+	local keep = velocity * SETTINGS.Keep
+	local level = Vector3.new(keep.X, 0, keep.Z)
+	local decay = math.exp(-SETTINGS.Drag * t)
+	local terminal = SETTINGS.Rise / SETTINGS.Drag
+	local height = terminal * t + (keep.Y - terminal) * (1 - decay) / SETTINGS.Drag
+	local climb = terminal + (keep.Y - terminal) * decay
+	local offset = level * ((1 - decay) / SETTINGS.Drag) + Vector3.new(0, math.min(height, -SETTINGS.Float), 0)
+
+	return point + offset, level * decay + Vector3.new(0, climb, 0)
+end
+
+function Sink.Surfacing(point: Vector3, velocity: Vector3): (number, Vector3, Vector3)
+	local t = SURFACING_STEP
+
+	while t < SETTINGS.MaxTime do
+		local position, moving = Sink.At(point, velocity, t)
+
+		if moving.Y > 0 and position.Y >= point.Y - SETTINGS.Float - 1e-3 then
+			return t, position, Vector3.new(moving.X, 0, moving.Z)
+		end
+
+		t += SURFACING_STEP
+	end
+
+	local position, moving = Sink.At(point, velocity, SETTINGS.MaxTime)
+
+	return SETTINGS.MaxTime, Vector3.new(position.X, point.Y - SETTINGS.Float, position.Z), Vector3.new(moving.X, 0, moving.Z)
 end
 
 local function faded(part: BasePart): { BasePart }
@@ -50,12 +77,12 @@ function Sink.Run(pool, part: BasePart, point: Vector3, velocity: Vector3, param
 	end
 
 	local parts = faded(part)
-	local sinking = Vector3.new(0, -SETTINGS.SinkSpeed, 0)
+	local surfacing, _, heading = Sink.Surfacing(point, velocity)
 	local position = point
-	local moving = velocity * SETTINGS.Keep
 	local facing = if velocity.Magnitude > 1e-3 then velocity.Unit else Vector3.new(0, -1, 0)
+	local flat = if heading.Magnitude > 1e-3 then heading.Unit else Vector3.new(facing.X, 0, facing.Z)
 	local age = 0
-	local settled = false
+	local blocked = false
 	local connection: RBXScriptConnection
 	local returned = false
 
@@ -78,23 +105,29 @@ function Sink.Run(pool, part: BasePart, point: Vector3, velocity: Vector3, param
 	connection = RunService.Heartbeat:Connect(function(delta: number)
 		age += delta
 
-		if not settled then
-			local after = sinking + (moving - sinking) * math.exp(-SETTINGS.Drag * delta)
-			local step = (moving + after) * (delta / 2)
-			local hit = if step.Magnitude > 1e-4 then workspace:Raycast(position, step, params) else nil
+		local turn = 1 - math.exp(-SETTINGS.Turn * delta)
 
-			moving = after
-			position = if hit then hit.Position else position + step
-			settled = hit ~= nil
+		if age < surfacing then
+			local target, moving = Sink.At(point, velocity, age)
+			local step = target - position
+			local hit = if not blocked and step.Magnitude > 1e-4 then workspace:Raycast(position, step, params) else nil
+
+			blocked = blocked or hit ~= nil
+			position = if blocked then Vector3.new(position.X, math.max(position.Y, target.Y), position.Z) else target
 
 			if moving.Magnitude > 1e-3 then
-				facing = facing:Lerp(moving.Unit, 1 - math.exp(-SETTINGS.Turn * delta))
+				facing = facing:Lerp(moving.Unit, turn)
 			end
+		else
+			position = Vector3.new(position.X, point.Y - SETTINGS.Float, position.Z)
+			facing = facing:Lerp(flat, turn)
+		end
 
+		if facing.Magnitude > 1e-3 then
 			part.CFrame = place(part, position, facing)
 		end
 
-		local fade = math.clamp((age - SETTINGS.FadeDelay) / SETTINGS.FadeTime, 0, 1)
+		local fade = math.clamp((age - surfacing - SETTINGS.FadeDelay) / SETTINGS.FadeTime, 0, 1)
 
 		for _, each in parts do
 			each.LocalTransparencyModifier = fade

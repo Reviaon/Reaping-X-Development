@@ -333,7 +333,7 @@ local function shielded(controller, attacker: Model, target: Model): boolean
 	local scenes = controller.PairSceneService
 	local partner = scenes and scenes.PartnerOf(target)
 
-	if not partner or partner == attacker or controller.StatusService:IsHitImmune(partner) then return false end
+	if not partner or partner == attacker or controller.StatusService:IsMeleeImmune(partner) then return false end
 
 	local from = attacker:FindFirstChild("HumanoidRootPart")
 	local mine = target:FindFirstChild("HumanoidRootPart")
@@ -376,7 +376,7 @@ function AttackService:ScheduleHitbox(controller, key, character, timing, option
 
 		handle.onHit:Connect(function(target)
 			if controller.StatusService:IsHitYielded(character) then return end
-			if controller.StatusService:IsHitImmune(target) then return end
+			if controller.StatusService:IsMeleeImmune(target) then return end
 			if shielded(controller, character, target) then return end
 
 			controller:Set("_lastHitTarget", target)

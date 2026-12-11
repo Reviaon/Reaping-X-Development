@@ -6,6 +6,7 @@ local Entry = require("@self/Water")
 local Ray = {}
 
 Ray.Dodging = Dodge.Dodging
+Ray.Owner = Bodies.Owner
 Ray.Entry = Entry.Find
 
 local function world(a: Vector3, delta: Vector3, params: RaycastParams): RaycastResult?
@@ -13,7 +14,7 @@ local function world(a: Vector3, delta: Vector3, params: RaycastParams): Raycast
 	local passes = 0
 
 	while result and passes < Config.MaxPasses do
-		local through = if Config.PassThrough[result.Instance.Name] then result.Instance else Dodge.Of(result.Instance)
+		local through = if Config.PassThrough[result.Instance.Name] then result.Instance else Dodge.Of(result.Instance) or Bodies.Immune(result.Instance)
 		if not through then break end
 
 		params:AddToFilter(through)

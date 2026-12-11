@@ -299,6 +299,7 @@ function CombatService:BroadcastHit(attacker: Model, victim: Model, weaponId: st
 	if typeof(contact) == "table" then
 		payload.Info.Point = contact.Point
 		payload.Info.Normal = contact.Normal
+		payload.Info.Head = contact.Head == true or nil
 	end
 
 	if except then
@@ -311,7 +312,7 @@ end
 --@ The weapon's base damage, multiplied by the tier of what the attacker is holding. The tier is the
 --@ attribute the server set on equip, so a client can't claim a better one. A shot lands after its
 --@ attacker may have switched or thrown that weapon, so it brings its own Tier (and Damage) as `strike`.
-function CombatService:ApplyDamage(attacker: Model, victim: Model, weaponId: string, comboIndex: number, strike: { Tier: string?, Damage: number? }?): number
+function CombatService:ApplyDamage(attacker: Model, victim: Model, weaponId: string, comboIndex: number, strike: { Tier: string?, Damage: number?, Multiplier: number? }?): number
 	local weaponConfig = CombatConfig.WeaponConfig[weaponId]
 	local humanoid = victim:FindFirstChildOfClass("Humanoid")
 
@@ -320,7 +321,7 @@ function CombatService:ApplyDamage(attacker: Model, victim: Model, weaponId: str
 	local tierName = if strike then strike.Tier else attacker:GetAttribute(WeaponTiers.EquippedAttribute)
 	local tier = if tierName ~= nil then WeaponTiers.Tiers[tierName] else nil
 	local base = strike and strike.Damage or CombatConfig:ResolveAttackTiming(nil, comboIndex, weaponConfig).damage
-	local damage = base * (tier and tier.Damage or 1)
+	local damage = base * (tier and tier.Damage or 1) * (strike and strike.Multiplier or 1)
 
 	if damage > 0 then
 		humanoid:TakeDamage(damage)
@@ -329,7 +330,7 @@ function CombatService:ApplyDamage(attacker: Model, victim: Model, weaponId: str
 	return damage
 end
 
-function CombatService:LandHit(attacker: Model, victim: Model, profile, weaponId: string, comboIndex: number, except: Player?, contact, unblockable: boolean?, strike: { Tier: string?, Damage: number? }?)
+function CombatService:LandHit(attacker: Model, victim: Model, profile, weaponId: string, comboIndex: number, except: Player?, contact, unblockable: boolean?, strike: { Tier: string?, Damage: number?, Multiplier: number? }?)
 	if not self:ApplyKnockback(attacker, victim, profile, weaponId, comboIndex, nil, unblockable) then return false end
 
 	local damage = self:ApplyDamage(attacker, victim, weaponId, comboIndex, strike)
@@ -339,6 +340,8 @@ function CombatService:LandHit(attacker: Model, victim: Model, profile, weaponId
 	if attacker:GetAttribute(recovery) ~= nil then
 		GlobalFunctions.StatusService:RemoveStatus(attacker, recovery)
 	end
+
+	Jloader.GetService("GetUpService"):Break(victim)
 
 	self:BroadcastHit(attacker, victim, weaponId, comboIndex, except, contact)
 	self.Provoked:Fire(attacker, victim, damage)
@@ -478,7 +481,7 @@ function CombatService:HandleReport(player: Player, victim, weaponId, comboIndex
 	if typeof(victim) ~= "Instance" or not victim:IsA("Model") then return end
 	if victim == attacker then return end
 	if not victim:FindFirstChildOfClass("Humanoid") then return end
-	if GlobalFunctions.StatusService:IsHitImmune(victim) then return end
+	if GlobalFunctions.StatusService:IsMeleeImmune(victim) then return end
 
 	local living = livingFolder()
 	if not living or not victim:IsDescendantOf(living) then return end

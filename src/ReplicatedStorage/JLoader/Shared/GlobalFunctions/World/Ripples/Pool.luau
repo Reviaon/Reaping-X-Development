@@ -44,7 +44,7 @@ local function build(): Types.Tile
 	image.ImageRectSize = Vector2.new(Config.Tile, Config.Tile)
 	image.Parent = gui
 
-	return { Part = part, Image = image, Frame = 0, Age = 0, Duration = 1, Origin = CFrame.identity, Anchor = nil, AnchorFrom = Vector3.zero, Follow = 0 }
+	return { Part = part, Image = image, Frame = 0, Age = 0, Duration = 1, Origin = CFrame.identity, Anchor = nil, AnchorFrom = Vector3.zero, Follow = 0, Drift = Vector3.zero, Since = 0 }
 end
 
 function Pool.Take(): Types.Tile
@@ -65,6 +65,7 @@ function Pool.Step(delta: number): number
 	for index = #active, 1, -1 do
 		local tile = active[index]
 		tile.Age += delta
+		tile.Since += delta
 
 		local frame = math.floor(Config.Frames * tile.Age / tile.Duration)
 
@@ -79,10 +80,14 @@ function Pool.Step(delta: number): number
 			end
 
 			local anchor = tile.Anchor
+			local offset = tile.Drift * tile.Since
 
 			if anchor and tile.Follow > 0 and anchor.Parent then
-				local moved = (anchor.Position - tile.AnchorFrom) * Vector3.new(1, 0, 1)
-				tile.Part.CFrame = tile.Origin + moved * tile.Follow
+				offset += (anchor.Position - tile.AnchorFrom) * Vector3.new(1, 0, 1) * tile.Follow
+			end
+
+			if offset ~= Vector3.zero then
+				tile.Part.CFrame = tile.Origin + offset
 			end
 		end
 	end

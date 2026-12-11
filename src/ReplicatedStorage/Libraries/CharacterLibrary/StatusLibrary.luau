@@ -1,6 +1,7 @@
 return{
 	DefaultChecks = { "IsStunned", "IsSprinting", "IsDiving"},
-	HitImmune = { "IsRagdolled", "IsRecovering", "IFrames", "InPairScene", "IsCarrying" },
+	HitImmune = { "IsRagdolled", "IFrames", "InPairScene", "IsCarrying" },
+	MeleeImmune = { "IsRecovering" }, --@ Shield from melee only (getting up): shots, throws and grabs still land, and break it
 	--@ Status -> the HitImmune statuses it lifts while held: a chokehold leaves both bodies hittable
 	HitExposed = {
 		IsChoking = { "InPairScene", "IsCarrying" },

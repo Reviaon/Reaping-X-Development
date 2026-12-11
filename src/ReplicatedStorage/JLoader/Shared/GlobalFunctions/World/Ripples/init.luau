@@ -59,6 +59,8 @@ function Ripples.Emit(kind: string, at: Vector3, travel: Vector3?, options: Type
 	tile.Anchor = anchor
 	tile.AnchorFrom = if anchor then anchor.Position else Vector3.zero
 	tile.Follow = if anchor then given.Follow or spec.Follow else 0
+	tile.Drift = if given.Drift then Vector3.new(given.Drift.X, 0, given.Drift.Z) else Vector3.zero
+	tile.Since = 0
 	tile.Image.Image = spec.Image
 	tile.Image.ImageColor3 = given.Color or Color3.new(1, 1, 1)
 	tile.Image.ImageTransparency = given.Transparency or 0

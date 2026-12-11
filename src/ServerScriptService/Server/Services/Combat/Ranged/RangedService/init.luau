@@ -15,6 +15,7 @@ local RangedService = Jloader.CreateService({
 local CombatConfig = require("@game/ReplicatedStorage/Modules/Client/Controllers/Character/CombatHandler/Config")
 local CorpseLibrary = require("@game/ReplicatedStorage/Libraries/CharacterLibrary/CorpseLibrary")
 local Spend = require("@self/Spend")
+local Pin = require("@self/Pin")
 
 RangedService.Settings = {
 	OriginTolerance = 8,
@@ -35,6 +36,14 @@ RangedService.Settings = {
 	SeveredGroup = "Default",
 	SeverClearTime = 0.2,
 	MaxAimPitch = 90,
+	HeadLimb = "Head", --@ The limb a head shot lands on
+	HeadMultiplier = 2, --@ Damage times this for a shot or throw on the head; every client's hit marker tints red for it
+	Pin = { --@ An impaling throw (`throw.impale`) that carries its victim into a wall pins them there, the weapon through them
+		Look = 0.6, --@ Seconds of the carry looked along for a wall
+		Steep = 0.6, --@ Most upward share of a surface's normal that still counts as a wall; floors and ceilings don't pin
+		Gap = 0.05, --@ Studs between the torso's back and the wall; it is stood upright facing out along the wall's normal. Touching (0.1 into it) the limbs ground against the wall and jittered about 0.1 studs a frame; with this gap they settle to about 0.01
+		Hold = 1.5, --@ Seconds a living victim hangs there before falling; a dead one stays until the weapon falls or is picked up
+	},
 }
 
 local AIM_PHASES = { Idle = true, Drawing = true, Holding = true, Firing = true, Reloading = true }
@@ -368,13 +377,19 @@ function RangedService:HandleHit(player: Player, localId, victim, hitPosition, f
 	local humanoid = victim:FindFirstChildOfClass("Humanoid")
 	local alive = humanoid.Health > 0
 	local limb = limbOf(victim, limbName, hitPosition)
+	local head = limb ~= nil and limb.Name == settings.HeadLimb
 
 	local projectile = CombatConfig:ResolveRanged(shot.Weapon)
 
 	local accepted = getCombatService():LandHit(character, victim, profile, shot.Weapon, 1, nil, {
 		Point = hitPosition,
 		Normal = if velocity.Magnitude > 0 then -velocity.Unit else Vector3.yAxis,
-	}, projectile and projectile.unblockable == true, { Tier = shot.Tier, Damage = projectile and projectile.damage })
+		Head = head,
+	}, projectile and projectile.unblockable == true, {
+		Tier = shot.Tier,
+		Damage = projectile and projectile.damage,
+		Multiplier = if head then settings.HeadMultiplier else nil,
+	})
 
 	if not accepted then return refuse(`CombatService refused the hit on {victim.Name} (immune, guarding or dodging)`) end
 
@@ -382,11 +397,48 @@ function RangedService:HandleHit(player: Player, localId, victim, hitPosition, f
 		getLandingService():Lodge(shot, victim)
 	end
 
+	local impale = projectile and projectile.impale
+
+	if typeof(impale) == "table" then
+		self:Impale(shot, victim, velocity, impale)
+	end
+
 	local carry = projectile and projectile.sever_carry
 
 	if limb and alive and humanoid.Health <= 0 and typeof(carry) == "number" then
 		self:CarryLimb(victim, limb, velocity, carry)
 	end
+end
+
+function RangedService:Impale(shot, victim: Model, velocity: Vector3, impale)
+	local level = Vector3.new(velocity.X, 0, velocity.Z)
+	local humanoid = victim:FindFirstChildOfClass("Humanoid")
+	local root = victim:FindFirstChild("HumanoidRootPart")
+	if level.Magnitude < 1e-3 or not humanoid or not root or not root:IsA("BasePart") then return end
+
+	local direction = level.Unit
+	local speed = impale.speed or 0
+
+	if humanoid.Health > 0 then
+		getCombatService():ApplyFinisher(victim, direction, {
+			speed = speed,
+			lift = impale.lift or 0,
+			ragdoll = impale.ragdoll or 1,
+			spin = impale.spin or 0,
+			gravity = impale.gravity,
+			recovery = 0,
+		})
+	else
+		Pin.Throw(victim, direction * speed + Vector3.yAxis * (impale.lift or 0))
+	end
+
+	local pin = self.Settings.Pin
+	if speed <= 0 then return end
+
+	local wall = Pin.Wall(root.Position, direction, speed * pin.Look, pin.Steep)
+	if not wall then return end
+
+	task.delay(wall.Distance / speed, Pin.Hold, shot, victim, wall, direction, pin)
 end
 
 function RangedService:HandleAimPitch(player: Player, pitch)

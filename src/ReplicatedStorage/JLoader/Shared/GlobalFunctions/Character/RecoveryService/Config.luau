@@ -14,6 +14,8 @@ return {
 	FallbackLength = 1, --@ Seconds locked when the clip length isn't loaded yet
 	Status = "IsGettingUp",
 	StatusSource = "Recovery",
+	BrokenAttribute = "RecoveryBroken", --@ Server time the server broke a get-up (a shot, throw or grab landed); the owner stops the clip
+	BreakFade = 0.1, --@ Seconds the clip fades out over when broken
 	TailAttribute = "RagdollTail", --@ RagdollR6 seconds of pose stream after a ragdoll; 0 hands observers straight to this clip
 	Tail = 0,
 

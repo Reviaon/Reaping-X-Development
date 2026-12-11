@@ -48,5 +48,11 @@ return{
 		damage = 22,
 		speed = 120,
 		gravity = 0.5,
+		impale = { --@ Goes in deep, ragdolls whoever it hits and carries them along its flight; daggers just stick
+			depth = 2.8, --@ Studs the tip sinks into a body (`stick_depth` is for anything else)
+			speed = 34, --@ Studs a second the victim is carried along the throw
+			lift = 14, --@ Studs a second up
+			ragdoll = 1.8, --@ Seconds ragdolled
+		},
 	},
 }

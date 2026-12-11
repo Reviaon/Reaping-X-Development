@@ -80,6 +80,21 @@ WolfVisuals.ScreechSettings = {
 	},
 }
 
+WolfVisuals.HowlSettings = {
+	Assets = "ReplicatedStorage/Storage/Particles/CombatVFX/Mobs/Wolf/Screech",
+	Parent = "Workspace/World/Visuals",
+	Host = "RootPart",
+	ScaleWithCharacter = true,
+	SyncPosition = true,
+	Lifetime = 4,
+	FPS = 60,
+
+	--@ The screech's visual on the howl's call: M1s_Howl complete has no markers, so frame 24 is where its jaw opens (fully open by 30), at 60fps
+	OneShots = {
+		Howl = { { Asset = "Screech", Frame = 24 } },
+	},
+}
+
 WolfVisuals.ScreechShakeSettings = {
 	Host = "RootPart",
 	ActiveAttribute = "IsScreeching", --@ Set on the wolf from the screech's Begin marker to its End marker; the shake lasts that long
@@ -124,6 +139,10 @@ end
 
 WolfVisuals.Screech = function(controller)
 	VisualsCore.OneShot(controller, WolfVisuals.ScreechSettings)
+end
+
+WolfVisuals.Howl = function(controller)
+	VisualsCore.OneShot(controller, WolfVisuals.HowlSettings)
 end
 
 WolfVisuals.ScreechShake = function(controller)

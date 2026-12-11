@@ -26,6 +26,8 @@ return {
 	TransitionFallback = 1, --@ Seconds a one-shot holds the body when its track has no length yet
 	HoldBreak = { --@ Role -> seconds into its hold after which movement input ends it, the clip fading under the strokes; a role not listed holds for its whole clip
 		Resurface = 0.2, --@ The clip is 1.25 s; held whole it was a long pause before swimming again
+		Dive = 0.2, --@ An E plunge or a dive from height: held whole, the body hung on the clip's tail before it could swim
+		Dive2 = 0.2,
 	},
 	DiveRoom = 5, --@ Studs of water under the root needed to dive at all
 
@@ -42,9 +44,9 @@ return {
 	FloorLook = 24, --@ Studs down the floor is looked for
 
 	SurfaceSpeed = 7, --@ Studs a second at the surface
-	SurfaceSprint = 11,
+	SurfaceSprint = 15, --@ Was 11
 	DivingSpeed = 7, --@ Studs a second under; steered by the camera, pitch included
-	DivingSprint = 11,
+	DivingSprint = 15, --@ Was 11
 
 	BoostSpeed = 2, --@ The diving pace is multiplied by this through a boost
 	BoostAhead = 0.5, --@ How far forward (against the camera's look) the swimmer must be heading to earn one
@@ -90,9 +92,22 @@ return {
 	SplashSpeed = 12, --@ Only an arrival faster than this splashes
 	SplashParts = { "Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }, --@ The splash goes off the moment the lowest corner of any of these meets the water (hands first in a dive, feet in a drop), not when the root is under
 	SplashGap = 1, --@ Seconds after a splash before another; the swim starting just after doesn't splash twice. The splash is sized by the body's whole speed at contact against `DiveSplashSpeed`, so a dive leap's forward speed counts
-	DiveSplashEffect = "Movement.DiveSplash", --@ "" for none
+	DiveSplashEffect = "", --@ The 3D droplets thrown up on entry and exit ("Movement.DiveSplash"); "" for none (Jae removed them 2026-12-10)
 	DiveSplashSpeed = 60, --@ Arrival speed of a full-size dive splash
 	DiveSplashMax = 1.5, --@ Largest a dive splash gets
+	Tread = { --@ Treading water at the surface (the idle): each hand's outward sweep pushes a part-ring ripple out along the water, on the idle clip's beat
+		Kind = "Wade", --@ Ripples kind; directional, its crests face the way the hand pushes
+		At = 0.15, --@ Seconds into the idle clip (2.17 s) the hands meet the surface and start sweeping out, 0.7 to 2.8 studs from the body by 0.8 s
+		Drift = 2.5, --@ Studs a second the ripple slides outward as it plays
+		Scale = 0.9, --@ Against the kind's own size
+		Duration = 1.2, --@ Seconds it plays
+		Transparency = 0.3,
+		MinWeight = 0.5, --@ Least weight the idle clip must have, so a stroke fading out doesn't ripple
+		Hands = { --@ Arm part and which side of the body it pushes toward
+			{ Arm = "Left Arm", Side = -1 },
+			{ Arm = "Right Arm", Side = 1 },
+		},
+	},
 	Exit = { --@ Jumping out of the water (Space, the dive leap, the land leap): the arrival splash and droplets at the root
 		Ripple = "Exit", --@ Ripples kind laid on the water by a straight-up jump; a sprint leap lays `DiveLeap.Ripple` instead
 		Scale = 0.8, --@ Size of a straight-up jump's splash against a full dive's
@@ -116,7 +131,7 @@ return {
 	RollHandler = "RollHandler", --@ Handler a land leap hands its touchdown to (the forward roll)
 	DiveLeap = { --@ Space at the surface while sprinting, in whichever direction: a dive out of the water along that direction and back in, under, and up again, on the dive clip tilted along the path. A path that comes down on ground or shallow water is the land sprint jump instead, launched straight up when a bank is right ahead
 		Speed = 35, --@ Studs a second forward (the sprint's walk speed, which carries it in the air)
-		Rise = 50, --@ Studs a second upward; with Speed about a 6.5-stud-high, 17-stud-long arc
+		Rise = 56, --@ Studs a second upward; with Speed about an 8-stud-high, 20-stud-long arc (50 gave 6.4 high)
 		Roles = { "Dive2" }, --@ Clips drawn from per leap. Dive2 pulls up forward under water; Dive keeps rolling into a front somersault, which reads as turning round
 		StartAt = 0.1, --@ Seconds into the clip it starts, past the crouch, arms already going overhead
 		EntryAt = 0.6, --@ Seconds into the clip it reaches as the body meets the water again (rolled head-down, hands leading); the clip's speed is set from the airtime to land it there
@@ -139,6 +154,7 @@ return {
 			Brake = 16, --@ How quickly the entry speed gives way to the dip; at the swim's own `Acceleration` it sank 12–13 studs and took over 2 s
 			ClipEnd = 1.9, --@ Seconds into the dive clip it reaches as the dip ends (turned level under water)
 			MaxTime = 3, --@ Seconds after which a dip that never surfaced hands back to ordinary diving
+			Break = 0.15, --@ Seconds after entry from which movement input ends the dip and swimming carries on at the surface, ready to leap again
 		},
 	},
 	Arc = { --@ The path a leap or fall is swept along to see whether it comes down in water deep enough to dive or on ground
@@ -180,7 +196,7 @@ return {
 	StrokePriority = Enum.AnimationPriority.Action3,
 	FadeTime = 0.2,
 	StrokeRateMin = 0.7, --@ Stroke speed as a share of the cruise pace (not the sprint's), clamped, so sprinting strokes faster
-	StrokeRateMax = 1.4,
+	StrokeRateMax = 1.9, --@ Was 1.4; the sprint (15 / 7) strokes at this
 
 	LeanPitchMax = 35, --@ Degrees the root joint leans toward the camera's look
 	SurfacePitchDown = 0, --@ Degrees it may pitch forward toward a downward look at the surface; more tips the head under the opaque water

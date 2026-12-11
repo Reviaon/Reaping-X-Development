@@ -73,6 +73,7 @@ function ProjectileService.NewShot(origin: Vector3, direction: Vector3, projecti
 		Tier = name,
 		Depth = projectile.stick_depth,
 		Radius = if typeof(projectile.hit_radius) == "number" then projectile.hit_radius else Config.Bodies.Radius,
+		Impale = if typeof(projectile.impale) == "table" then projectile.impale.depth else nil,
 		Trail = projectile.trail,
 		Shooter = shooter,
 		FiredAt = workspace:GetServerTimeNow(),
@@ -138,6 +139,10 @@ end
 
 function ProjectileService.Surface(a: Vector3, b: Vector3): (Vector3?, number, BasePart?)
 	return Ray.Entry(a, b)
+end
+
+function ProjectileService.Surfacing(point: Vector3, velocity: Vector3): (number, Vector3, Vector3)
+	return Sink.Surfacing(point, velocity)
 end
 
 function ProjectileService.Entry(shot, from: number, to: number): (Types.Entry?, number)
@@ -248,7 +253,8 @@ function ProjectileService.Fire(shot, callbacks)
 			setTrail(trail, false)
 
 			if part then
-				local frame = ProjectileService.Stuck(part, result.Position, ProjectileService.VelocityAt(shot, at), shot.Depth)
+				local depth = if shot.Impale and Ray.Owner(result.Instance) then shot.Impale else shot.Depth
+				local frame = ProjectileService.Stuck(part, result.Position, ProjectileService.VelocityAt(shot, at), depth)
 				Stuck.Stick(pool, part, frame, result, shot.Id)
 			end
 

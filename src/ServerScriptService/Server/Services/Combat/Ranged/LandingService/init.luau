@@ -2,13 +2,15 @@
 	**LandingService**: follows a shot to where it lands, and leaves a real pickup there
 	- **Anything** can be left: a shot's `Drop` names a `PickupService` kind, an item and its details. Arrows (`QuiverService`) and thrown weapons (`RangedService/Spend`) both land here
 	- **`Track`** follows the shot through the world (`Flight`), then leaves its drop where it hit (`Drops`)
-	- **Into water** it sinks: its drop lies on the bottom below where it went in, after `Sink`
+	- **Into water** it glides on, floats back up, and its drop lies on the surface where it comes up (`ProjectileService.Surfacing`, shared with every client's copy)
 	- **`Lodge`** is for a shot that hit a body: its drop falls beside them when they die, or after its `LodgeTime`
+	- **`Pin`** sticks an impaling throw's drop into the wall its victim was carried into (`RangedService/Pin`); it stays until picked up, or falls after its `LodgeTime` when too high to reach
 	- **`Kept`** drops are never lost
 	  - Stuck too high to reach, they fall after their `LodgeTime`
 	  - Landing nowhere, or with no ground below, they fall where they were launched from
 ]]
 local Jloader = require("@game/ReplicatedStorage/JLoader")
+local ProjectileService = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Combat/ProjectileService")
 
 local Config = require("@self/Config")
 local Drops = require("@self/Drops")
@@ -27,9 +29,11 @@ function LandingService:Track(shot: Types.Shot, drop: Types.Drop)
 	local result, at, entry = Flight.Find(shot)
 
 	if entry then
-		task.delay(math.max(shot.FiredAt + at - workspace:GetServerTimeNow(), 0) + Config.Sink, function()
+		local surfacing, point, heading = ProjectileService.Surfacing(entry, ProjectileService.VelocityAt(shot, at))
+
+		task.delay(math.max(shot.FiredAt + at - workspace:GetServerTimeNow(), 0) + surfacing, function()
 			if not shot.Lodged then
-				Drops.Fall(shot, entry)
+				Drops.Float(shot, point, heading)
 			end
 		end)
 
@@ -73,7 +77,7 @@ function LandingService:Lodge(shot: Types.Shot, victim: Model)
 	local fallen = false
 
 	local function fall()
-		if fallen then return end
+		if fallen or shot.Pinned then return end
 		fallen = true
 
 		Drops.Fall(shot, root.Position, Config.Scatter)
@@ -88,6 +92,25 @@ function LandingService:Lodge(shot: Types.Shot, victim: Model)
 			task.delay(Config.DeathDelay, fall)
 		end)
 	end
+end
+
+function LandingService:Pin(shot: Types.Shot, result: RaycastResult, direction: Vector3): PVInstance?
+	local drop = shot.Drop
+	if not drop or shot.Taken then return nil end
+
+	shot.Pinned = true
+
+	local instance = Drops.Pin(shot, result, direction)
+
+	if instance and Drops.High(result) then
+		task.delay(lodgeTime(drop), function()
+			if Drops.Lying(shot) == instance then
+				Drops.FallFrom(shot, result)
+			end
+		end)
+	end
+
+	return instance
 end
 
 return LandingService

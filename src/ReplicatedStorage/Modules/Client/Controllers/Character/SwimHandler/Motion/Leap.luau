@@ -185,7 +185,7 @@ return function(SwimHandler)
 		end
 	end
 
-	function SwimHandler:_dolphinStep(deltaTime: number, depth: number, sprint: boolean)
+	function SwimHandler:_dolphinStep(deltaTime: number, depth: number, sprint: boolean, move: Vector3)
 		local settings = self.Settings
 		local under = settings.DiveLeap.Under
 		local dolphin: Types.Dolphin = self.Dolphin
@@ -194,6 +194,11 @@ return function(SwimHandler)
 		local rising = elapsed >= under.Duration / 2
 
 		if rising and depth < settings.HeadHeight then
+			self:_surfaceDolphin()
+			return
+		end
+
+		if elapsed >= under.Break and move.Magnitude > settings.MoveThreshold then
 			self:_surfaceDolphin()
 			return
 		end

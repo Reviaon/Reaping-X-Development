@@ -128,6 +128,12 @@ local function watch(character: Model)
 
 	character:SetAttribute(Config.TailAttribute, Config.Tail)
 
+	character:GetAttributeChangedSignal(Config.BrokenAttribute):Connect(function()
+		if tracks[character] then
+			RecoveryService.Stop(character, Config.BreakFade)
+		end
+	end)
+
 	character:GetAttributeChangedSignal(RagdollService.Settings.Status):Connect(function()
 		local now = RagdollService.IsRagdolled(character)
 		if now == was then return end

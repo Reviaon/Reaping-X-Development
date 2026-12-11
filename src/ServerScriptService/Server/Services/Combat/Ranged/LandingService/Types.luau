@@ -17,11 +17,13 @@ export type Shot = {
 	Gravity: Vector3,
 	MaxRange: number,
 	Depth: number?,
+	Impale: number?,
 	Shooter: Model?,
 	FiredAt: number,
 	Drop: Drop?,
 	Lodged: boolean?,
 	Taken: boolean?,
+	Pinned: boolean?,
 }
 
 export type Config = {
@@ -29,7 +31,6 @@ export type Config = {
 	Step: number,
 	MaxFlight: number,
 	Settle: number,
-	Sink: number,
 	LodgeTime: number,
 	DeathDelay: number,
 	Scatter: number,

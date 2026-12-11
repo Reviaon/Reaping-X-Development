@@ -53,6 +53,8 @@ Schema.Projectile = {
 	arm_pitch = "table",
 	aim_line = "string",
 	stick_depth = "number",
+	hit_radius = "number",
+	impale = "table",
 	stances = "table",
 }
 

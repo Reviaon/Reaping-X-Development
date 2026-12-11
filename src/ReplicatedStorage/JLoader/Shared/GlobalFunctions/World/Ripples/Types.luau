@@ -28,6 +28,7 @@ export type Options = {
 	Transparency: number?,
 	Anchor: BasePart?,
 	Follow: number?,
+	Drift: Vector3?,
 }
 
 export type Tile = {
@@ -40,6 +41,8 @@ export type Tile = {
 	Anchor: BasePart?,
 	AnchorFrom: Vector3,
 	Follow: number,
+	Drift: Vector3,
+	Since: number,
 }
 
 return {}

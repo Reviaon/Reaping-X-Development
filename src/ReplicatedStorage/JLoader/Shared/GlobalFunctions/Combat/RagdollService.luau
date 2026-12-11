@@ -17,9 +17,9 @@ RagdollService.Settings = {
 	GravityAttribute = "RagdollGravityScale", --@ RagdollR6's airborne gravity share; set per ragdoll, cleared when it ends
 	IdentityAttributes = { "RagdollId", "RagdollReady" }, --@ Cleared on a copied rig so it gets its own stream id
 	Float = { --@ A ragdoll landing in water plunges, is slowed, and floats back up to lie at the surface instead of sinking to the bed
-		Buoyancy = 1.6, --@ Times gravity a fully submerged part is pushed up with; over 1 floats
+		Buoyancy = 1.2, --@ Times gravity a fully submerged part is pushed up with; over 1 floats (1.6 threw a dropped body 3.7 studs out of the water)
 		Band = 1, --@ Studs of depth over which a part goes from dry to fully submerged
-		Drag = 6, --@ Share of a submerged part's speed the water takes away each second
+		Drag = 10, --@ Share of a submerged part's speed the water takes away each second; a 32-stud drop plunges about 5 studs
 		Slack = 1, --@ Studs past a water part's sides the torso still counts as in it
 	},
 }

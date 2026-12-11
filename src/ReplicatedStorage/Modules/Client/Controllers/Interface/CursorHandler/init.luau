@@ -89,7 +89,9 @@ local function onDealt(info: unknown)
 	if not view or typeof(info) ~= "table" then return end
 
 	local found, point = Hits.Take(rawget(info :: any, "WeaponId"))
-	Player.Flash(view, Config.Target, if found then point else nil, flashScale())
+	local head = rawget(info :: any, "Head") == true
+
+	Player.Flash(view, Config.Target, if found then point else nil, flashScale(), if head then Config.Headshot.Color else nil)
 end
 
 local function listen()

@@ -33,6 +33,9 @@ return {
 	ScatterQueuedAt = { Type = "number", Owner = "States/Hunter/Scatter" },
 	Chewing = { Type = "Instance", Owner = "States/Hunter/Feed" },
 	Finished = { Type = "table", Owner = "States/Hunter/Feed" },
+	HowlAt = { Type = "number", Owner = "Conditions/Hunter/HowlDue, States/Hunter/Howl" },
+	HowledAt = { Type = "number", Owner = "States/Hunter/Howl" },
+	Howling = { Type = "boolean", Owner = "States/Hunter/Howl" },
 
 	Predators = { Type = "table", Owner = "Conditions/Prey/PredatorNear, Conditions/Prey/Disturbed" },
 	EvadedAt = { Type = "number", Owner = "States/Prey/Evade, States/Prey/Watch" },

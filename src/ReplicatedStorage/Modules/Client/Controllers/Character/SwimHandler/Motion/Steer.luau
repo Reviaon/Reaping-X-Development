@@ -160,7 +160,7 @@ return function(SwimHandler)
 		self.LeapRequested = false
 
 		if self.Dolphin then
-			self:_dolphinStep(deltaTime, depth, sprint)
+			self:_dolphinStep(deltaTime, depth, sprint, move)
 			return
 		end
 
@@ -289,8 +289,10 @@ return function(SwimHandler)
 		if held then
 			self:_animate(self.Held)
 			self:_blend(nil, 0, rate)
+			self:_tread(surface, false)
 		else
 			self:_animate("Idle")
+			self:_tread(surface, not moving)
 
 			local angle, magnitude = 0, 0
 

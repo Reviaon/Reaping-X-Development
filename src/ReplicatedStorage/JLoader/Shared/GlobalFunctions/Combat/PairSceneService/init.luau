@@ -1066,7 +1066,6 @@ function PairSceneService:Begin(definition, attacker: Model, victim: Model, opti
 
 	if members[attacker] or members[victim] then return nil, "already in a scene" end
 	if isCarried(attacker) or isCarried(victim) then return nil, "in flight" end
-	if StatusService:CheckStatuses(victim, Config.Untouchable) then return nil, "victim is getting up" end
 
 	local RagdollService = require("./RagdollService")
 	local downed = RagdollService.IsRagdolled(victim)

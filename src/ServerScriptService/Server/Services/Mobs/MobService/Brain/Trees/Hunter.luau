@@ -127,6 +127,11 @@ return function(B)
 			B.State("Feed"),
 		}),
 
+		B.Sequence({
+			B.Condition("HowlDue"),
+			B.State("Howl"),
+		}),
+
 		B.State("Wander"),
 	})
 end

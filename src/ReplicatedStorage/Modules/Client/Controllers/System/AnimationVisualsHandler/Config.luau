@@ -117,6 +117,10 @@ return {
 			{ At = 132 / 60, Hold = true, Fade = 0.6, Sound = "Mobs.Wolf.Screech" }, --@ With the screech visual (WolfVisuals frame 132, the Begin marker); faded out as the clip ends
 		},
 
+		["M1s_Howl complete"] = {
+			{ At = 24 / 60, Hold = true, Fade = 0.6, Sound = "Mobs.Wolf.Howl" }, --@ With the howl visual (WolfVisuals.HowlSettings frame 24, the jaw opening); faded out as the clip ends
+		},
+
 		M1s_DashL = {
 			{ At = 10 / 60, Sound = "Mobs.Wolf.Dash" }, --@ Takeoff, with the first dust (WolfVisuals.DashSettings)
 		},

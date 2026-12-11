@@ -9,6 +9,7 @@ export type Under = {
 	ClipEnd: number,
 	MaxTime: number,
 	EntrySink: number,
+	Break: number,
 }
 
 export type Dolphin = {
@@ -32,6 +33,22 @@ export type DiveLeap = {
 	TiltFrequency: number,
 	Recheck: number,
 	Ripple: { Kind: string, Scale: number },
+}
+
+export type TreadHand = {
+	Arm: string,
+	Side: number,
+}
+
+export type Tread = {
+	Kind: string,
+	At: number,
+	Drift: number,
+	Scale: number,
+	Duration: number,
+	Transparency: number,
+	MinWeight: number,
+	Hands: { TreadHand },
 }
 
 export type Exit = {
@@ -149,6 +166,7 @@ export type Config = {
 	DiveSplashEffect: string,
 	DiveSplashSpeed: number,
 	DiveSplashMax: number,
+	Tread: Tread,
 	Exit: Exit,
 
 	MoveKeys: { Forward: Enum.KeyCode, Backward: Enum.KeyCode, Left: Enum.KeyCode, Right: Enum.KeyCode },

@@ -24,6 +24,7 @@ require("@self/Motion/Leap")(SwimHandler)
 require("@self/Visuals/Lean")(SwimHandler)
 require("@self/Visuals/Animating")(SwimHandler)
 require("@self/Visuals/Effects")(SwimHandler)
+require("@self/Visuals/Tread")(SwimHandler)
 
 local function statuses()
 	return GlobalFunctions.StatusService

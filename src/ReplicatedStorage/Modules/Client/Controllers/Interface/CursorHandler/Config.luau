@@ -17,6 +17,11 @@ local Config: Types.CursorConfig = {
 	Target = "target_hit_overlay", --@ Sheet for a hit the local player landed on someone
 	Surface = "surface_hit_overlay", --@ Sheet for an own shot hitting the world
 	SurfaceFlash = false, --@ Mark world hits too; most games mark body hits only
+	Headshot = { --@ A head shot's marker tints this, then eases back to its own colour
+		Color = Color3.fromRGB(255, 45, 45),
+		Hold = 0.12, --@ Seconds it stays fully tinted
+		Fade = 0.25, --@ Seconds it takes to ease back
+	},
 
 	Images = { --@ Sheet -> uploaded image id; sights stay off until every required one is set
 		dot = "rbxassetid://108889544818492", --@ Cursor_Dot's image (its decal is 86134953702831): the reticle's own aim dot in the same 128 px cell, so it shows at the same size

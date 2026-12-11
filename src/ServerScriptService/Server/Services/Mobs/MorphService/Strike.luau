@@ -31,7 +31,7 @@ end
 local function victimOf(value: unknown, model: Model, living: Instance): Model?
 	if typeof(value) ~= "Instance" or not value:IsA("Model") or value == model then return nil end
 	if not value:IsDescendantOf(living) or not value:FindFirstChildOfClass("Humanoid") then return nil end
-	if GlobalFunctions.StatusService:IsHitImmune(value) then return nil end
+	if GlobalFunctions.StatusService:IsMeleeImmune(value) then return nil end
 
 	return value
 end

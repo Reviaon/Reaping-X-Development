@@ -89,6 +89,14 @@ function Drops.Fall(shot: Shot, position: Vector3, scatter: number?)
 	end)
 end
 
+function Drops.Float(shot: Shot, point: Vector3, heading: Vector3)
+	local look = if heading.Magnitude > 1e-3 then heading.Unit else Vector3.xAxis
+
+	leave(shot, function(instance: PVInstance)
+		pickups():Lay(instance, CFrame.lookAt(point, point + look))
+	end)
+end
+
 local function beside(result: RaycastResult): Vector3
 	return result.Position + result.Normal * Config.Clearance
 end
@@ -102,12 +110,16 @@ function Drops.FallFrom(shot: Shot, result: RaycastResult)
 	Drops.Fall(shot, beside(result))
 end
 
-function Drops.Stick(shot: Shot, result: RaycastResult, at: number)
+function Drops.Lying(shot: Shot): PVInstance?
+	return lying[shot]
+end
+
+local function stick(shot: Shot, result: RaycastResult, direction: Vector3, depth: number?): PVInstance?
 	local hit = result.Instance
 
 	if not hit:IsDescendantOf(workspace) then
 		Drops.Fall(shot, result.Position, Config.Scatter)
-		return
+		return nil
 	end
 
 	local stuck: BasePart? = nil
@@ -119,12 +131,13 @@ function Drops.Stick(shot: Shot, result: RaycastResult, at: number)
 		end
 
 		pickups():Still(instance)
-		instance.CFrame = ProjectileService.Stuck(instance, result.Position, ProjectileService.VelocityAt(shot, at), shot.Depth)
+		instance.CFrame = ProjectileService.Stuck(instance, result.Position, direction, depth)
 		stuck = instance
 	end)
 
 	local part = stuck :: BasePart?
-	if not part or lying[shot] ~= part or not hit:IsA("BasePart") or hit:IsA("Terrain") then return end
+	if not part or lying[shot] ~= part then return lying[shot] end
+	if not hit:IsA("BasePart") or hit:IsA("Terrain") then return part end
 
 	if not hit.Anchored then
 		part.Anchored = false
@@ -144,6 +157,16 @@ function Drops.Stick(shot: Shot, result: RaycastResult, at: number)
 	part.Destroying:Once(function()
 		gone:Disconnect()
 	end)
+
+	return part
+end
+
+function Drops.Stick(shot: Shot, result: RaycastResult, at: number)
+	stick(shot, result, ProjectileService.VelocityAt(shot, at), shot.Depth)
+end
+
+function Drops.Pin(shot: Shot, result: RaycastResult, direction: Vector3): PVInstance?
+	return stick(shot, result, direction, shot.Impale or shot.Depth)
 end
 
 return Drops

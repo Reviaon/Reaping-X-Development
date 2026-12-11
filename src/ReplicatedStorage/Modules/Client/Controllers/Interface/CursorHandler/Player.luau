@@ -36,20 +36,30 @@ local function layerOf(gui: ScreenGui, name: string): Types.CursorLayer?
 	if #labels == 0 then return nil end
 
 	local bases: { number } = {}
+	local colors: { Color3 } = {}
 
 	for index, label in labels do
 		bases[index] = label.ImageTransparency
+		colors[index] = label.ImageColor3
 	end
 
 	frame.Visible = false
 
-	return { Frame = frame, Labels = labels, Bases = bases, Size = frame.Size, Clock = 0, Progress = 0, Follow = false, Done = false }
+	return { Frame = frame, Labels = labels, Bases = bases, Colors = colors, TintAge = 0, Size = frame.Size, Clock = 0, Progress = 0, Follow = false, Done = false }
 end
 
 local function fade(layer: Types.CursorLayer, shown: number)
 	for index, label in layer.Labels do
 		local base = layer.Bases[index]
 		label.ImageTransparency = base + (1 - base) * (1 - shown)
+	end
+end
+
+local function tint(layer: Types.CursorLayer, share: number)
+	local color = layer.Tint
+
+	for index, label in layer.Labels do
+		label.ImageColor3 = if color then color:Lerp(layer.Colors[index], share) else layer.Colors[index]
 	end
 end
 
@@ -174,12 +184,16 @@ function Player.Hide(player: Types.CursorPlayer)
 	end
 end
 
-function Player.Flash(player: Types.CursorPlayer, sheet: string, point: Vector2?, scale: number)
+function Player.Flash(player: Types.CursorPlayer, sheet: string, point: Vector2?, scale: number, color: Color3?)
 	local contact = player.Contact
 	if sheet == Config.Surface and contact.Sheet == Config.Target then return end
 
 	local at = point or player.Sight.Point
 	if not at then return end
+
+	contact.Tint = color
+	contact.TintAge = 0
+	tint(contact, 0)
 
 	resize(contact, scale)
 	start(contact, sheet)
@@ -193,6 +207,8 @@ function Player.ClearFlash(player: Types.CursorPlayer)
 	contact.Sheet = nil
 	contact.Follow = false
 	contact.Frame.Visible = false
+	contact.Tint = nil
+	tint(contact, 1)
 end
 
 function Player.Step(player: Types.CursorPlayer, dt: number)
@@ -228,6 +244,12 @@ function Player.Step(player: Types.CursorPlayer, dt: number)
 	if not contactSheet then return end
 
 	contact.Clock += dt
+
+	if contact.Tint then
+		local headshot = Config.Headshot
+		contact.TintAge += dt
+		tint(contact, math.clamp((contact.TintAge - headshot.Hold) / headshot.Fade, 0, 1))
+	end
 
 	if finished(contact, contactSheet) then
 		Player.ClearFlash(player)

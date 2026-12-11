@@ -329,6 +329,13 @@ function StatusService:IsHitImmune(Entity)
 	return false
 end
 
+function StatusService:IsMeleeImmune(Entity)
+	if self:IsHitImmune(Entity) then return true end
+	if typeof(Entity) ~= "Instance" or not Entity:IsA("Model") then return false end
+
+	return self:CheckStatuses(Entity, StatusLibrary.MeleeImmune)
+end
+
 function StatusService:IsHitYielded(Entity)
 	if typeof(Entity) ~= "Instance" or not Entity:IsA("Model") then return false end
 	return self:CheckStatuses(Entity, StatusLibrary.HitYield)
