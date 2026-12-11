@@ -1,7 +1,10 @@
 local MobTypes = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/MobTypes")
 local Obstacles = require("../../../World/Obstacles")
+local Hop = require("../../../Body/Movement/Hop")
 
-local TRIES = 6
+local HEAD_ON = 0.5
+local HEADING_MEMORY = 2
+local TRIES = 12
 local ARRIVE_DISTANCE = 3
 local RUN_SLACK = 1.5
 local REPOSITION_TIMEOUT = 4
@@ -37,7 +40,51 @@ local function clearance(mob, direction: Vector3, distance: number): number
 	return if hit then hit.Distance else distance
 end
 
-local function runPoint(mob, body: Vector3, scatter: MobTypes.Scatter): Vector3
+local function packHeadings(mob): { Vector3 }
+	local taken = {}
+	local fight = mob:Fight()
+	if not fight then return taken end
+
+	local now = os.clock()
+
+	for member in fight.Members do
+		local heading = member ~= mob and member.Blackboard.ScatterHeading
+
+		if heading and now - (member.Blackboard.ScatterAt or 0) <= HEADING_MEMORY then
+			table.insert(taken, heading)
+		end
+	end
+
+	return taken
+end
+
+local function queuedAhead(mob): number
+	local fight = mob:Fight()
+	if not fight then return 0 end
+
+	local now = os.clock()
+	local count = 0
+
+	for member in fight.Members do
+		if member ~= mob and now - (member.Blackboard.ScatterQueuedAt or -math.huge) <= HEADING_MEMORY then
+			count += 1
+		end
+	end
+
+	return count
+end
+
+local function separated(direction: Vector3, taken: { Vector3 }, apart: number): boolean
+	local limit = math.cos(math.rad(apart))
+
+	for _, other in taken do
+		if direction:Dot(other) > limit then return false end
+	end
+
+	return true
+end
+
+local function runPoint(mob, body: Vector3, scatter: MobTypes.Scatter): (Vector3, Vector3)
 	local away = planar(mob.Root.Position - body)
 
 	if away.Magnitude < 1e-3 then
@@ -48,23 +95,39 @@ local function runPoint(mob, body: Vector3, scatter: MobTypes.Scatter): Vector3
 
 	local length = roll(scatter.run)
 	local margin = mob.Model:GetAttribute(BODY_ATTRIBUTE) or 0
-	local best, farthest = away, -math.huge
+	local taken = packHeadings(mob)
+	local best, bestClear, bestScore = away, 0, -math.huge
+	local angles = {}
 
-	for _ = 1, TRIES do
-		local turn = CFrame.Angles(0, math.rad(random:NextNumber(-scatter.spread, scatter.spread)), 0)
+	for index = 0, TRIES do
+		table.insert(angles, -scatter.spread + 2 * scatter.spread * (index + random:NextNumber()) / (TRIES + 1))
+	end
+
+	random:Shuffle(angles)
+
+	for _, angle in angles do
+		local turn = CFrame.Angles(0, math.rad(angle), 0)
 		local direction = turn:VectorToWorldSpace(away)
-		local clear = clearance(mob, direction, length + margin) - margin
+		local clear = math.clamp(clearance(mob, direction, length + margin) - margin, 0, length)
+		local apart = separated(direction, taken, scatter.apart or 0)
 
-		if clear >= length then
-			return mob.Root.Position + direction * length
+		if clear >= length and apart then
+			return mob.Root.Position + direction * length, direction
 		end
 
-		if clear > farthest then
-			best, farthest = direction, clear
+		local score = clear + (if apart then length else 0)
+
+		if score > bestScore then
+			best, bestClear, bestScore = direction, clear, score
 		end
 	end
 
-	return mob.Root.Position + best * math.max(farthest, 0)
+	return mob.Root.Position + best * bestClear, best
+end
+
+local function rollOrValue(value: number | { number } | nil): number
+	if typeof(value) == "table" then return roll(value) end
+	return if typeof(value) == "number" then value else 0
 end
 
 local function teamed(mob): boolean
@@ -105,9 +168,31 @@ end
 
 local function settle(mob, data, center: Vector3)
 	data.Phase = "Settle"
-	data.Until = os.clock() + settingsOf(mob).settle
+	data.Until = os.clock() + rollOrValue(settingsOf(mob).settle)
 	mob:Stop()
 	mob:Face(center)
+end
+
+local function hop(mob, data, center: Vector3)
+	local dash = mob.Config.dash
+	local speed = if dash then dash.speed else mob:Setting("run_speed")
+	local now = os.clock()
+	local point, heading = runPoint(mob, center, settingsOf(mob))
+
+	data.Phase = "Run"
+	data.Point = point
+	data.Until = now + mob:DistanceTo(point) / math.max(speed, 1) + RUN_SLACK
+
+	mob.Blackboard.ScatterHeading = heading
+	mob.Blackboard.ScatterAt = now
+
+	mob:Face(center)
+	mob:MoveTo(point, speed)
+	mob:Burst(speed)
+
+	if dash then
+		Hop.Animate(mob, dash, data, point - mob.Root.Position, now)
+	end
 end
 
 return {
@@ -121,15 +206,15 @@ return {
 			return
 		end
 
-		local speed = mob:Setting("run_speed")
+		local scatter = settingsOf(mob)
+		local now = os.clock()
 
-		data.Phase = "Run"
-		data.Point = runPoint(mob, root.Position, settingsOf(mob))
-		data.Until = os.clock() + mob:DistanceTo(data.Point) / math.max(speed, 1) + RUN_SLACK
+		data.Phase = "Wait"
+		data.Until = now + queuedAhead(mob) * (scatter.stagger or 0) + rollOrValue(scatter.delay)
+		mob.Blackboard.ScatterQueuedAt = now
 
-		mob:Unface()
-		mob:MoveTo(data.Point, "run_speed")
-		mob:Burst(speed)
+		mob:Stop()
+		mob:Face(root.Position)
 	end,
 
 	Update = function(mob, data)
@@ -145,7 +230,19 @@ return {
 		local center = root.Position
 		local now = os.clock()
 
+		if data.Phase == "Wait" then
+			mob:Face(center)
+
+			if now >= data.Until then
+				hop(mob, data, center)
+			end
+
+			return
+		end
+
 		if data.Phase == "Run" then
+			mob:Face(center)
+
 			if mob:DistanceTo(data.Point) <= ARRIVE_DISTANCE or now >= data.Until then
 				startReposition(mob, data, center)
 			end
@@ -161,10 +258,16 @@ return {
 				return
 			end
 
+			mob:Face(center)
+
 			if data.MovedAt and now - data.MovedAt < REFRESH then return end
 
+			local toward = planar(center - mob.Root.Position)
+			local move = planar(point - mob.Root.Position)
+			local ahead = toward.Magnitude > 1e-3 and move.Magnitude > 1e-3 and toward.Unit:Dot(move.Unit) >= HEAD_ON
+
 			data.MovedAt = now
-			mob:MoveTo(point, "run_speed")
+			mob:MoveTo(point, if ahead then "run_speed" else "walk_speed")
 			return
 		end
 

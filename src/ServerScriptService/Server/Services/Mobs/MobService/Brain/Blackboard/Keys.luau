@@ -26,7 +26,11 @@ return {
 
 	Food = { Type = "Instance", Owner = "Conditions/Hunter/FoodNearby" },
 	Gnawing = { Type = "Instance", Owner = "States/Hunter/Gnaw" },
+	GnawAngle = { Type = "number", Owner = "States/Hunter/Gnaw" },
 	Scatter = { Type = "boolean", Owner = "States/Hunter/Gnaw, States/Hunter/Scatter" },
+	ScatterHeading = { Type = "Vector3", Owner = "States/Hunter/Scatter" },
+	ScatterAt = { Type = "number", Owner = "States/Hunter/Scatter" },
+	ScatterQueuedAt = { Type = "number", Owner = "States/Hunter/Scatter" },
 	Chewing = { Type = "Instance", Owner = "States/Hunter/Feed" },
 	Finished = { Type = "table", Owner = "States/Hunter/Feed" },
 

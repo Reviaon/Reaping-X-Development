@@ -1,6 +1,6 @@
-local Attacks = require("../../../Combat/Attacks")
 local Tempo = require("../../../Combat/Tempo")
 local Awareness = require("../../../Senses/Awareness")
+local Hop = require("../../../Body/Movement/Hop")
 
 local IFRAMES = "IFrames"
 local UP = Vector3.new(0, 1, 0)
@@ -11,7 +11,6 @@ local DODGE_RETREAT = 0.5
 local ENGAGE_DEPTH = 0.8
 local BACK_ENOUGH = 0.85
 local AROUND_ENOUGH = math.rad(18)
-local REANIMATE = 0.5
 
 local random = Random.new()
 
@@ -30,30 +29,6 @@ end
 
 local function around(center: Vector3, look: Vector3, angle: number, radius: number): Vector3
 	return center + CFrame.fromAxisAngle(UP, angle):VectorToWorldSpace(look) * radius
-end
-
-local function animationFor(mob, dash, direction: Vector3): string?
-	if direction.Magnitude < 1e-3 then return nil end
-
-	local relative = mob.Root.CFrame:VectorToObjectSpace(direction.Unit)
-	local forward, side = -relative.Z, relative.X
-	local animations = dash.animations or {}
-
-	if forward >= math.abs(side) then return nil end
-	if -forward >= math.abs(side) then return animations.Back end
-
-	return if side > 0 then animations.Right else animations.Left
-end
-
-local function animate(mob, dash, data, direction: Vector3, now: number)
-	local animation = animationFor(mob, dash, direction)
-
-	if animation and (animation ~= data.Animation or now - (data.AnimatedAt or 0) >= REANIMATE) then
-		data.Animation = animation
-		data.AnimatedAt = now
-		mob.Animation:PlayAction(mob.Animation:Variant(animation), dash.playback)
-		Attacks.Shot(mob, dash.visual, dash.playback)
-	end
 end
 
 local function dodgePoint(mob, dodge, from: Vector3): Vector3
@@ -104,7 +79,7 @@ local function hop(mob, dash, data, point: Vector3?): boolean
 
 	mob:MoveTo(point, dash.speed)
 	mob:Burst(dash.speed)
-	animate(mob, dash, data, travel.Unit, os.clock())
+	Hop.Animate(mob, dash, data, travel.Unit, os.clock())
 
 	return true
 end
@@ -160,7 +135,7 @@ local function stepFlank(mob, dash, data): boolean
 				mob:Unface()
 			else
 				mob:Face(center)
-				animate(mob, dash, data, point - mob.Root.Position, now)
+				Hop.Animate(mob, dash, data, point - mob.Root.Position, now)
 			end
 
 			mob:MoveTo(point, dash.speed)
@@ -181,7 +156,7 @@ local function stepFlank(mob, dash, data): boolean
 		mob:Unface()
 	else
 		mob:Face(center)
-		animate(mob, dash, data, point - mob.Root.Position, now)
+		Hop.Animate(mob, dash, data, point - mob.Root.Position, now)
 	end
 
 	mob:MoveTo(point, speed)

@@ -55,7 +55,10 @@ export type Scatter = {
 	run: { number },
 	spread: number,
 	reposition_arc: { number },
-	settle: number,
+	settle: number | { number },
+	delay: number | { number } | nil,
+	stagger: number?,
+	apart: number?,
 }
 
 export type Gnaw = {
@@ -66,6 +69,7 @@ export type Gnaw = {
 	remaining: number,
 	distance: number,
 	gnawers: number,
+	gap: number?,
 	speed: string | number,
 	scatter: Scatter,
 }
