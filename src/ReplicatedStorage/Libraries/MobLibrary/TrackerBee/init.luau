@@ -22,6 +22,7 @@ return {
 		turn = 180, --@ The template's RootPart looks at its stinger; the head is the other way
 	},
 
+	vault = false, --@ Always flying
 	pack = {
 		orbit_radius = 18,
 	},

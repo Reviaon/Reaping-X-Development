@@ -74,6 +74,24 @@ return {
 		can_jump = false, --@ Pathfinding agent may jump
 	},
 	chase_lead = 0.45, --@ Seconds of target movement it cuts ahead of
+	vault = { --@ Hopping over a low obstacle in its way while it moves (`Body/Movement/Vault`); the lane probe treats a hoppable one as clear, so it hops instead of pathing round; false never hops
+		height = nil, --@ Tallest obstacle it hops, in studs above its feet; nil is its body height
+		step = nil, --@ Obstacles lower than this it walks over; nil is half its HipHeight
+		clearance = 0.75, --@ Studs its feet clear the top by
+		length_clear = 0.3, --@ Share of its half length, ahead of and behind its root, that clears the top too; long bodies arc higher
+		span = 8, --@ Studs past the face (on top of its own length) it looks for the far side; a longer top is a ledge it lands on
+		drop = 6, --@ Most studs below its feet the far side may be
+		look = 0.3, --@ Seconds of travel ahead it looks
+		takeoff = 1.5, --@ Studs between its nose and the obstacle when it leaves the ground
+		min_speed = 5, --@ Slower than this it doesn't hop
+		gravity = 140, --@ Studs/s/s: a hop lasts the time this gravity takes over its height, never longer; a hop too long to cover in that time at `launch` arcs higher instead of slower
+		launch = "run_speed", --@ Speed key (or studs/s): the least it covers in the air, so a walking or slowed mob still bursts over instead of drifting in slow motion
+		cooldown = 0.3, --@ Seconds after a hop before the next
+		animation = nil, --@ Clip played in the air; nil keeps its locomotion clip
+		lift = 0, --@ Clip time it starts at: the clip's lift-off frame
+		land = nil, --@ Clip time reached at touchdown, re-timed to the airtime; nil plays at 1x
+		blend = 0.15, --@ Seconds the clip fades out on landing
+	},
 
 	wander_radius = 28,
 	wander_pause = { 1.5, 4 }, --@ Seconds idle between roams

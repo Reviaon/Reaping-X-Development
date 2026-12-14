@@ -6,6 +6,7 @@ local Config = require("@self/Config")
 local Exposure = require("@self/Exposure")
 local Habitat = require("@self/Habitat")
 local Strikes = require("@self/Strikes")
+local Grass = require("@self/Grass")
 local Trample = require("@self/Trample")
 local Weather = require("@self/Weather")
 local Wildlife = require("@self/Wildlife")
@@ -121,6 +122,11 @@ end
 
 function EnvironmentService:ZoneOf(point: Vector3): string?
 	return Habitat.ZoneOf(point)
+end
+
+function EnvironmentService:GrassCovering(point: Vector3, share: number, height: number): number
+	Grass.Watch()
+	return Grass.Covering(point, share, height)
 end
 
 function EnvironmentService:InStartArea(point: Vector3): boolean

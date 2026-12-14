@@ -19,6 +19,7 @@ export type Sway = {
 	Speed: number,
 	Turn: number,
 	Least: number,
+	Exclude: { string },
 	Classes: { [string]: { Power: number, Speed: number, Distance: number } },
 }
 

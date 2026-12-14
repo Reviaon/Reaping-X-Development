@@ -54,6 +54,74 @@ export type LightningSettings = {
 	ShakeRange: number,
 }
 
+export type SurfChop = {
+	Kind: string,
+	Rate: number,
+	Burst: number,
+	Radius: number,
+	Spread: number,
+	Scale: NumberRange,
+	Duration: NumberRange,
+	Transparency: number,
+	Drift: number,
+}
+
+export type SurfSpray = {
+	Asset: { string },
+	Rate: number,
+	Facing: number,
+	Range: number,
+	Refresh: number,
+	Burst: number,
+	Turn: number,
+	MinLength: number,
+	MaxLength: number,
+	Offset: number,
+	Depth: number,
+	Amount: number,
+	Pool: number,
+	Ripple: string,
+	RippleEvery: number,
+	RippleScale: NumberRange,
+}
+
+export type SurfSlosh = {
+	Angle: number,
+	Period: number,
+	Follow: number,
+	Step: number,
+}
+
+export type SurfSettings = {
+	Cell: number,
+	Band: number,
+	Range: number,
+	Budget: number,
+	Least: number,
+	Neighbours: { Vector3 },
+	Smooth: number,
+	Chop: SurfChop,
+	Spray: SurfSpray,
+	Slosh: SurfSlosh,
+}
+
+export type SurfCell = {
+	Kind: "Dry" | "Open" | "Solid",
+	Surface: number,
+}
+
+export type SurfBreak = {
+	Position: Vector3,
+	Normal: Vector3,
+}
+
+export type SurfSegment = {
+	Centre: Vector3,
+	Tangent: Vector3,
+	Normal: Vector3,
+	Length: number,
+}
+
 export type BodySettings = {
 	Range: number,
 	Least: number,
@@ -71,6 +139,7 @@ export type Config = {
 	Linger: number,
 	Rain: RainSettings,
 	Lightning: LightningSettings,
+	Surf: SurfSettings,
 	Bodies: BodySettings,
 }
 

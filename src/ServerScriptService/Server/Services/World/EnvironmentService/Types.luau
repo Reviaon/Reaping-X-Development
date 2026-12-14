@@ -15,6 +15,7 @@ export type Config = {
 	TramplePoll: number,
 	TrampleRefresh: number,
 	TramplePlayers: boolean,
+	GrassReach: number,
 	WaterTag: string,
 	StrikeHeight: number,
 	MapRoot: { string },

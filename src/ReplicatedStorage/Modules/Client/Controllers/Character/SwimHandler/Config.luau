@@ -95,10 +95,11 @@ return {
 	DiveSplashEffect = "", --@ The 3D droplets thrown up on entry and exit ("Movement.DiveSplash"); "" for none (Jae removed them 2026-12-10)
 	DiveSplashSpeed = 60, --@ Arrival speed of a full-size dive splash
 	DiveSplashMax = 1.5, --@ Largest a dive splash gets
-	Tread = { --@ Treading water at the surface (the idle): each hand's outward sweep pushes a part-ring ripple out along the water, on the idle clip's beat
-		Kind = "Wade", --@ Ripples kind; directional, its crests face the way the hand pushes
-		At = 0.15, --@ Seconds into the idle clip (2.17 s) the hands meet the surface and start sweeping out, 0.7 to 2.8 studs from the body by 0.8 s
-		Drift = 2.5, --@ Studs a second the ripple slides outward as it plays
+	Tread = { --@ Treading water at the surface (the idle): each hand's outward sweep pushes a part-ring ripple out along the water, on the idle clip's beat; the ripples are attached to the swimmer (`Ripples` `Attach`), so they move and turn with them
+		Kind = "Wade", --@ Ripples kind; directional, its crests face the way the hand is moving when it goes down
+		At = 0.45, --@ Seconds into the idle clip (2.17 s) the ripple goes down: the end of the push under the surface, the hand 2.2 studs out and 1.4 ahead. The hands touch down 2 studs in front of the chest at 0.15 s, push out and back under the surface to here, then skim on to the sides (2.8 out, level with the body) by 0.8 s
+		MinSweep = 0.005, --@ Least studs the hand moved since the last frame for its motion to set the ripple's direction; slower, it faces straight out to that side
+		Drift = 2.5, --@ Studs a second the ripple slides along the hand's push (out and back) as it plays
 		Scale = 0.9, --@ Against the kind's own size
 		Duration = 1.2, --@ Seconds it plays
 		Transparency = 0.3,

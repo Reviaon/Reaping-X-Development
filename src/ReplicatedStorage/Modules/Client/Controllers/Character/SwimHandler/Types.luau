@@ -43,6 +43,7 @@ export type TreadHand = {
 export type Tread = {
 	Kind: string,
 	At: number,
+	MinSweep: number,
 	Drift: number,
 	Scale: number,
 	Duration: number,

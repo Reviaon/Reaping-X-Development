@@ -1,6 +1,7 @@
 local MathService = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Utility/MathService")
 
 local Arc = require("./Arc")
+local Vault = require("./Vault")
 
 local Motion = {}
 
@@ -169,6 +170,8 @@ local function coast(mob, dt: number)
 end
 
 function Motion.Step(mob, dt: number)
+	Vault.Step(mob)
+
 	if Arc.Step(mob, dt) then return end
 	if mob.Halted then return end
 

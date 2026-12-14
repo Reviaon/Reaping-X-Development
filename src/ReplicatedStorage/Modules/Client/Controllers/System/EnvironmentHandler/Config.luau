@@ -27,6 +27,7 @@ return {
 		Speed = 2.5, --@ WindShake speed per stud a second of wind (a breeze of 6 shakes at 15)
 		Turn = 3, --@ Degrees the wind must turn before foliage is re-aimed; re-aiming costs a CFrame per part
 		Least = 0.5, --@ Share of each class's reach kept at the lowest detail
+		Exclude = { "LittleFlowers" }, --@ Names of models (or parts) whose parts never sway, whatever their tag; Jae's small flower clumps stay still
 		Classes = {
 			WindTree = { Power = 1, Speed = 1, Distance = 160 }, --@ Tree leaves and ferns
 			WindFoliage = { Power = 0.8, Speed = 1.3, Distance = 100 }, --@ Bushes and flowers; bushes collide, so kept gentler

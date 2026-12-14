@@ -156,9 +156,31 @@ local function update(delta: number)
 	debug.profileend()
 end
 
+local excluded: { [string]: boolean } = {}
+
+local function isExcluded(part: Instance): boolean
+	local parent = part.Parent
+
+	while parent and parent ~= workspace do
+		if excluded[parent.Name] then return true end
+		parent = parent.Parent
+	end
+
+	return excluded[part.Name] == true
+end
+
+function WindShake.Exclude(names: { string })
+	table.clear(excluded)
+
+	for _, name in names do
+		excluded[name] = true
+	end
+end
+
 function WindShake.Add(part: Instance, group: string)
 	local class = classes[group]
 	if not class or not part:IsA("BasePart") or records[part] then return end
+	if next(excluded) and isExcluded(part) then return end
 
 	local key = VectorMap.Key(part.Position)
 

@@ -28,6 +28,51 @@ return {
 		RippleScale = NumberRange.new(0.45, 0.8), --@ Picked per drop, against the sheet's own footprint
 	},
 
+	Surf = { --@ Defaults for the `Surf` effect: wind-driven chop over open water and spray thrown up where it meets rocks, banks and posts; a weather's `Effects.Surf` overrides any of them (a nested table overrides key by key)
+		Cell = 3, --@ Studs per grid cell the water round the player is sorted into: open water, or something breaking the surface
+		Band = 0.5, --@ Studs above and below the surface a part must reach into to count as breaking it
+		Range = 70, --@ Studs round the player the water is sorted within
+		Budget = 120, --@ Cells sorted a frame, so a fresh stretch of water fills in over a few frames
+		Least = 0.4, --@ Share of the rates kept at the lowest detail
+		Neighbours = { Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0), Vector3.new(0, 0, 1), Vector3.new(0, 0, -1) }, --@ The cells beside one: an open cell touching a breaking one across these is a waterline
+		Smooth = 2, --@ Cells round a waterline whose breaking cells set which way it faces (nearer ones count more), so a diagonal shore faces smoothly instead of stepping between the grid's directions
+		Chop = { --@ Crests rolling over open water with the wind
+			Kind = "Wade", --@ Ripples kind; directional, so its crest leads the way the wind blows
+			Rate = 14, --@ Crests a second at full storm and full wind power
+			Burst = 6, --@ Most laid in one frame after a hitch
+			Radius = 55, --@ Studs round the player they're laid within
+			Spread = 25, --@ Degrees either side of the wind a crest may face
+			Scale = NumberRange.new(1.4, 2.6), --@ Picked per crest, against the kind's own size
+			Duration = NumberRange.new(1.2, 1.9), --@ Seconds each plays
+			Transparency = 0.35,
+			Drift = 0.3, --@ Share of the wind's speed each crest is carried downwind at
+		},
+		Spray = { --@ Jae's `ShoreSplash` thrown up along stretches of waterline facing into the wind
+			Asset = { "Storage", "Particles", "EnvironmentVFX", "ShoreSplash" }, --@ Under ReplicatedStorage: an invisible box (authored 49.6 long, 4.7 tall, 9.2 across) whose emitters fill it and fire upward, so it is stretched along each stretch of shore
+			Rate = 0.03, --@ Splashes a second per stud of waterline facing straight into the wind, at full storm and full wind power
+			Facing = 1.5, --@ Power on how squarely a waterline faces the wind; higher keeps the spray to the faces it's driven straight at
+			Range = 60, --@ Studs round the player waterlines splash within
+			Refresh = 0.25, --@ Seconds between re-reading the stretches near the player and how they face the wind
+			Burst = 3, --@ Most thrown in one frame after a hitch
+			Turn = 35, --@ Degrees apart two touching waterline cells may face and still be one stretch
+			MinLength = 6, --@ Shortest stretch the box is laid along; a lone rock gets this
+			MaxLength = 30, --@ Longest; a longer shore is split into several stretches
+			Offset = 1, --@ Studs out into the water from the waterline the box is centred
+			Depth = 0.6, --@ Share of the box's authored depth across the shore kept
+			Amount = 1, --@ Multiplier on each emitter's `EmitCount`, after scaling it by the stretch's share of the authored length
+			Pool = 10, --@ Boxes kept (their sound is taken out: the splash is silent); one is busy until its longest-lived particle has gone, since its particles are locked to it
+			Ripple = "Exit", --@ Ripples kind laid along the stretch as it hits; "" for none
+			RippleEvery = 8, --@ Studs of stretch per ripple
+			RippleScale = NumberRange.new(0.6, 1),
+		},
+		Slosh = { --@ The lakes rock like water in a bowl carried side to side: each `Water` part tilts back and forth about the middle of its surface, across the wind, on every client in step (server time)
+			Angle = 0.15, --@ Degrees of tilt at the end of each swing, at full storm and full wind power; a 430-stud lake's rim rises and falls about 1.1 studs
+			Period = 7, --@ Seconds for one swing there and back
+			Follow = 0.5, --@ Share a second the tilt's axis turns toward the wind's, so gusts don't jerk it
+			Step = 0.002, --@ Degrees the tilt must change before a lake is moved again
+		},
+	},
+
 	Lightning = { --@ Defaults for the `Lightning` effect, which draws the server's strikes; a weather's `Effects.Lightning` overrides any of them
 		Kit = "Lightning", --@ Folder under `Kits` holding the parts below; each is played through ForgeVFX (which also plays its sounds), with a flash of its own lights
 		Ground = "LightningStrikeGround", --@ Part stood on the struck surface

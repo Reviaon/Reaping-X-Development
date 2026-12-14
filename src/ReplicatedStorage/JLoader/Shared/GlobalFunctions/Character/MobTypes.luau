@@ -83,6 +83,25 @@ export type Howl = {
 	quiet: number,
 }
 
+export type Vault = {
+	height: number?,
+	step: number?,
+	clearance: number?,
+	length_clear: number?,
+	span: number?,
+	drop: number?,
+	look: number?,
+	takeoff: number?,
+	min_speed: number?,
+	gravity: number?,
+	launch: (string | number)?,
+	cooldown: number?,
+	animation: string?,
+	lift: number?,
+	land: number?,
+	blend: number?,
+}
+
 export type Sneak = {
 	notice: number,
 	forget: number,

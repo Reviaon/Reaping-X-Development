@@ -28,6 +28,7 @@ export type Options = {
 	Transparency: number?,
 	Anchor: BasePart?,
 	Follow: number?,
+	Attach: boolean?,
 	Drift: Vector3?,
 }
 
@@ -43,6 +44,7 @@ export type Tile = {
 	Follow: number,
 	Drift: Vector3,
 	Since: number,
+	Local: CFrame?,
 }
 
 return {}

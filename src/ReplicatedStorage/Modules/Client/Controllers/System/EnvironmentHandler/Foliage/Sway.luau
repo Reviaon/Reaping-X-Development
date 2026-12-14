@@ -33,6 +33,8 @@ end
 function Sway.Run()
 	local WindShake = Jloader.GlobalFunctions.WindShake
 
+	WindShake.Exclude(Config.Sway.Exclude)
+
 	for tag, class in Config.Sway.Classes do
 		if class.Distance > 0 then
 			WindShake.Watch(tag, class)

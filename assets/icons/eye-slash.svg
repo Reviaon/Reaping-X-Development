@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512" fill="#fff">
+  <title>Slashed eye</title>
+  <defs>
+    <clipPath id="clearance">
+      <path d="M7.25 0H64V56.75Z M0 7.25V64H56.75Z"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#clearance)">
+    <path fill-rule="evenodd" d="
+      M2.5 30.5C9 20 19.5 13.5 32 13.5S55 20 61.5 30.5
+      Q62.4 32 61.5 33.5C55 44 44.5 50.5 32 50.5S9 44 2.5 33.5Q1.6 32 2.5 30.5Z
+      M8.5 32C14 24.25 22.25 19 32 19S50 24.25 55.5 32
+      C50 39.75 41.75 45 32 45S14 39.75 8.5 32Z"/>
+    <circle cx="32" cy="32" r="9.5"/>
+  </g>
+  <path d="M10 10L54 54" stroke="#fff" stroke-width="5.5" stroke-linecap="round"/>
+</svg>

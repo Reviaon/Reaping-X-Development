@@ -10,6 +10,7 @@ Rig.Settings = {
 	HipHeightAttribute = "MobHipHeight",
 	BodyHalfLengthAttribute = "MobBodyHalfLength",
 	BodyRadiusAttribute = "MobBodyRadius",
+	BodyHeightAttribute = "MobBodyHeight",
 	DefaultBodyLengthRatio = 0.8,
 	DefaultRootScale = Vector3.new(0.7, 0.35, 0.5),
 	DefaultHipRatio = 0.3,
@@ -125,6 +126,7 @@ local function buildRoot(model: Model, base: BasePart, config)
 	model:SetAttribute(settings.RootHeightAttribute, hipHeight + rootSize.Y / 2)
 	model:SetAttribute(settings.HipHeightAttribute, hipHeight)
 	model:SetAttribute(settings.BodyRadiusAttribute, bodyRadius)
+	model:SetAttribute(settings.BodyHeightAttribute, size.Y)
 	model:SetAttribute(settings.BodyHalfLengthAttribute, math.max(bodyLength / 2 - bodyRadius, 0))
 
 	return hipHeight
@@ -191,6 +193,9 @@ function Rig.Body(model: Model)
 	return {
 		HalfLength = model:GetAttribute(settings.BodyHalfLengthAttribute) or 0,
 		Radius = model:GetAttribute(settings.BodyRadiusAttribute) or 1,
+		Height = model:GetAttribute(settings.BodyHeightAttribute) or 0,
+		RootHeight = model:GetAttribute(settings.RootHeightAttribute) or 0,
+		HipHeight = model:GetAttribute(settings.HipHeightAttribute) or 0,
 	}
 end
 

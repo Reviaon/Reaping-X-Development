@@ -1,53 +1,14 @@
-local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 
 local EnvironmentLibrary = require("@game/ReplicatedStorage/Libraries/EnvironmentLibrary")
 
 local Config = require("./Config")
+local Grass = require("./Grass")
 
 local Trample = {}
 
-type Tuft = { Part: BasePart, Base: Vector3, Key: Vector3, Turn: CFrame, Size: Vector3 }
-
 local Attributes = EnvironmentLibrary.Attributes
 local Trampling = EnvironmentLibrary.Trample
-
-local tufts: { [BasePart]: Tuft } = {}
-local cells: { [Vector3]: { Tuft } } = {}
-
-local function cellOf(x: number, z: number): Vector3
-	return Vector3.new(math.floor(x / Config.TrampleCell), 0, math.floor(z / Config.TrampleCell))
-end
-
-local function add(part: Instance)
-	if not part:IsA("BasePart") or tufts[part] or not part:IsDescendantOf(workspace) then return end
-
-	local base = Vector3.new(part.Position.X, part.Position.Y - part.Size.Y / 2, part.Position.Z)
-	local tuft: Tuft = { Part = part, Base = base, Key = cellOf(base.X, base.Z), Turn = part.CFrame.Rotation, Size = part.Size }
-
-	tufts[part] = tuft
-	cells[tuft.Key] = cells[tuft.Key] or {}
-	table.insert(cells[tuft.Key], tuft)
-end
-
-local function remove(part: Instance)
-	local tuft = if part:IsA("BasePart") then tufts[part] else nil
-	if not tuft then return end
-
-	tufts[part :: BasePart] = nil
-
-	local list = cells[tuft.Key]
-	local index = list and table.find(list, tuft)
-
-	if list and index then
-		list[index] = list[#list]
-		list[#list] = nil
-
-		if #list == 0 then
-			cells[tuft.Key] = nil
-		end
-	end
-end
 
 local function find(path: { string }): Instance?
 	local found: Instance? = workspace
@@ -67,38 +28,24 @@ local function runner(character: Instance): (Vector3?)
 end
 
 local function crush(feet: Vector3, now: number)
-	local span = math.ceil(Trampling.Reach / Config.TrampleCell)
-	local centre = cellOf(feet.X, feet.Z)
+	Grass.Each(feet, Trampling.Reach, function(tuft)
+		if not EnvironmentLibrary.Over(tuft.Base, tuft.Turn, tuft.Size, feet) then return end
 
-	for dx = -span, span do
-		for dz = -span, span do
-			local list: { Tuft } = cells[centre + Vector3.new(dx, 0, dz)] or {}
+		local last = tuft.Part:GetAttribute(Attributes.Trampled)
 
-			for _, tuft in list do
-				if EnvironmentLibrary.Over(tuft.Base, tuft.Turn, tuft.Size, feet) then
-					local last = tuft.Part:GetAttribute(Attributes.Trampled)
-
-					if type(last) ~= "number" or now - last >= Config.TrampleRefresh then
-						tuft.Part:SetAttribute(Attributes.Trampled, now)
-					end
-				end
-			end
+		if type(last) ~= "number" or now - last >= Config.TrampleRefresh then
+			tuft.Part:SetAttribute(Attributes.Trampled, now)
 		end
-	end
+	end)
 end
 
 function Trample.Run()
-	CollectionService:GetInstanceAddedSignal(Config.TrampleTag):Connect(add)
-	CollectionService:GetInstanceRemovedSignal(Config.TrampleTag):Connect(remove)
-
-	for _, part in CollectionService:GetTagged(Config.TrampleTag) do
-		add(part)
-	end
+	Grass.Watch()
 
 	while true do
 		local live = find(Config.Live)
 
-		if live and next(cells) then
+		if live and Grass.Any() then
 			local now = workspace:GetServerTimeNow()
 
 			for _, character in live:GetChildren() do

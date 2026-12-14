@@ -61,6 +61,15 @@ function Ripples.Emit(kind: string, at: Vector3, travel: Vector3?, options: Type
 	tile.Follow = if anchor then given.Follow or spec.Follow else 0
 	tile.Drift = if given.Drift then Vector3.new(given.Drift.X, 0, given.Drift.Z) else Vector3.zero
 	tile.Since = 0
+	tile.Local = nil
+
+	if anchor and given.Attach then
+		local level = Pool.Level(anchor, centre.Y)
+
+		tile.Local = level:ToObjectSpace(tile.Origin)
+		tile.Drift = level:VectorToObjectSpace(tile.Drift)
+	end
+
 	tile.Image.Image = spec.Image
 	tile.Image.ImageColor3 = given.Color or Color3.new(1, 1, 1)
 	tile.Image.ImageTransparency = given.Transparency or 0

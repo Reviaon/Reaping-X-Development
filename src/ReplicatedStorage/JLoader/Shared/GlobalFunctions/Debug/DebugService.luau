@@ -1,11 +1,13 @@
 local DebugService = {}
 
-local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 DebugService.Settings = {
-	--@ Replicated flag. Unset falls back to Studio, so nothing changes until it is set.
+	--@ Replicated flag. Unset falls back to `Default`.
 	Attribute = "DebugMode",
+
+	--@ Whether debug mode is on before anyone sets it (the Konsole's `debug`); off by default, in Studio too (Jae, 2026-12-14).
+	Default = false,
 
 	--@ String attribute a server system sets on a model to show one debug line over it.
 	Overhead = "DebugOverhead",
@@ -18,7 +20,7 @@ function DebugService.IsEnabled(): boolean
 		return value
 	end
 
-	return RunService:IsStudio()
+	return DebugService.Settings.Default
 end
 
 function DebugService.Set(enabled: boolean): boolean

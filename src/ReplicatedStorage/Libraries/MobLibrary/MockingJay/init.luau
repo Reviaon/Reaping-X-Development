@@ -38,6 +38,7 @@ return {
 	mourn = {
 		radius = 90,
 	},
+	vault = false, --@ A bird: no hopping on foot
 	pounce = false,
 	dash = false,
 	pack = false,

@@ -107,13 +107,32 @@ local function isLevel(box: CFrame, size: Vector3, floor: number, ignore: { Inst
 	return true
 end
 
+local probe: BasePart? = nil
+
+local function probeOf(box: CFrame, size: Vector3): BasePart
+	if not probe then
+		local part = Instance.new("Part")
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		probe = part
+	end
+
+	local part = probe :: BasePart
+	part.Size = size
+	part.CFrame = box
+
+	return part
+end
+
 local function isClear(box: CFrame, size: Vector3, ignore: { Instance }): boolean
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = ignore
 	params.RespectCanCollide = true
 
-	return #workspace:GetPartBoundsInBox(box, size, params) == 0
+	return #workspace:GetPartsInPart(probeOf(box, size), params) == 0
 end
 
 function Placement.Align(definition, victim: CFrame, from: Vector3): (CFrame, CFrame)

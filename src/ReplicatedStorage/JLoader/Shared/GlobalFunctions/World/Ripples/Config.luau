@@ -8,7 +8,7 @@ return {
 			Duration = 1.94, --@ Seconds the whole sheet lasts
 			Start = 6, --@ First frame shown; the sheet opens on blank frames and reaches a third of its strength only by frame 8, so from 0 the ring came up late
 			Directional = false,
-			Follow = 0, --@ Share of its `Anchor`'s level travel since the emit the sheet is carried along; 0 stays where it landed
+			Follow = 0, --@ Share of its `Anchor`'s level travel since the emit the sheet is carried along; 0 stays where it landed. An emit with `Attach = true` ignores it: the sheet keeps its place, facing and `Drift` relative to the anchor, moving and turning with it
 		},
 		Exit = { --@ A body jumping out of the water: the Entry sheet, smaller and quicker, past its opening frames
 			Image = "rbxassetid://115187407254853",
@@ -38,7 +38,7 @@ return {
 	Columns = 8, --@ Every sheet is 1024 x 1024, an 8 x 8 grid of 128-pixel frames played left to right, row by row
 	Frames = 64,
 	Tile = 128,
-	MaxVisible = 48, --@ The oldest one is reused past this; rain on the water keeps a dozen or so up
+	MaxVisible = 80, --@ The oldest one is reused past this; rain on the water keeps a dozen or so up, and a storm's chop (`WeatherHandler` `Surf`) about 25 more
 	Lift = 0.055, --@ Studs above the surface the sheet sits
 	Thickness = 0.02,
 	Range = 200, --@ Studs from the camera past which nothing is drawn

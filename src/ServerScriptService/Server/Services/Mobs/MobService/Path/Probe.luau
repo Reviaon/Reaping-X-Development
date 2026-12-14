@@ -1,4 +1,5 @@
 local Obstacles = require("../World/Obstacles")
+local Vault = require("../Body/Movement/Vault")
 
 local Probe = {}
 
@@ -9,8 +10,12 @@ function Probe.Clear(mob, goal: Vector3, distance: number, settings): boolean
 	if flat.Magnitude < 1e-3 then return true end
 
 	local reach = math.min(distance, body.HalfLength + body.Radius + settings.probe_range)
+	local hit = workspace:Spherecast(origin, body.Radius * settings.probe_scale, flat.Unit * reach, Obstacles.Params())
+	if not hit then return true end
 
-	return workspace:Spherecast(origin, body.Radius * settings.probe_scale, flat.Unit * reach, Obstacles.Params()) == nil
+	local hop = Vault.Plan(mob, flat.Unit, reach)
+
+	return hop ~= nil and (hit.Position - origin):Dot(flat.Unit) <= hop.Distance
 end
 
 function Probe.Lane(nav, mob, goal: Vector3, distance: number, settings, now: number): boolean

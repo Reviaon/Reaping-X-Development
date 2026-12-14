@@ -24,8 +24,8 @@ local currentAnimSpeed = 1.0
 local animTable = {}
 local animNames = { 
 	idle = 	{	
-				{ id = "http://www.roblox.com/asset/?id=180435571", weight = 9 },
-				{ id = "http://www.roblox.com/asset/?id=180435792", weight = 1 }
+				{ id = "http://www.roblox.com/asset/?id=136611154158438", weight = 9 },
+				{ id = "http://www.roblox.com/asset/?id=136611154158438", weight = 1 }
 			},
 	walk = 	{ 	
 				{ id = "http://www.roblox.com/asset/?id=110000813899534", weight = 10 } 
