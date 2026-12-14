@@ -21,6 +21,10 @@ function Sightings.Methods:NoteSighting(target: Model, now: number, position: Ve
 	self.Sightings[target] = { At = now, Position = position }
 end
 
+function Sightings.Methods:ForgetSighting(target: Model)
+	self.Sightings[target] = nil
+end
+
 function Sightings.Methods:LastSighting(target: Model)
 	return self.Sightings[target]
 end

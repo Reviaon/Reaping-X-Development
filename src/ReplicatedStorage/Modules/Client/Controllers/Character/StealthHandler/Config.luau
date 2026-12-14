@@ -2,7 +2,7 @@ local Types = require("./Types")
 
 return {
 	Self = 0.65, --@ How see-through a hidden player's clothing, head, hair and gear are to themselves, on top of whatever the game already fades (LocalTransparencyModifier)
-	Covered = 1, --@ How see-through their limbs under clothing are to themselves: gone, so the limb doesn't show through the faded clothing on top of it (Jae)
+	Covered = 1, --@ How see-through their limbs under clothing are to themselves: gone, so the limb doesn't show through the faded clothing on top of it (Jae). Not faded: hidden as stealth starts and back only once the clothing has faded back in
 	Clothing = { --@ How a covered limb is recognised, matching `ClothingService`
 		Container = "Clothing", --@ Model inside the character holding the worn pieces, each welded to its limb (the weld's Part0)
 		ShowLimb = "ShowLimb", --@ A piece carrying this leaves its limb visible, so it doesn't count as covering it

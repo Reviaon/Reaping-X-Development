@@ -46,6 +46,7 @@ return {
 	sneak = { --@ How a sneaking (crouching) player is sensed; false ignores sneaking
 		notice = 5, --@ Studs a sneaker is noticed within, seen or not; further off they only confuse it (the `confuse` mark) until they attack or come this close
 		forget = 6, --@ Seconds a noticed sneaker stays noticed by sight and hearing as normal, renewed every time it senses them; after that sneaking hides them again
+		lose = 25, --@ Studs: when a player it hunts goes into hiding in grass (`Stealthed`) farther off than this, it loses them (threat, target, sightings and the sneak alert all forgotten); closer, it saw them hide and keeps on
 	},
 
 	threat = { --@ Who it fights once provoked: a decaying ledger per player

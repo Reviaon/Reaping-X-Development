@@ -14,5 +14,6 @@ return {
 		WolfStep = {Amplifier = 0.025, Damper = 0.55},
 		WolfWalkStep = {Amplifier = 0.021, Damper = 0.5},
 		Lightning = {Amplifier = 0.09, Damper = 0.75},
+		HeliRumble = {Amplifier = 0.01, Damper = 0.55},
 	},
 }

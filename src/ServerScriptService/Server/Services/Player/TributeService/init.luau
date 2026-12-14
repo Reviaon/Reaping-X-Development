@@ -12,6 +12,8 @@ local Config = require("@self/Config")
 local Types = require("@self/Types")
 
 TributeService.Died = Jloader.GlobalFunctions.Signal.new()
+TributeService.Entered = Jloader.GlobalFunctions.Signal.new()
+TributeService.Left = Jloader.GlobalFunctions.Signal.new()
 
 local living: Types.Living = {}
 local watches: { [Player]: Types.Watch } = {}
@@ -103,11 +105,13 @@ function TributeService:Enter(player: Player, arena: string)
 	}
 
 	publish(arena)
+	TributeService.Entered:Fire(player, arena, player.Character)
 end
 
 function TributeService:Leave(player: Player)
 	drop(player)
 	player:SetAttribute(Config.Attribute, nil)
+	TributeService.Left:Fire(player, player.Character)
 end
 
 local function spawned(player: Player, character: Model)

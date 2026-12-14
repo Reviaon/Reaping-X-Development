@@ -54,8 +54,13 @@ local function hold(entry: Types.Veiled)
 		end
 
 		local peak = entry.Peak
-		local strength = if type(peak) == "function" then peak(instance) else peak
-		local target = combined(faded.Wanted, strength * entry.Amount)
+		local strength, held = peak, false
+
+		if type(peak) == "function" then
+			strength, held = peak(instance)
+		end
+
+		local target = combined(faded.Wanted, if held then strength else strength * entry.Amount)
 
 		if math.abs(current - target) > 1e-4 then
 			(instance :: any).LocalTransparencyModifier = target

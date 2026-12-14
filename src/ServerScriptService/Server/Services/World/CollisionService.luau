@@ -7,17 +7,20 @@ local CollisionService = Jloader.CreateService({ Name = script.Name })
 
 CollisionService.Settings = {
 	--@ Every group this game adds. A group not named here is not registered.
-	Groups = { "Players", "Mobs" },
+	Groups = { "Players", "Mobs", "Dropped" },
 
 	--@ Pairs that pass through each other. Anything not listed collides as usual.
 	Apart = {
 		{ "Players", "Players" },
 		{ "Players", "Mobs" },
 		{ "Mobs", "Mobs" },
+		{ "Dropped", "Players" }, --@ Things lying in the world (a dead tribute's backpack) never knock bodies or corpses about, nor get kicked by them
+		{ "Dropped", "Mobs" },
 	},
 
 	PlayerGroup = "Players",
 	MobGroup = "Mobs", --@ Any other Humanoid model in World.Live
+	DroppedGroup = "Dropped", --@ Things dropped to lie in the world
 
 	Overrides = {}, --@ Part name -> group, for parts kept out of their character's group
 }

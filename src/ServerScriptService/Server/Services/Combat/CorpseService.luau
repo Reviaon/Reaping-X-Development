@@ -60,6 +60,7 @@ end
 
 local function keep(character: Model)
 	if not isDead(character) or not character:FindFirstChild("Torso") then return end
+	if character:GetAttribute(CorpseLibrary.GrabbedAttribute) ~= nil then return end
 
 	local archivable = character.Archivable
 	character.Archivable = true

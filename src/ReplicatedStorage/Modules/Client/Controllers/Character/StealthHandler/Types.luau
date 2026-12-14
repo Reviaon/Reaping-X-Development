@@ -32,7 +32,7 @@ export type Switched = {
 	Wanted: boolean,
 }
 
-export type Peak = number | (Instance) -> number
+export type Peak = number | (Instance) -> (number, boolean)
 
 export type Veiled = {
 	Model: Model,

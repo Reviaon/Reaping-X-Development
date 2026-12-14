@@ -35,6 +35,7 @@ end
 function Feeding.Edible(mob, corpse: Model): boolean
 	local torso = Feeding.TorsoOf(corpse)
 	if not torso or corpse:GetAttribute(SCENE) then return false end
+	if corpse:GetAttribute(CorpseLibrary.RetrievingAttribute) ~= nil then return false end
 
 	if mob.Blackboard.Chewing == corpse then return true end
 

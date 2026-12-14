@@ -16,6 +16,7 @@ export type Record = {
 	Phase: number,
 	Lean: number,
 	Flutter: number,
+	Gust: number,
 	AxisWind: Vector3?,
 	Pivoted: CFrame?,
 	Across: Vector3?,
@@ -36,6 +37,7 @@ export type Config = {
 	Step: number,
 	Near: number,
 	Ease: number,
+	Gust: number,
 }
 
 return {}

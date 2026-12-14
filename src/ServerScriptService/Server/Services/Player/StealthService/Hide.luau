@@ -29,7 +29,7 @@ function Hide.Check(character: Model): boolean
 	return Jloader.GetService("EnvironmentService"):GrassCovering(feet, share, grass.Height) > 0
 end
 
-function Hide.Run()
+function Hide.Run(onHidden: (Model) -> ())
 	while true do
 		for _, player in Players:GetPlayers() do
 			local character = player.Character
@@ -39,6 +39,10 @@ function Hide.Run()
 
 			if (character:GetAttribute(Config.Stealthed) == true) ~= hidden then
 				character:SetAttribute(Config.Stealthed, if hidden then true else nil)
+
+				if hidden then
+					onHidden(character)
+				end
 			end
 		end
 

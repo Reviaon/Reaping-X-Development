@@ -1,7 +1,7 @@
 --[[@
 	**StealthHandler**: how a player hidden in grass looks, on every client
 	- **Who is hidden:** the server's `StealthLibrary.Stealthed` attribute on the character (crouching among grass; `StealthService/Hide`), never this client's own guess
-	- **Themselves:** clothing, head, hair and gear faded to `Config.Self` (0.65); limbs under clothing gone (`Config.Covered`), so they don't show through it; the eye-slash icon above their root (`Icon`)
+	- **Themselves:** clothing, head, hair and gear faded to `Config.Self` (0.65); limbs under clothing gone (`Config.Covered`) from the first frame to the last, so they never show through it: going in they vanish at once as the clothing starts to fade, coming out the clothing comes back first and the limbs only once it is solid; the eye-slash icon above their root (`Icon`)
 	- **Everyone else** (`Config.Others`): gone, overheads, body effects and lights included (`Config.Toggles`); the grass they move still sways, parts and rustles
 	- **Stacks with the game's own fades** (`Veil`): it keeps what other code asks of each part (a hidden quiver arrow stays hidden) and puts that back when they come out
 ]]
@@ -23,7 +23,7 @@ for _, name in Config.Clothing.Limbs do
 	limbs[name] = true
 end
 
-local function covering(character: Model): (Instance) -> number
+local function covering(character: Model): (Instance) -> (number, boolean)
 	local covered: { [Instance]: boolean } = {}
 	local container = character:FindFirstChild(Config.Clothing.Container)
 
@@ -40,10 +40,14 @@ local function covering(character: Model): (Instance) -> number
 		end
 	end
 
-	return function(instance: Instance): number
+	return function(instance: Instance): (number, boolean)
 		local part = if instance:IsA("BasePart") then instance else instance.Parent
 
-		return if part and covered[part] then Config.Covered else Config.Self
+		if part and covered[part] then
+			return Config.Covered, true
+		end
+
+		return Config.Self, false
 	end
 end
 

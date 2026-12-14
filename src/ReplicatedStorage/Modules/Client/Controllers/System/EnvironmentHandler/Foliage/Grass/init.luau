@@ -5,6 +5,7 @@ local RunService = game:GetService("RunService")
 local Jloader = require(ReplicatedStorage:WaitForChild("JLoader"))
 
 local EnvironmentLibrary = require("@game/ReplicatedStorage/Libraries/EnvironmentLibrary")
+local Gusts = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Gusts")
 
 local Config = require("../Config")
 local Flatten = require("./Flatten")
@@ -83,6 +84,19 @@ local function bend(blade: Types.Blade, lean: number, direction: Vector3, axis: 
 			if strength > strongest then
 				strongest = strength
 				wantX, wantZ = ox * strength / away, oz * strength / away
+			end
+		end
+	end
+
+	if Gusts.Any() then
+		local now = os.clock()
+
+		for _, gust in Gusts.List() do
+			local outX, outZ, strength = Gusts.At(gust, base.X, base.Y, base.Z, blade.Phase, now)
+
+			if strength > strongest then
+				strongest = strength
+				wantX, wantZ = outX * strength, outZ * strength
 			end
 		end
 	end

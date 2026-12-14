@@ -14,4 +14,5 @@ return {
 	Step = 0.05, --@ Degrees of view a part's edge must move before it's moved again; each move costs a render update
 	Near = 10, --@ Studs closer than which `Step` stops shrinking
 	Ease = 0.5, --@ Seconds the lean takes to follow a change in wind power
+	Gust = 0.45, --@ Radians a part leans away from a local gust (`GlobalFunctions.Gusts`, a helicopter's rotor wash) at its full strength, times the class's Power
 } :: Types.Config

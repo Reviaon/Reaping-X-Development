@@ -1,6 +1,8 @@
 local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 
+local Gusts = require("./Gusts")
+
 local Config = require("@self/Config")
 local Types = require("@self/Types")
 local VectorMap = require("@self/VectorMap")
@@ -60,14 +62,31 @@ local function push(part: BasePart, frame: CFrame)
 end
 
 local function settle(part: BasePart, record: Types.Record)
-	if record.Lean == 0 and record.Flutter == 0 then return end
+	if record.Lean == 0 and record.Flutter == 0 and record.Gust == 0 then return end
 
 	record.Lean = 0
 	record.Flutter = 0
+	record.Gust = 0
 	push(part, record.Origin)
 end
 
-local function sway(part: BasePart, eye: Vector3, limit: number, strength: number, clock: number)
+local function blown(record: Types.Record, power: number): (number, number, number)
+	local centre = record.Centre
+	local now = os.clock()
+	local most, outX, outZ = 0, 0, 0
+
+	for _, gust in Gusts.List() do
+		local x, z, amount = Gusts.At(gust, centre.X, centre.Y, centre.Z, record.Phase, now)
+
+		if amount > most then
+			most, outX, outZ = amount, x, z
+		end
+	end
+
+	return most * power * Config.Gust, outX, outZ
+end
+
+local function sway(part: BasePart, eye: Vector3, limit: number, strength: number, clock: number, power: number)
 	local record = records[part]
 	if not record then return end
 
@@ -88,20 +107,37 @@ local function sway(part: BasePart, eye: Vector3, limit: number, strength: numbe
 	local lean = strength * edge * (Config.Bias + (1 - Config.Bias) * math.sin(phase))
 	local flutter = strength * edge * Config.Flutter * math.sin(phase * Config.FlutterRate + record.Phase)
 
-	local change = math.abs(lean - record.Lean) + math.abs(flutter - record.Flutter)
+	local gust, outX, outZ = 0, 0, 0
+
+	if Gusts.Any() then
+		gust, outX, outZ = blown(record, power)
+	end
+
+	local change = math.abs(lean - record.Lean) + math.abs(flutter - record.Flutter) + math.abs(gust - record.Gust)
 	local moved = change * (record.Radius + Config.Shift)
 
 	if moved < math.rad(Config.Step) * math.max(away, Config.Near) then return end
 
 	record.Lean = lean
 	record.Flutter = flutter
+	record.Gust = gust
 
-	local turned = (record.Pivoted :: CFrame)
+	local pivoted = record.Pivoted :: CFrame
+	local turned = pivoted
 		* CFrame.fromAxisAngle(record.Across :: Vector3, -lean)
 		* CFrame.fromAxisAngle(record.Along :: Vector3, flutter)
 		* record.PivotInverse
+	local shift = direction * lean * Config.Shift
 
-	push(part, turned + direction * lean * Config.Shift)
+	if gust > 1e-4 then
+		local out = Vector3.new(outX, 0, outZ)
+		local pivot = pivoted.Position
+
+		turned = CFrame.new(pivot) * CFrame.fromAxisAngle(Vector3.yAxis:Cross(out), gust) * CFrame.new(-pivot) * turned
+		shift += out * gust * Config.Shift
+	end
+
+	push(part, turned + shift)
 end
 
 local function update(delta: number)
@@ -141,7 +177,7 @@ local function update(delta: number)
 				local clock = clocks[group]
 
 				for _, part in members do
-					sway(part, eye, limit, strength, clock)
+					sway(part, eye, limit, strength, clock, class.Power)
 				end
 			end
 		end
@@ -196,6 +232,7 @@ function WindShake.Add(part: Instance, group: string)
 		Phase = math.random() * math.pi * 2,
 		Lean = 0,
 		Flutter = 0,
+		Gust = 0,
 	}
 
 	VectorMap.Add(key, group, part)

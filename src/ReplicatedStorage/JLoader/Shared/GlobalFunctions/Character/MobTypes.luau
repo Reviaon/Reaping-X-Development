@@ -105,6 +105,7 @@ export type Vault = {
 export type Sneak = {
 	notice: number,
 	forget: number,
+	lose: number,
 }
 
 export type TempoStrafe = {

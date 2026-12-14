@@ -16,6 +16,7 @@ local Tree = require("@self/Brain/Tree")
 local Dodge = require("@self/Combat/Reactions/Dodge")
 local Mourn = require("@self/Combat/Reactions/Mourn")
 local Startle = require("@self/Combat/Reactions/Startle")
+local Hidden = require("@self/Combat/Reactions/Hidden")
 local Awareness = require("@self/Senses/Awareness")
 local Inspect = require("@self/Inspect")
 
@@ -225,6 +226,10 @@ function MobService:Load()
 	Jloader.GetService("RangedService").Fired:Connect(function(archer, origin, direction)
 		Awareness.Release.React(Mobs, archer, origin, direction)
 		Startle.React(Mobs, archer, origin, direction)
+	end)
+
+	Jloader.GetService("StealthService").Hidden:Connect(function(character)
+		Hidden.React(Mobs, character)
 	end)
 
 	Stats = Telemetry.new(self.Folder, self.Settings.TelemetryInterval)
