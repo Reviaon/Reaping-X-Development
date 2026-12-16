@@ -385,6 +385,8 @@ function RangedService:HandleHit(player: Player, localId, victim, hitPosition, f
 		Point = hitPosition,
 		Normal = if velocity.Magnitude > 0 then -velocity.Unit else Vector3.yAxis,
 		Head = head,
+		Ranged = true,
+		Origin = shot.Origin,
 	}, projectile and projectile.unblockable == true, {
 		Tier = shot.Tier,
 		Damage = projectile and projectile.damage,

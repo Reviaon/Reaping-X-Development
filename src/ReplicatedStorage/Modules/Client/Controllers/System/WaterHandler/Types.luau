@@ -1,4 +1,5 @@
 export type Foam = {
+	Enabled: boolean,
 	Reach: number,
 	Slack: number,
 	Least: number,
@@ -155,6 +156,7 @@ export type UnderwaterSettings = {
 
 export type Config = {
 	Tag: string,
+	ScrollTag: string,
 	Folder: { string },
 	Layers: { [string]: { number } },
 	Default: { number },

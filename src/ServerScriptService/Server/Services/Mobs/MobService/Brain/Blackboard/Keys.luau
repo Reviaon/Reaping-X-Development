@@ -4,7 +4,7 @@ return {
 	ConfusedAt = { Type = "number", Owner = "Senses/Notice" },
 	Returning = { Type = "boolean", Owner = "Actions/BeginReturn, Actions/AcquireTarget, States/Shared/Return, States/Hunter/Flee" },
 	Retreating = { Type = "boolean", Owner = "Actions/BeginReturn, States/Shared/Return, States/Hunter/Flee, Mob:Provoke" },
-	Search = { Type = "table", Owner = "Actions/AcquireTarget, States/Hunter/Search" },
+	Search = { Type = "table", Owner = "Actions/AcquireTarget, States/Hunter/Search, Combat/Reactions/Shot" },
 
 	Combo = { Type = "number", Owner = "States/Shared/Attack" },
 	LastAttackAt = { Type = "number", Owner = "States/Shared/Attack, Team/Slots" },

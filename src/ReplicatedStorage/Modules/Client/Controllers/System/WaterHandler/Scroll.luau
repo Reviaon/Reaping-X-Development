@@ -72,11 +72,13 @@ local function step(delta: number)
 end
 
 function Scroll.Run()
-	CollectionService:GetInstanceAddedSignal(Config.Tag):Connect(add)
-	CollectionService:GetInstanceRemovedSignal(Config.Tag):Connect(remove)
+	for _, tag in { Config.Tag, Config.ScrollTag } do
+		CollectionService:GetInstanceAddedSignal(tag):Connect(add)
+		CollectionService:GetInstanceRemovedSignal(tag):Connect(remove)
 
-	for _, part in CollectionService:GetTagged(Config.Tag) do
-		add(part)
+		for _, part in CollectionService:GetTagged(tag) do
+			add(part)
+		end
 	end
 
 	RunService.Heartbeat:Connect(step)

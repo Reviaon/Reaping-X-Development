@@ -30,6 +30,7 @@ return {
 	sight = { eye_height = 0.6, hear_range = 14 },
 	sneak = { notice = 7 }, --@ Skittish: bolts from a sneaking player sooner than a hunter would notice one
 	search = false,
+	soft_aggro = false,
 	pounce = false,
 	dash = false,
 	pack = false,

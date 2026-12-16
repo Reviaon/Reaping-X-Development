@@ -71,6 +71,7 @@ function Mob.new(kind, model: Model, home: Vector3)
 		LastHealth = humanoid.Health,
 		HurtAt = nil,
 		LastProvoker = nil,
+		ShotAt = nil,
 		Healing = false,
 		Overhead = nil,
 		Dead = false,
@@ -118,6 +119,7 @@ function Mob.new(kind, model: Model, home: Vector3)
 
 			task.defer(function()
 				if self.Dead or self:Provoker() then return end
+				if self.ShotAt and os.clock() - self.ShotAt < 0.5 then return end
 
 				local nearest = Perception.NearestPlayer(self.Root.Position, self:Setting("lose_range"))
 

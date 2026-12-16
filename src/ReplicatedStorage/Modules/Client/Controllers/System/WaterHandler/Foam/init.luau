@@ -270,6 +270,8 @@ local function step(delta: number)
 end
 
 function Foam.Run()
+	if not Config.Foam.Enabled then return end
+
 	CollectionService:GetInstanceAddedSignal(Config.Tag):Connect(add)
 	CollectionService:GetInstanceRemovedSignal(Config.Tag):Connect(remove)
 

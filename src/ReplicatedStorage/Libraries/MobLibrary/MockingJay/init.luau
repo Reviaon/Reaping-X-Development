@@ -32,6 +32,7 @@ return {
 	sight = { eye_height = 3, hear_range = 20 },
 	sneak = { notice = 6 },
 	search = false,
+	soft_aggro = false,
 	threat = {
 		decay = 30, --@ Seconds a hit keeps it alarmed
 	},

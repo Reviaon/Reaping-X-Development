@@ -4,6 +4,7 @@
 	- **Confuse** (`confuse`): while it's idle, a player is within `range` but unnoticed, out of sight and beyond `sight.hear_range`
 	  - Checked every think; skipped while it or its pack has a target, or it evades, watches, sleeps or is disabled
 	  - Skipped when anyone in range is noticed, and for `cooldown` seconds after a notice, so `?` never follows `!`
+	- **Puzzle:** the same mark, shown when it is hit by a shot from someone it can't place (`Combat/Reactions/Shot`)
 	- **Both** relay `Combat.Notice` to every client with the config's `visual`
 	  - Each mark's `emit` Attachment plays only for that mark: the other marks' are dropped, every other attachment always plays
 	  - A new mark is a config key in `MARKS`
@@ -84,6 +85,19 @@ local function idle(mob, now: number): boolean
 	if mob.Team and next(mob.Team.Engaged) ~= nil then return false end
 	if blackboard.Predators and #blackboard.Predators > 0 then return false end
 	if blackboard.WatchUntil and blackboard.WatchUntil > now then return false end
+
+	return true
+end
+
+function Notice.Puzzle(mob): boolean
+	local settings: MobTypes.Confuse? = mob.Config.confuse
+	if not settings or mob.Dead or not mob.Root then return false end
+
+	local now = os.clock()
+	if since(mob.Blackboard.ConfusedAt, now) < settings.cooldown * 0.5 then return false end
+
+	mob.Blackboard.ConfusedAt = now
+	emit(mob, settings)
 
 	return true
 end

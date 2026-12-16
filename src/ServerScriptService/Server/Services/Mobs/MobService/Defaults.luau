@@ -25,6 +25,15 @@ return {
 		radius = 14, --@ Studs around that place it sniffs through
 	},
 	
+	soft_aggro = { --@ Hit by a projectile from far off (Jae: players can bait other players into mobs): it doesn't know who fired, so instead of aggroing the shooter it walks the way the shot came from and targets whoever it notices on the way (`Combat/Reactions/Shot`); false always aggroes the shooter
+		range = nil, --@ Studs; a shooter nearer than this (nil: detect_range), or one it already hunts, is aggroed outright
+		reach = 90, --@ Most studs it heads toward where the shot was fired from
+		speed = "walk_speed", --@ Speed key or studs/s it heads off at (Jae: walking)
+		time = 16, --@ Seconds it keeps looking before it gives up and goes home
+		radius = 18, --@ Studs it looks around at the end of the way
+		pack = 45, --@ Studs: packmates this close with no target go along; 0 for none
+	},
+
 	healing = { --@ Slow healing at home once calm (no prey, not returning or searching); false never heals
 		rate = 0.02, --@ Share of max health regained per second
 		delay = 10, --@ Seconds after its last hurt before healing starts

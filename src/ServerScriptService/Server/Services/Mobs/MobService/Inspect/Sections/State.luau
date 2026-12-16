@@ -37,7 +37,7 @@ function State.Report(mob, now: number): { string }
 	local search = mob.Blackboard.Search
 
 	if search then
-		table.insert(lines, string.format("searching for %s, %.1fs left", search.Target.Name, search.Until - now))
+		table.insert(lines, string.format("searching for %s, %.1fs left", if search.Target then search.Target.Name elseif search.Shot then "who shot it" else "?", search.Until - now))
 	end
 
 	return lines

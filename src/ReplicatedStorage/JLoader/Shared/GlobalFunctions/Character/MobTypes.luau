@@ -102,6 +102,15 @@ export type Vault = {
 	blend: number?,
 }
 
+export type SoftAggro = {
+	range: number?,
+	reach: number,
+	speed: string | number,
+	time: number,
+	radius: number,
+	pack: number,
+}
+
 export type Sneak = {
 	notice: number,
 	forget: number,

@@ -17,6 +17,7 @@ local Dodge = require("@self/Combat/Reactions/Dodge")
 local Mourn = require("@self/Combat/Reactions/Mourn")
 local Startle = require("@self/Combat/Reactions/Startle")
 local Hidden = require("@self/Combat/Reactions/Hidden")
+local Shot = require("@self/Combat/Reactions/Shot")
 local Awareness = require("@self/Senses/Awareness")
 local Inspect = require("@self/Inspect")
 
@@ -202,10 +203,12 @@ function MobService:Load()
 		Connection:Disconnect()
 	end
 
-	Jloader.GetService("CombatService").Provoked:Connect(function(attacker, victim, damage)
+	Jloader.GetService("CombatService").Provoked:Connect(function(attacker, victim, damage, contact)
 		local mob = ByModel[victim]
 
 		if mob then
+			if typeof(contact) == "table" and contact.Ranged and typeof(contact.Origin) == "Vector3" and Shot.React(Mobs, mob, attacker, contact.Origin) then return end
+
 			mob:Provoke(attacker, damage)
 
 			local fight = Team.FightOver(attacker)

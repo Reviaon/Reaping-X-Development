@@ -2,6 +2,7 @@ local Types = require("./Types")
 
 return {
 	Tag = "Water", --@ CollectionService tag on water surfaces; every Texture under one scrolls
+	ScrollTag = "WaterScroll", --@ Tag on a part that isn't water but whose Textures scroll the same way (a layered lake's top sheet, `Forest Arena.Main.WaterSurface`)
 	Folder = { "World", "Visuals" }, --@ Under Workspace; where foam is hosted
 	Layers = { --@ Studs a second each texture layer scrolls, as { U, V }, by its image; the layers go different ways so they slide across one another
 		["rbxassetid://10023784358"] = { 1, 0.4 },
@@ -99,6 +100,7 @@ return {
 	},
 
 	Foam = { --@ A line of foam laid round whatever stands in the water (banks, rocks, trunks), swelling along its length
+		Enabled = false, --@ Off (Jae): the lakes' layered surface (`Forest Arena.Main.WaterSurface`) makes the foam now, from pale glass over a glowing layer; true lays these animated lines again
 		Reach = 110, --@ Studs from the player within which foam is laid
 		Slack = 15, --@ Studs past `Reach` before a line is taken away, so one at the edge doesn't flicker
 		Least = 0.4, --@ Share of `Reach` and `MaxBeams` kept at the lowest detail

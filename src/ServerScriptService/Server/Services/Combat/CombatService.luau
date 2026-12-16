@@ -344,7 +344,7 @@ function CombatService:LandHit(attacker: Model, victim: Model, profile, weaponId
 	Jloader.GetService("GetUpService"):Break(victim)
 
 	self:BroadcastHit(attacker, victim, weaponId, comboIndex, except, contact)
-	self.Provoked:Fire(attacker, victim, damage)
+	self.Provoked:Fire(attacker, victim, damage, contact)
 
 	return true
 end

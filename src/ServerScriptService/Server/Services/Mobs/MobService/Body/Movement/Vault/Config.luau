@@ -7,4 +7,9 @@ return {
 	Inset = 0.25, --@ Studs past the face the first downward ray lands
 	Edge = 0.15, --@ The arc's height is solved no closer than this share of the flight to lift-off or touchdown
 	MinAirtime = 0.25, --@ Fewest seconds in the air
+	Refuse = { --@ What no mob hops, however low: it paths round these instead (Jae: not over bushes and trees)
+		Tags = { "WindFoliage", "WindTree" }, --@ CollectionService tags on the part: bushes, flowers, leaves
+		Names = { "Trunk" }, --@ Part names: every tree's solid parts in the Forest are `Trunk` (branches and roots too)
+		Attribute = "NoVault", --@ Set true on any part, model or folder in a map to mark it and everything under it
+	},
 }

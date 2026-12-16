@@ -15,6 +15,7 @@ return {
 	Enter = function(mob, data)
 		local search = mob.Blackboard.Search
 
+		data.Search = search
 		data.Goal = search and search.Position
 		data.Arrived = false
 		data.MovedAt = nil
@@ -23,7 +24,16 @@ return {
 
 	Update = function(mob, data)
 		local search = mob.Blackboard.Search
-		if not search or not data.Goal then return end
+		if not search then return end
+
+		if search ~= data.Search then
+			data.Search = search
+			data.Goal = search.Position
+			data.Arrived = false
+			data.MovedAt = nil
+		end
+
+		if not data.Goal then return end
 
 		local now = os.clock()
 		if data.MovedAt and now - data.MovedAt < REFRESH then return end
@@ -32,10 +42,10 @@ return {
 
 		if mob:DistanceTo(data.Goal) <= mob.Body.Radius + mob:Setting("home_radius") then
 			data.Arrived = true
-			data.Goal = around(search.Position, mob.Config.search.radius)
+			data.Goal = around(search.Position, search.Radius or mob.Config.search.radius)
 		end
 
-		mob:MoveTo(Path.Steer(mob, data.Goal) or data.Goal, if data.Arrived then "walk_speed" else "run_speed")
+		mob:MoveTo(Path.Steer(mob, data.Goal) or data.Goal, if data.Arrived then "walk_speed" else search.Speed or "run_speed")
 	end,
 
 	Done = function(mob)

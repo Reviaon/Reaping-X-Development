@@ -17,6 +17,24 @@ local function down(from: Vector3, depth: number, params: RaycastParams): Raycas
 	return workspace:Raycast(from, Vector3.yAxis * -depth, params)
 end
 
+function Scan.Refused(part: Instance): boolean
+	local refuse = Config.Refuse
+
+	for _, tag in refuse.Tags do
+		if part:HasTag(tag) then return true end
+	end
+
+	if table.find(refuse.Names, part.Name) then return true end
+
+	local marked: Instance? = part
+	while marked and marked ~= workspace do
+		if marked:GetAttribute(refuse.Attribute) == true then return true end
+		marked = marked.Parent
+	end
+
+	return false
+end
+
 function Scan.Limits(mob, vault)
 	local body = mob.Body
 	local height = vault.height or body.Height
@@ -37,7 +55,7 @@ function Scan.Ahead(mob, heading: Vector3, reach: number, vault): Plan?
 	local base = Vector3.new(root.X, feet, root.Z)
 
 	local low = workspace:Spherecast(base + Vector3.yAxis * (step + radius), radius, heading * reach, params)
-	if not low or low.Normal.Y >= Config.Walkable then return nil end
+	if not low or low.Normal.Y >= Config.Walkable or Scan.Refused(low.Instance) then return nil end
 
 	local face = (low.Position - base):Dot(heading)
 	local ceiling = feet + height + vault.clearance
@@ -58,7 +76,7 @@ function Scan.Ahead(mob, heading: Vector3, reach: number, vault): Plan?
 		if not hit then return nil end
 
 		if hit.Position.Y > feet + step then
-			if hit.Position.Y > feet + height then return nil end
+			if hit.Position.Y > feet + height or Scan.Refused(hit.Instance) then return nil end
 			top = math.max(top, hit.Position.Y)
 		elseif top > -math.huge then
 			far = distance
@@ -84,7 +102,7 @@ function Scan.Ahead(mob, heading: Vector3, reach: number, vault): Plan?
 	if landing >= open then return nil end
 
 	local spot = down(base + heading * landing + Vector3.yAxis * (ceiling - feet), depth, params)
-	if not spot then return nil end
+	if not spot or (spot.Position.Y > feet + step and Scan.Refused(spot.Instance)) then return nil end
 	if not ledge and spot.Position.Y > feet + step and spot.Position.Y > farY + step then return nil end
 
 	return {
