@@ -14,6 +14,8 @@ export type Path = {
 	Ease: number,
 	Settle: number,
 	Lift: number,
+	Emerge: number,
+	Vanish: number,
 }
 
 export type Wash = {
@@ -118,6 +120,7 @@ export type Config = {
 	Cable: Cable,
 	Body: BodySettings,
 	Sound: { RollOff: number, Near: number, Fade: number },
+	Breach: BreachSettings,
 	Detail: number,
 	Slow: number,
 }
@@ -134,6 +137,25 @@ export type Rig = {
 	Volume: number,
 	Turn: CFrame,
 	Stow: CFrame,
+}
+
+export type Shades = {
+	Parts: { BasePart },
+	Decals: { Decal },
+}
+
+export type Veil = {
+	Rig: Shades,
+	Body: Shades?,
+	Span: number,
+	Near: boolean?,
+	Clipped: boolean,
+}
+
+export type BreachSettings = {
+	Soft: number,
+	Lead: number,
+	Strength: number,
 }
 
 export type Lifted = {

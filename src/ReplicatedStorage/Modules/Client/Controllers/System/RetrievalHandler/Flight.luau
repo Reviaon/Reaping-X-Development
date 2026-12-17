@@ -38,6 +38,11 @@ local function smooth(value: number): number
 	return x * x * (3 - 2 * x)
 end
 
+local function ease(progress: number, start: number, finish: number): number
+	local p = math.clamp(progress, 0, 1)
+	return (start + finish - 2) * p * p * p + (3 - 2 * start - finish) * p * p + start * p
+end
+
 local function gustsOf(plan: Plan): { Gust }
 	local hold = Config.Hold
 	local random = Random.new(plan.Seed + 1)
@@ -96,12 +101,12 @@ local function route(plan: Plan, now: number): Vector3
 
 	if now <= plan.Arrive then
 		local progress = math.clamp((now - plan.Start) / math.max(plan.Arrive - plan.Start, 1e-3), 0, 1)
-		return bezier(plan.Spawn, curve.InOne, curve.InTwo, plan.Hover, 1 - (1 - progress) ^ 2)
+		return bezier(plan.Spawn, curve.InOne, curve.InTwo, plan.Hover, ease(progress, Config.Path.Emerge, 0))
 	end
 
 	if now >= plan.Leave then
 		local progress = math.clamp((now - plan.Leave) / math.max(plan.Gone - plan.Leave, 1e-3), 0, 1)
-		return bezier(plan.Hover, curve.OutOne, curve.OutTwo, plan.Exit, progress * progress)
+		return bezier(plan.Hover, curve.OutOne, curve.OutTwo, plan.Exit, ease(progress, 0, Config.Path.Vanish))
 	end
 
 	return plan.Hover

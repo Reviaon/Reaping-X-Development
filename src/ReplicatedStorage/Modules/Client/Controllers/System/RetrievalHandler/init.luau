@@ -5,6 +5,7 @@
 	- **Flight** (`Flight`): never straight: a seeded sweep to one side on the way in, crabbing into the hover; a lift-off before it curves away; the nose following where it goes; a hover that is never still: gusts push it off and it pulls back with a little overshoot, leaning into every correction, while the airframe rocks under the rotor; light turbulence throughout; and a lean from its own acceleration
 	- **Stretcher** (`Stretcher`): lowered and raised on the cable, trailing a little as the helicopter shifts
 	- **The body** (`Body`): when the server marks the corpse `CorpseGrabbed`, each client copies it, hides the original, lifts the copy onto the stretcher exactly as it lay (its ragdoll pose held) and carries it up; the server removes the real body
+	- **Through the border** (`Breach`): it comes out of the arena's border and leaves back through it; only what is inside is drawn, so it emerges part by part, and the border's cells glow softly where it comes through
 	- **Rotor wash** (`Wash`): low over the body it posts a gust (`GlobalFunctions.Gusts`) that pushes grass, bushes and leaves outward under it, and (`Downwash`) stands Jae's `HeliHoverSurface` on the surface under it, tinted that surface's colour, with ripples over water; only on clients whose camera is near
 	- **Rumble** (`Rumble`): a subtle, churning camera shake for anyone near the nearest helicopter
 	- **Far away** (`Detail`): flights past it update only every `Slow` seconds
@@ -18,6 +19,7 @@ local RetrievalHandler = Jloader.CreateHandler({ Name = script.Name })
 local RetrievalLibrary = require("@game/ReplicatedStorage/Libraries/CharacterLibrary/RetrievalLibrary")
 
 local Body = require("@self/Body")
+local Breach = require("@self/Breach")
 local Config = require("@self/Config")
 local Flight = require("@self/Flight")
 local Rig = require("@self/Rig")
@@ -29,6 +31,7 @@ local Wash = require("@self/Wash")
 type Flying = {
 	Plan: RetrievalLibrary.Plan,
 	Rig: Types.Rig,
+	Veil: Types.Veil,
 	Reach: number,
 	Lifted: Types.Lifted?,
 	UpdatedAt: number,
@@ -65,7 +68,7 @@ local function start(plan: RetrievalLibrary.Plan)
 	local rig = Rig.Spawn()
 	if not rig then return end
 
-	flights[plan.Id] = { Plan = plan, Rig = rig, Reach = Stretcher.Reach(plan, rig.Stow), Lifted = nil, UpdatedAt = -math.huge }
+	flights[plan.Id] = { Plan = plan, Rig = rig, Veil = Breach.Make(rig), Reach = Stretcher.Reach(plan, rig.Stow), Lifted = nil, UpdatedAt = -math.huge }
 
 	if rig.Sound then
 		rig.Sound.Volume = 0
@@ -123,6 +126,7 @@ local function update(flying: Flying, now: number, eye: Vector3?)
 	rig.Cable.Enabled = out > Config.Cable.Shown
 
 	body(flying, now, stretcher)
+	Breach.Step(flying.Veil, rig.Root.Position, now, flying.Lifted)
 	sound(flying, now)
 	Wash.Step(plan.Id, rig.Root.Position, plan.Ground.Y, eye)
 end

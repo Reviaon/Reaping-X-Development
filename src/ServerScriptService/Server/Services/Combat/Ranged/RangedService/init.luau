@@ -16,6 +16,7 @@ local CombatConfig = require("@game/ReplicatedStorage/Modules/Client/Controllers
 local CorpseLibrary = require("@game/ReplicatedStorage/Libraries/CharacterLibrary/CorpseLibrary")
 local Spend = require("@self/Spend")
 local Pin = require("@self/Pin")
+local Ricochet = require("@self/Ricochet")
 
 RangedService.Settings = {
 	OriginTolerance = 8,
@@ -43,6 +44,13 @@ RangedService.Settings = {
 		Steep = 0.6, --@ Most upward share of a surface's normal that still counts as a wall; floors and ceilings don't pin
 		Gap = 0.05, --@ Studs between the torso's back and the wall; it is stood upright facing out along the wall's normal. Touching (0.1 into it) the limbs ground against the wall and jittered about 0.1 studs a frame; with this gap they settle to about 0.01
 		Hold = 1.5, --@ Seconds a living victim hangs there before falling; a dead one stays until the weapon falls or is picked up
+	},
+	Ricochet = { --@ A thrown weapon reaching the arena's border is turned back at the thrower's nearest threat (`Ricochet`)
+		Enabled = true,
+		Range = 250, --@ Studs from the thrower a threat is looked for; with nobody, it glances off the shell
+		Inset = 0.5, --@ Studs inside the shell the ricochet starts
+		Step = 1 / 30, --@ Seconds per step when following the throw to the border
+		Lead = 1, --@ Share of the target's movement aimed ahead of
 	},
 }
 
@@ -228,7 +236,23 @@ function RangedService:HandleShot(player: Player, weaponId, origin, direction, c
 	self.Shot:FireExcept(player, character, weaponId, origin, shot.Direction, shot.FiredAt, shot.Id, shot.Tier)
 	self.Fired:Fire(character, origin, shot.Direction)
 
-	if drop then
+	if not drop then return end
+
+	local ricochet = settings.Ricochet
+	local crossing, crossedAt = nil, nil
+
+	if ricochet.Enabled and shot.Thrown then
+		crossing, crossedAt = Ricochet.Find(shot, ricochet)
+	end
+
+	if shot.Thrown and GlobalFunctions.DebugService.IsEnabled() then
+		warn(if crossing then `[Ricochet] {shot.Weapon} reaches the border at {crossing.Position} after {crossedAt} s` else `[Ricochet] {shot.Weapon} never reaches the border`)
+	end
+
+	if crossing and crossedAt then
+		shot.Drop = drop
+		Ricochet.Schedule(self, shot, drop, crossing, crossedAt, ricochet)
+	else
 		getLandingService():Track(shot, drop)
 	end
 end
@@ -367,9 +391,17 @@ function RangedService:HandleHit(player: Player, localId, victim, hitPosition, f
 	local offBody = nearestPast(victim, landed - settings.RewindWindow, landed + settings.EarlyReportLeniency, hitPosition)
 	if offBody > settings.VictimTolerance then return refuse(string.format("%.1f studs from %s", offBody, victim.Name)) end
 	if not pathClear(shot, flightTime, victim) then return refuse("path blocked by the world") end
+	if GlobalFunctions.ProjectileService.Border(shot, 0, flightTime) then return refuse("path crosses the arena's border") end
 
+	if self:Strike(shot, character, victim, hitPosition, flightTime, limbName) then return end
+
+	return refuse(`CombatService refused the hit on {victim.Name} (no profile, immune, guarding or dodging)`)
+end
+
+function RangedService:Strike(shot, character: Model, victim: Model, hitPosition: Vector3, flightTime: number, limbName: unknown): boolean
+	local settings = self.Settings
 	local profile = GlobalFunctions.ServerController:GetProfile(victim)
-	if not profile then return refuse(`{victim.Name} has no profile`) end
+	if not profile then return false end
 
 	shot.Consumed = true
 
@@ -393,7 +425,7 @@ function RangedService:HandleHit(player: Player, localId, victim, hitPosition, f
 		Multiplier = if head then settings.HeadMultiplier else nil,
 	})
 
-	if not accepted then return refuse(`CombatService refused the hit on {victim.Name} (immune, guarding or dodging)`) end
+	if not accepted then return false end
 
 	if shot.Id then
 		getLandingService():Lodge(shot, victim)
@@ -410,6 +442,8 @@ function RangedService:HandleHit(player: Player, localId, victim, hitPosition, f
 	if limb and alive and humanoid.Health <= 0 and typeof(carry) == "number" then
 		self:CarryLimb(victim, limb, velocity, carry)
 	end
+
+	return true
 end
 
 function RangedService:Impale(shot, victim: Model, velocity: Vector3, impale)

@@ -29,7 +29,11 @@ function Flight.Find(shot: Types.Shot): (RaycastResult?, number, Vector3?)
 	local t = 0
 
 	while t < Config.MaxFlight and ProjectileService.PathAt(shot, t).Y > floor do
-		local result, at = ProjectileService.Cast(shot, t, t + Config.Step, params)
+		local crossing, crossed = ProjectileService.Border(shot, t, t + Config.Step)
+		local result, at = ProjectileService.Cast(shot, t, crossed, params)
+
+		if crossing and not result then return nil, crossed end
+
 		local entry, entered = ProjectileService.Entry(shot, t, at)
 
 		if entry then return nil, entered, entry.Position end

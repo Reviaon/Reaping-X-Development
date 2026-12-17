@@ -17,17 +17,26 @@ return {
 	},
 
 	Route = { --@ Where it comes from and goes, and how fast
-		Approach = 520, --@ Studs out along the ground it appears
-		Cruise = 150, --@ Studs above the hover it appears and flies in at
+		Shell = { --@ It comes out of the arena's border and leaves back through it (Jae: the arena is an illusion); from the side of the border nearest the body
+			Spread = 55, --@ Degrees either side of straight out from the arena's middle through the body that it comes in from, and leaves toward (each picked on its own)
+			Middle = 50, --@ Studs from the arena's middle within which a body has no nearest side, so any direction is picked
+			Rise = 0.29, --@ Studs it comes through the border above the hover per stud of ground between them
+			Least = 90, --@ Fewest studs above the hover it comes through
+			Most = 320, --@ Most
+			Beyond = 45, --@ Studs outside the border it starts and finishes, so it is seen passing all the way through
+		},
+		Approach = 520, --@ Without a border: studs out along the ground it appears
+		Cruise = 150, --@ Without a border: studs above the hover it appears and flies in at
 		Speed = 55, --@ Studs a second it cruises at
+		Longest = 24, --@ Most seconds of straight cruising in or out; from far across a big arena it flies faster to keep to it
 		Ease = 1.35, --@ How much longer than straight cruising the eased flight in or out takes
 		Settle = 2.5, --@ Seconds it steadies over the body before lowering
 		LowerSpeed = 9, --@ Studs a second the stretcher goes down
 		Grab = 1.6, --@ Seconds the stretcher waits on the ground while the body is loaded
 		RaiseSpeed = 11, --@ Studs a second it comes back up
 		Stow = 1.2, --@ Seconds before it leaves once the stretcher is in
-		Leave = 900, --@ Studs out along the ground it flies before it is gone
-		Climb = 260, --@ Studs it climbs on the way out
+		Leave = 900, --@ Without a border: studs out along the ground it flies before it is gone
+		Climb = 260, --@ Without a border: studs it climbs on the way out
 	},
 
 	Grace = 0.5, --@ Seconds after the grab before the server's body goes, so every client has copied it first

@@ -107,4 +107,24 @@ function Roll.Pick(player: Player, case: PickupTypes.Case): Choice?
 	return nil
 end
 
+function Roll.Fixed(player: Player, case: PickupTypes.Case, kind: string, item: string, given: Types.Details): Choice?
+	local made: Types.Details = table.clone(given)
+
+	for _, content in case.Contents do
+		if content.Kind ~= kind or (content.Item ~= nil and content.Item ~= item) then continue end
+
+		for name, value in details(content) do
+			if made[name] == nil then
+				made[name] = value
+			end
+		end
+
+		break
+	end
+
+	if not allowed(player, kind, item, made) then return nil end
+
+	return { Kind = kind, Item = item, Details = made }
+end
+
 return Roll

@@ -197,6 +197,10 @@ export type Cover = {
 	Open: number?,
 }
 
+export type Border = {
+	Radius: number,
+}
+
 export type Population = {
 	Near: number,
 	Most: number,
@@ -214,6 +218,7 @@ export type Arena = Layer & {
 	Weather: Schedule?,
 	Habitat: Habitat?,
 	Mobs: Timed<{ [string]: Population }>?,
+	Border: Border?,
 }
 
 export type Strikes = {

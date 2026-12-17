@@ -1057,10 +1057,13 @@
       },
       "Maps": {
         "$className": "Folder",
+        "$keepUnknowns": true,
         "Arenas": {
           "$className": "Folder",
+          "$keepUnknowns": true,
           "Abandoned City Arena": {
             "$className": "Folder",
+            "$keepUnknowns": true,
             "Rig": {
               "$className": "Model",
               "Animate": {

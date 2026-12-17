@@ -28,6 +28,8 @@ return {
 		Ease = 0.15, --@ Share of the approach still ahead at the last bend, so it comes into the hover from a slight angle
 		Settle = 0.55, --@ Share of the drop it still has at that bend; it sinks the rest of the way into the hover
 		Lift = 0.3, --@ Share of the climb out it rises almost straight up before pulling away
+		Emerge = 0.5, --@ Share of its average speed it is doing as it comes out of the border; it picks up speed, then slows into the hover
+		Vanish = 0.6, --@ The same as it goes back through on the way out, after lifting off from a standstill
 	},
 
 	Wobble = { --@ Hovering is never perfect: it drifts and corrects, steadying itself while the stretcher is down
@@ -113,6 +115,12 @@ return {
 	},
 
 	Sound = { RollOff = 700, Near = 40, Fade = 2.5 }, --@ The idle loop's reach (it was authored at 10,000 studs), where it is full, and its fade in and out
+
+	Breach = { --@ It comes out of the arena's border and goes back through it (Jae: the arena is an illusion): only what is inside the border is drawn, so it is seen emerging part by part, and the border's cells glow softly where it comes through (`BorderHandler` `Breach`)
+		Soft = 6, --@ Studs across the border over which a part fades in or out
+		Lead = 0.6, --@ Share of its own half-length from the border at which it pulses the cells, so the glow is already swelling as the nose comes through
+		Strength = 0.6, --@ How strongly it pulses them; a strike is 1
+	},
 
 	Detail = 500, --@ Studs from the camera past which a flight is only updated every `Slow` seconds
 	Slow = 0.2,

@@ -31,5 +31,9 @@ return {
 	Case = {
 		Library = { "Libraries", "CaseLibrary" }, --@ Under ReplicatedStorage: one module per case, saying what can come out of it
 		Models = { "Storage", "Models", "Cases" }, --@ Under ReplicatedStorage: the model each case lies as
+		Holds = { --@ Details that fix what a case gives instead of rolling it; its other details go with it (a weapon's `Tier`)
+			Kind = "HoldsKind",
+			Item = "HoldsItem",
+		},
 	},
 } :: Types.Config

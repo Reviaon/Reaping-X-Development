@@ -3,7 +3,8 @@
 	- **When:** `Config.Delay` seconds after a tribute dies (`TributeService.Died`)
 	- **Whether** (`Sky`): only a body with open sky straight above it (`Sky.Shaft`); grass, bushes and water don't count as cover, so a body in a lake is collected (Jae), and one under a canopy, overhang or roof is left (`CorpseIrretrievable`)
 	- **How high:** at least `Sky.Hover` above the body and `Sky.Clearance` over anything under its rotor; a body deeper than `Sky.MaxCable` below that is left too
-	- **The flight** (`Route`): one plan of server times and points sent to every client (`Dispatch`), who fly the helicopter themselves (`RetrievalHandler`); nothing moves on the server
+	- **Where from** (`Route`): out of the arena's border and back through it (Jae: the arena is an illusion), from the side nearest the body; flying faster across a big arena so neither leg takes more than `Longest`
+	- **The flight**: one plan of server times and points sent to every client (`Dispatch`), who fly the helicopter themselves (`RetrievalHandler`); nothing moves on the server
 	- **The body** (`Pickup`): marked `CorpseRetrieving` when it is sent, so mobs stop eating it; at the grab it is marked `CorpseGrabbed` (every client copies it onto its stretcher) and removed `Grace` seconds later, or the player respawns if it is still their body
 ]]
 local Jloader = require("@game/ReplicatedStorage/JLoader")

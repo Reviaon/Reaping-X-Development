@@ -43,6 +43,20 @@ KonsoleService.Settings = {
 
 	--@ Studs in front of the caller a pickup lands.
 	PickupDistance = 5,
+
+	--@ The case `spawn <weapon>` drops, holding that weapon.
+	WeaponCase = "Weapon",
+
+	--@ `bordertest`: a shell this many studs round, with the caller `Inside` studs from its wall, facing it.
+	BorderTest = {
+		Radius = 40,
+		Inside = 12,
+		Target = "Dummy", --@ NPC put inside for thrown weapons to ricochet at
+		Weapon = "Spear", --@ Given to throw at the shell
+		Shrink = 15, --@ Radius `bordertest shrink` closes to
+		Seconds = 8, --@ How long it takes
+		Pulses = 5, --@ How many `bordertest pulse` plays
+	},
 }
 
 local function weaponNames()
@@ -533,6 +547,16 @@ end
 local function dropOnGround(context, root, kind, item, tier, count)
 	local PickupService = Jloader.GetService("PickupService")
 	local details = if tier then { [WeaponTiers.Attribute] = tier } else nil
+	local label = if kind == "Case" then item .. " Case" else ("%s %s"):format(tier or "random-tier", item)
+
+	if kind == "Weapon" then
+		local holds = PickupService.Config.Case.Holds
+		details = details or {}
+		details[holds.Kind] = kind
+		details[holds.Item] = item
+		label = ("%s Case holding a %s"):format(KonsoleService.Settings.WeaponCase, label)
+		kind, item = "Case", KonsoleService.Settings.WeaponCase
+	end
 	local ahead = root.Position + root.CFrame.LookVector * KonsoleService.Settings.PickupDistance
 	local dropped = 0
 
@@ -547,8 +571,6 @@ local function dropOnGround(context, root, kind, item, tier, count)
 	if dropped == 0 then
 		return context.err("no-ground", "nothing there for it to lie on")
 	end
-
-	local label = if kind == "Case" then item .. " Case" else (tier or WeaponTiers.Default) .. " " .. item
 
 	return context.reply(("%d %s on the ground in front of you"):format(dropped, label))
 end
@@ -872,6 +894,148 @@ function Implementations.timeServer(context)
 
 	return context.reply(("%s, %.1f h (%s)"):format(
 		EnvironmentService:Time() or "?", EnvironmentService:Hour() or -1, EnvironmentService:Arena() or "no arena"))
+end
+
+function Implementations.borderServer(context)
+	local BorderService = Jloader.GetService("BorderService")
+	local tokens = argumentsOf(context)
+	local word = tokens[1] and string.lower(tokens[1])
+
+	if word == "off" then
+		BorderService:Lower()
+		return context.reply("the border is down")
+	end
+
+	if word == "shrink" then
+		local radius, seconds = tonumber(tokens[2]), tonumber(tokens[3]) or 30
+		if not radius then return context.err("bad-argument", "border shrink <radius> [seconds]") end
+		if not BorderService:Shrink(radius, seconds) then return context.err("no-border", "there's no border to shrink") end
+
+		return context.reply(("closing to %d studs over %d s"):format(radius, seconds))
+	end
+
+	if word == "here" or word == "raise" then
+		local character = context.entity.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local radius = tonumber(tokens[2]) or 60
+		local centre = if word == "raise" then (BorderService:At()) else nil
+
+		centre = centre or (root and root.Position)
+		if not centre then return context.err("no-character", "you need a body to raise it round") end
+
+		BorderService:Raise(centre, radius)
+		return context.reply(("raised, %d studs round (%.0f, %.0f, %.0f)"):format(radius, centre.X, centre.Y, centre.Z))
+	end
+
+	local centre, radius = BorderService:At()
+	if not centre or not radius then return context.reply("no border") end
+
+	local character = context.entity.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local gap = root and BorderService:Gap(root.Position)
+
+	return context.reply(("%.0f studs round (%.0f, %.0f, %.0f)%s"):format(radius, centre.X, centre.Y, centre.Z,
+		if gap then (", you're %.0f studs inside"):format(gap) else ""))
+end
+
+local BORDER_TEST_ATTRIBUTE = "BorderTest"
+
+local function borderTestClear()
+	local living = livingFolder()
+	if not living then return end
+
+	for _, model in living:GetChildren() do
+		if model:GetAttribute(BORDER_TEST_ATTRIBUTE) then
+			model:Destroy()
+		end
+	end
+end
+
+local function borderTestTarget(centre: Vector3, beside: Vector3)
+	local living = livingFolder()
+	local template = NPCs:FindFirstChild(KonsoleService.Settings.BorderTest.Target)
+	if not living or not template then return end
+
+	local clone = template:Clone()
+
+	for _, part in clone:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Anchored = false
+		end
+	end
+
+	clone:PivotTo(CFrame.lookAt(beside, Vector3.new(centre.X, beside.Y, centre.Z)))
+	clone:SetAttribute(SPAWNED_ATTRIBUTE, true)
+	clone:SetAttribute(BORDER_TEST_ATTRIBUTE, true)
+	clone.Parent = living
+end
+
+function Implementations.borderTestServer(context)
+	local BorderService = Jloader.GetService("BorderService")
+	local settings = KonsoleService.Settings.BorderTest
+	local tokens = argumentsOf(context)
+	local word = tokens[1] and string.lower(tokens[1]) or "setup"
+	local player = context.entity
+	local character = player and player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+
+	if word == "off" then
+		BorderService:Lower()
+		borderTestClear()
+		return context.reply("border test cleared")
+	end
+
+	if word == "shrink" then
+		local seconds = tonumber(tokens[2]) or settings.Seconds
+		if not BorderService:Shrink(settings.Shrink, seconds) then return context.err("no-border", "run 'bordertest' first") end
+
+		return context.reply(("closing to %d studs over %d s; stand still and let it reach you"):format(settings.Shrink, seconds))
+	end
+
+	if word == "pulse" then
+		local centre, radius = BorderService:At()
+		if not centre or not radius or not root then return context.err("no-border", "run 'bordertest' first") end
+
+		local count = math.clamp(tonumber(tokens[2]) or settings.Pulses, 1, 20)
+		local outward = (root.Position - centre).Unit
+		local across = Vector3.yAxis:Cross(outward)
+		across = if across.Magnitude > 1e-3 then across.Unit else Vector3.xAxis
+
+		task.spawn(function()
+			for index = 1, count do
+				local spread = across * ((index - 1) % 3 - 1) * 10 + Vector3.yAxis * (((index - 1) // 3) % 2) * 6
+				local point = centre + ((root.Position + spread) - centre).Unit * radius
+				BorderService.Pulse:FireAll(point, "Body", 1)
+				task.wait(0.4)
+			end
+		end)
+
+		return context.reply(("%d pulses on the shell in front of you"):format(count))
+	end
+
+	if not root then return context.err("no-character", "you need a body to test round") end
+
+	local radius = tonumber(tokens[2]) or tonumber(tokens[1]) or settings.Radius
+	local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	look = if look.Magnitude > 1e-3 then look.Unit else Vector3.zAxis
+
+	local centre = root.Position - look * (radius - settings.Inside)
+	local right = look:Cross(Vector3.yAxis)
+
+	borderTestClear()
+	BorderService:Raise(centre, radius)
+	borderTestTarget(centre, root.Position - look * 6 + right * 10)
+
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	local carried = character:FindFirstChild(settings.Weapon) or (backpack and backpack:FindFirstChild(settings.Weapon))
+
+	if backpack and not carried then
+		local tool = buildWeaponTool(settings.Weapon)
+		if tool then tool.Parent = backpack end
+	end
+
+	return context.reply(("shell %d studs round, %d studs ahead of you. Walk into it to be knocked back; throw the %s at it (hold RMB, click LMB) to ricochet it at the %s; 'bordertest pulse', 'bordertest shrink', 'bordertest off'"):format(
+		radius, settings.Inside, settings.Weapon, settings.Target))
 end
 
 function Implementations.tributesServer(context)
@@ -1544,6 +1708,53 @@ function KonsoleService:Init()
 				type = "string",
 				required = false,
 				suggestions = { "day", "night", "6", "12", "19", "0" },
+			},
+		},
+	})
+
+	Konsole.define({
+		name = "border",
+		rank = settings.CommandRank,
+		aliases = { "shell", "zone" },
+		description = "The arena's border: with nothing, where it is; 'here <radius>' raises one round you; 'raise <radius>' resizes it where it is; 'shrink <radius> [seconds]' closes it; 'off' takes it down.",
+		server = "borderServer",
+		args = {
+			{
+				name = "action",
+				type = "string",
+				required = false,
+				suggestions = { "here", "raise", "shrink", "off" },
+			},
+			{
+				name = "radius",
+				type = "string",
+				required = false,
+			},
+			{
+				name = "seconds",
+				type = "string",
+				required = false,
+			},
+		},
+	})
+
+	Konsole.define({
+		name = "bordertest",
+		rank = settings.CommandRank,
+		aliases = { "testborder", "shelltest" },
+		description = "Sets up a border test: a shell just ahead of you, a Dummy inside to ricochet throws at, and a spear. 'pulse [count]' plays pulses in front of you; 'shrink [seconds]' closes it on you; 'off' clears it all.",
+		server = "borderTestServer",
+		args = {
+			{
+				name = "action",
+				type = "string",
+				required = false,
+				suggestions = { "pulse", "shrink", "off" },
+			},
+			{
+				name = "amount",
+				type = "string",
+				required = false,
 			},
 		},
 	})

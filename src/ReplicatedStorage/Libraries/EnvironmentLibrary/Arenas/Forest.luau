@@ -78,4 +78,7 @@ return {
 		Interval = 240, --@ Seconds between rolls
 		Chance = 0.25, --@ Share of rolls that bring weather; the rest stay clear
 	},
+	Border = { --@ The shell round the arena (`BorderService`)
+		Radius = 2100, --@ Studs from the start platforms' middle; the clock zones reach 2,076, and 99.5% of the map's parts are within 1,856
+	},
 }

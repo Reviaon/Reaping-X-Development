@@ -803,10 +803,11 @@ return Medicine
   - **Weapon:** any rigged weapon, tier rolled by `WeaponTiers.Tiers` weights (Wooden 70, Stone 25, Diamond 5).
   - **What the player can't take is rolled again:** each roll is checked against the kind's `PickupLibrary` rule (a weapon and tier already carried), and anything refused is dropped from the draw. If nothing is left, the case stays on the ground.
   - **Measured** (400 rolls each): General 196 / 151 / 53; Weapon tiers near 70/25/5, never the Wooden Bow the player already carried.
+  - **A fixed case** gives one set thing instead of rolling: details `HoldsKind` and `HoldsItem` (`Config.Case.Holds`), plus that thing's own details such as `Tier`. Missing details are rolled the way the case's matching content would roll them, and the usual rule still applies (a weapon and tier already carried leaves the case on the ground). `spawn <weapon>` uses it; a `PickupSpot` can too (`Kind = Case`, `Item = Weapon`, `HoldsKind = Weapon`, `HoldsItem = Sword`).
   - **To try one:** `spawn general` or `spawn weapon` (Jae's preference over `pickup Case ...`), or a `PickupSpot` with `Kind = Case`, `Item = General`.
 - **`spawn` drops things on the ground too** (Konsole, `spawnNpcServer`):
   - `spawn <case>` drops a case: `spawn general`, `spawn weapon`, `spawn weapon case`.
-  - `spawn <weapon> [tier] [count]` drops weapon pickups: `spawn sword stone 2`, `spawn bow diamond`.
+  - `spawn <weapon> [tier] [count]` drops a **Weapon Case holding that weapon** (Jae): `spawn sword stone 2`, `spawn bow diamond`. Without a tier, the tier is rolled by the Weapon Case's weights. The case setting is `KonsoleService.Settings.WeaponCase`.
   - Anything else is an NPC, as before: `spawn`, `spawn dummy`, `spawn dummy sword 3` (an NPC holding a weapon).
   - Names match by prefix across cases, weapons and NPCs; `spawn s` answers "could be Scythe, Spear, Staff, Sword". A trailing `case` forces a case.
   - `pickup <kind> <item>` still drops any pickup kind (placeables, arrows).
@@ -1193,7 +1194,14 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
 - **Retrieval helicopter** (server `World/RetrievalService`, client `System/RetrievalHandler`, plan type `CharacterLibrary/RetrievalLibrary`, model `ReplicatedStorage.Storage.Models.RetrievalHelicopter`, place-only): `Delay` (6 s) after a tribute dies, a helicopter comes for the body, lowers its stretcher, lifts the body aboard and flies off out of the arena.
   - **Whether** (`Sky`, Jae: open sky, water too): a spherecast of `Shaft` (2.5 studs) straight up from the body must find no cover within `Height` (400). Grass, bushes and flowers (`WindGrass`, `WindFoliage`), `Water` and near-invisible parts don't count, so a body in a lake is collected. One under a canopy, overhang or roof is marked `CorpseIrretrievable` and left.
   - **How high:** its skids hover at least `Hover` (30; lowered from 42 so its wash reaches the foliage, Jae) above the body and `Clearance` (14) over anything within `Rotor` (16 studs) under it, by a spherecast down. Deeper than `MaxCable` (150) and the body is left.
-  - **One plan per flight** (`Route`, `Dispatch`): the server sends points (`Spawn` 520 studs out and 150 above the hover on a random heading, `Hover`, `Ground`, `Exit` 900 on and 260 up) and server times for every phase: in, `Settle` (2.5 s), lower at `LowerSpeed` (9 studs/s), `Grab` (1.6 s), raise at `RaiseSpeed` (11), `Stow` (1.2), out. Every client flies it from `workspace:GetServerTimeNow()`, so all screens agree and nothing moves on the server.
+  - **Out of the border and back through it** (`Route.Shell`, Jae: "the arena is an illusion"): it comes from the side of the arena's border nearest the body, within `Spread` (55°) of straight out from the arena's middle through the body (any side within `Middle`, 50 studs, of the middle), and leaves toward its own pick on the same rule.
+    - **Where it crosses:** the border's sphere (`Border.At`), at `Rise` (0.29) studs above the hover per stud of ground between them, kept between `Least` (90) and `Most` (320). It starts and finishes `Beyond` (45) studs outside, so it's seen passing all the way through.
+    - **Speed:** neither leg takes more than `Longest` (24 s) of cruising, so it flies faster from far across a big arena (Forest's border is 2,100 studs out). It comes through the border at `Path.Emerge` (0.5) of its average speed, picks up speed and slows into the hover; it lifts off from a standstill and goes back through at `Path.Vanish` (0.6). The old easing hit the border at about 190 studs/s; now 32.
+    - **Only what's inside is drawn** (`RetrievalHandler/Breach`): each part (and the lifted body's) fades through `LocalTransparencyModifier` over `Breach.Soft` (6 studs) across the shell, so it emerges and vanishes part by part. Parts are only worked out while it's within its own size of the shell.
+    - **The cells answer** (Jae: "a subtle visualization on the border's hexagons"): when it comes within `Breach.Lead` (0.6) of its half-length of the shell, it pulses the border (`Border.Pulse`, cause `Breach`, strength 0.6), drawn by `BorderHandler`'s `Breach` style below.
+    - **Without a border** it falls back to the old points: `Approach` 520 out and `Cruise` 150 up, `Leave` 900 on and `Climb` 260 up.
+    - **Measured** (Forest, body 160 studs inside the border): it appeared 34 studs outside, crossed going about 32 studs/s, with 31 of its 33 visible parts drawn 13 studs inside, and a soft patch of cells round the crossing that faded with a faint ring drifting out. The same on the way out.
+  - **One plan per flight** (`Route`, `Dispatch`): the server sends points (`Spawn`, `Hover`, `Ground`, `Exit`) and server times for every phase: in, `Settle` (2.5 s), lower at `LowerSpeed` (9 studs/s), `Grab` (1.6 s), raise at `RaiseSpeed` (11), `Stow` (1.2), out. Every client flies it from `workspace:GetServerTimeNow()`, so all screens agree and nothing moves on the server.
   - **The body** (`Pickup`): marked `CorpseRetrieving` when the flight is sent, so mobs stop eating it (`Feeding.Edible`). When the stretcher is down it is marked `CorpseGrabbed`, and `Grace` (0.5 s) later the server removes it (or respawns the player if it is still their body); `CorpseService` keeps no copy of a grabbed body. Each client copies it on the mark, hides the original, and lifts the copy onto the stretcher over `Body.Load` (0.9 s) exactly as it lay, its ragdoll pose held (Jae), its torso's middle `Body.Lay` (1.1) above the stretcher's, then carries it up.
   - **Flight look** (`Flight`): never a straight line (Jae): it sweeps in on a curve to one side (`Path.In`, 16–30% of the approach, side seeded per flight) and crabs into the hover from a slight angle, decelerating; it leaves by lifting almost straight up first (`Path.Lift`) and curving away to one side (`Path.Out`) as it speeds up. Its nose follows where it is going once moving faster than `Tilt.Turn` (14 studs/s) and holds the hover heading under `Tilt.Still`, swinging round in between. Light turbulence (`Wobble.Bumps` 0.18 studs at `BumpRate` 0.9) runs throughout and the slow drift is `Wobble.Flight` (1.4) while flying. Measured: the approach swung 56 studs off the straight line; a hover that drifts and corrects (`math.noise`, seeded per flight), wandering `Arrive` (3 studs) as it stops, holding `Steady` (0.8) while the stretcher is down, `Loaded` (1.6) after; it leans with its own acceleration (`Tilt`: nose down speeding up, nose up flaring, banked into drift; measured about 5° nose down leaving). The rotors (`Spin`: main 28, tail 80 rad/s) turn from the moment it appears.
   - **Never still over the body** (`Hold`, `Sway`, Jae: the pickup hover looked frozen): seeded gusts every 1.6–3.2 s (`Every`) push it 0.8–1.5 studs (`Push`) off its spot; it is furthest off about 1.6 s later, comes back, swings about a third past (`Overshoot`) and settles, with several overlapping at once. It leans into every correction through `Tilt` (about 7° at most, 2–3° typically), and the airframe rocks a little on its own (`Sway`: 1.2° pitch, 1.8° roll). Each gust is a closed-form curve over server time, so every client sees the same.
@@ -1411,6 +1419,75 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
   - **Keys:** each holder has its own key, and `Overlay(key, nil)` lets go. `Underwater` is the first.
   - **Muffle** (`SoundService:Muffle(key, on, fade)`): an equaliser on every SoundGroup but those in
     `Config.Muffle.Clear` (the `Underwater` group). Sounds on no group aren't muffled.
+
+### Arena border
+
+A spherical shell of glowing hexagon cells round the arena (Jae, 2026-12-16). It keeps everyone inside, stops projectiles and can close in to cull a late game.
+
+- **Who does what:**
+  - **`GlobalFunctions/World/Border`** (shared): the plan, read from Workspace attributes (`Border`, `BorderCentre`, `BorderCentreTo`, `BorderFrom`, `BorderTo`, `BorderStart`, `BorderFinish`). It works out the centre and radius at any server time (`At`), how far a point is inside (`Gap`), where a segment crosses the shell (`Crossing`), and fires a local `Struck` for pulses.
+  - **`World/BorderService`** (server): raises, shrinks and lowers the shell, and enforces it.
+  - **`System/BorderHandler`** (client): draws it.
+- **Raised per arena:** when MapService anchors an arena's map (or reuses it), the shell is centred on the start platforms' middle at the arena's `Border.Radius` (`EnvironmentLibrary/Arenas/<Arena>`). An arena without `Border` has none.
+  - **Forest:** 2100 (the clock zones reach 2,076 studs from the platforms' middle; 99.5% of the map's parts are within 1,856).
+  - **Amphitheater:** 330 (98% of its parts are within 306).
+  - **City:** none until its map is restored (see the 2026-12-16 note in the vault).
+- **Closing it (left for the round system):** `BorderService:Shrink(radius, seconds, centre?)` moves the shell from where it is now to the new radius (and centre) over the seconds. `Raise(centre, radius)` sets it still; `Lower()` takes it down; `At()` and `Gap(point)` read it; `Changed` fires on each. The round system will call `Shrink` phase by phase; nothing does yet.
+- **Solid from inside** (`BorderService/Contact`, Jae): every `Poll` (0.1 s), a player whose root is within `Reach` (3) studs of the shell:
+  - takes `Damage` 10 (`Outside` 20 if wholly outside);
+  - is thrown back toward the centre and ragdolled (Jae), once per `Cooldown` (0.8 s), through `CombatService:ApplyFinisher` with `Launch` as the finisher: `ragdoll` 1.2 s, `speed` 36 back and `lift` 18 up, `spin` 180, and `recovery` 0.4 s of hit immunity after getting up. A body that can't be ragdolled gets `IsStunned` for `Stun` 0.3 s and the old `KnockbackService` push (`Knock`) instead;
+  - pulses the shell for every client at the contact point (`Pulse` remote), and `Touched` fires.
+  - A closing shell keeps throwing anyone it reaches inward and hurting them.
+  - **Measured:** a body put 2 studs inside a 40-stud shell took 10, was ragdolled for 1.2 s and landed 26 studs inward (the old knockback moved it 7.5).
+  - **Not yet:** mobs (Jae: later).
+  - **Later (Jae):** VFX for a victim hitting the shell: it electrocutes and burns them. Then holding someone against the shell (a chokehold at the border, for example) electrocutes and burns them over time. `Touched` (character, point) is the hook for both.
+- **Projectiles** stop at the shell on every machine (`ProjectileService.Border`, checked in the client flight loop and in `LandingService/Flight`), and each client pulses the shell where its copy of the flight reached it.
+  - **Arrows** are lost at the shell: no drop is left.
+  - **Thrown weapons ricochet** (`RangedService/Ricochet`, Jae's nod to the films): when the server registers a throw that reaches the shell before anything solid, it skips the normal landing.
+    - At the moment it reaches the shell, a new leg starts `Inset` (0.5) studs inside, at the throw's own speed, aimed (leading and arcing) at the living character inside the shell nearest the thrower within `Range` (250). With nobody, it glances off like a mirror.
+    - The leg is sent to every client as a shot with no shooter. The server steps it against bodies itself and lands hits through `RangedService:Strike`, credited to the thrower, who can't be hit by their own throw.
+    - The weapon's drop goes with the leg, so it ends up beside whoever it hit or where it lands. The leg stops at the shell too.
+    - A throw that hits someone before the shell isn't turned. Hits reported along a path through the shell are refused.
+    - **Measured:** a spear thrown at a 40-stud shell turned back and hit a Dummy for 18, and dropped beside it, 18.9 studs inside.
+- **Drawing it** (`BorderHandler`; tuning in its `Config`):
+  - **Near the player** (`Reveal`, Jae: the closest cells brightest): cells round the shell's nearest point fade in from `Far` (60) to `Near` (6) studs away. Across the shell they're brightest at the player's nearest point and dim as `(1 − distance / Reach) ^ Falloff` (`Reach` 42, `Falloff` 1.8). **Measured:** outline opacity 0.64 at the nearest cells in a band, a median of 0.10, and 0.02 at the edge.
+  - **At rest** (`Line`, `Idle`; Jae, twice: more transparent, a more obvious idle): at the player's nearest point the outline sits at `Line.Edge` 0.25 and the fill at `Fill` 0.03.
+    - Soft bands of brighter, hotter cells rise up the shell (`Speed` 5 studs/s, every `Spacing` 22 studs, `Width` 4.5), each adding `Idle.Edge` 0.6, `Fill` 0.18 and `Heat` 0.65.
+    - A faint cell-to-cell shimmer (`Shimmer` 0.15) sits under the bands.
+  - **Closing in** (`Film`, Jae: "the cells near the player will look similar to the pulse"): the cells round anyone getting close to the shell glow the way a strike does.
+    - **Look:** a fill glow (`Fill` 0.85, `Edge` 0.3) turning `Heat` 1 toward `Line.Hot`, ring by ring from their nearest point out to `Rings` 3, dimming by `Taper` 0.8 with no hard edge.
+    - **Build-up:** it starts at `Gap` 14 studs from the shell and is full at `Near` 3, where the server strikes a body (`Contact.Reach`). It builds by `Curve` 1.6, so it climbs fastest at the end.
+    - **Breathing:** `Throb` 0.25 of it breathes in and out at `Rate` 5.
+    - Other players near the shell set it glowing too (`Others`).
+    - **Measured** (nearest cell's fill): 0.10 at 12 studs, 0.44 at 8, 0.66 at 5, 1.00 at 3.3; three rings out 0.36 at 3.3.
+  - **Strikes** (`Impact`; Jae: flat, built into the grid, exaggerated as it travels): the struck cell fills fully for `FlashLife` 0.2 s. Then whole cells glow ring by ring outward (`Speed` 28 studs/s, `Width` 0.85 rings, so it reads as an expanding ring, out to `Rings` 6). The glow is mostly fill (`Fill` 0.9), with only `Edge` 0.3 on the outline, so it sits inside the hexagons (Jae: "more visible, expanding outwards").
+    - **Dimming:** the front dims as it goes (`fade ^ Hold`, `Hold` 0.6, over `Life` 1.1 s). Jae found 9 rings over 1.3 s too far and 4 too short; it stops at 6.
+    - **No hard edge** (Jae: it cut out abruptly at its last ring): each ring is dimmed by `(1 − ring / (Rings + 1)) ^ Taper` (`Taper` 0.7; Jae wanted it more visible farther out), reaching nothing just past `Rings`.
+    - **No swelling:** an earlier ripple grew the passing cells, and their outlines overlapped their neighbours' (Jae), so cells keep their size. **Measured:** brightest fill per ring 0.92, 0.79, 0.68, 0.55, 0.43, 0.26, 0.14 (ring 6 at 0.94 s), then the resting level.
+    - Strikes within `View` 450 studs of the camera are drawn even when the player is far from the shell.
+    - Astra's ring and flash flipbooks were tried first and dropped (Jae: "absolutely horrible").
+  - **Breaches** (`Breach`, Jae: the retrieval helicopter emerging): the same ripple in a softer key, with the same fields as `Impact`. Anything that passes through the shell pulses it with cause `Breach`.
+    - **Look:** instead of a flash, the cells round the crossing swell in over `Swell` (0.35 s) out to `Core` 2 rings and stay lit for `FlashLife` (1.4 s) while it passes through. One wide, faint ring (`Width` 1.6) drifts out at `Speed` 13 studs/s to `Rings` 8 over `Life` 2.6 s. Mostly fill (`Fill` 0.55, `Edge` 0.2), scaled by the pulse's strength (0.6 from the helicopter).
+    - **Seen from far off:** drawn within `View` (3,000 studs) of the camera, so the far side of the arena still gets it; there its cells should blur into one soft patch (not yet checked from that far; at 1,200 nothing was drawn from the middle of Forest).
+    - Strikes and breaches share `Impact.Max`; each strike carries its `Style`, and `Glow.Impact` returns its outline, fill and heat already weighted.
+  - **Cells** are flat-top hexagons (`Cell` 2.67 studs to a corner; Jae had the first 4 scaled down 1.5×) on an azimuth/elevation grid at the radius the current move started from, so they scale with a shrinking shell and re-tile when the next move starts. Nothing is drawn past `Pole` 75° (the dome's top). At most `MaxCells` 700 (217 lit standing 12 studs from the shell, about 64 fps in Studio), pooled on one `BorderShell` part in `World.Visuals`.
+  - **Each cell is two textured quads** laid flat on the shell (a `Beam` with `FaceCamera` off between attachments at the cell's top and bottom, its width along the shell's east): Astra's `Edge` outline over the `Fill`, tinted from `Line.Color` toward `Line.Hot` by the bands and strikes.
+    - The quads are sized by `Art` (the hexagon spans 90.6% of the images' width and 78.5% of their height), so neighbours meet exactly. Each draws its whole outline, so shared edges glow from both sides.
+    - **`TextureSpeed` must be 0:** it defaults to 1, which scrolls the texture along the beam and splits the hexagon in two.
+  - **Textures** (`Config.Textures`, image ids resolved from Jae's decals; files in `assets/vfx/hex-shield`): `Edge` and `Fill` are in use and preloaded when the handler starts. `Ring`, `Flash`, `Shimmer` and `Grid` are listed but unused.
+- **The wall on the player's own client** (`BorderHandler/Wall`, Jae: "I often walk through the border before the impact is detected"):
+  - **Why:** the server only sees a player's position after their ping and checks every 0.1 s, so at a sprint they were through before it reacted.
+  - **Each physics step** (`PreSimulation`), the player's own client checks their root. Within `Margin` (1.5) studs of the shell, it strips any outward speed and puts the root back at `Margin`. Up to `Catch` (8) studs outside, it pulls the root back in; farther out is left to the server.
+  - **It strikes the shell on that client at once,** every `Every` (0.6 s) while leaning on it. The server's strike for the same touch (within `Match` 8 studs and `MatchTime` 0.8 s) isn't shown again.
+  - `Margin` sits inside the server's `Contact.Reach` (3), so the server still sees the touch and knocks and hurts the player as before.
+  - **Measured:** driven outward at 28 studs/s (faster than a sprint) for 1.5 s, the root never got closer than 1.45 studs inside. The server still struck it (−10) and knocked it back to 7.1 studs inside.
+- **Testing it** (`bordertest`, Jae): sets up everything round you. Settings in `KonsoleService.Settings.BorderTest`.
+  - **Plain `bordertest [radius]`:** raises a 40-stud shell with you 12 studs from its wall, facing it. It also puts a `Dummy` inside beside you (a ricochet target) and gives you a Spear.
+  - **`bordertest pulse [count]`:** plays pulses (5 by default) on the shell in front of you.
+  - **`bordertest shrink [seconds]`:** closes it to 15 studs over 8 s, so it reaches you.
+  - **`bordertest off`:** takes the shell and the test Dummy away.
+  - **Measured:** the setup put the Dummy 11.7 studs from the caller; a 3 s shrink hit them three times (100 → 70) while knocking them in.
+- **Console:** `border` says where it is and how far inside you are; `border here <radius>` raises one round you; `border raise <radius>` resizes it in place; `border shrink <radius> [seconds]` closes it; `border off` takes it down. `debug on` prints each ricochet's turn.
 
 ### Water and swimming
 

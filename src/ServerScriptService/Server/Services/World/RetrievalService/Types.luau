@@ -11,10 +11,21 @@ export type Sky = {
 	Ignore: { { string } },
 }
 
+export type Shell = {
+	Spread: number,
+	Middle: number,
+	Rise: number,
+	Least: number,
+	Most: number,
+	Beyond: number,
+}
+
 export type Route = {
+	Shell: Shell,
 	Approach: number,
 	Cruise: number,
 	Speed: number,
+	Longest: number,
 	Ease: number,
 	Settle: number,
 	LowerSpeed: number,

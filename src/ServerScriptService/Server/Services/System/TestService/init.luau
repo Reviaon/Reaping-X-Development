@@ -55,6 +55,8 @@ function TestService:LoadMatch(name: string): (boolean, string?)
 		TributeService:Enter(player, name)
 	end
 
+	Jloader.GetService("BorderService"):Establish(name)
+
 	return true, nil
 end
 

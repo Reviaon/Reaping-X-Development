@@ -10,6 +10,7 @@
 ]]
 local Jloader = require("@game/ReplicatedStorage/JLoader")
 
+local Config = require("@self/Config")
 local Ground = require("@self/Ground")
 local Offers = require("@self/Offers")
 local Registry = require("@self/Registry")
@@ -20,6 +21,7 @@ local Types = require("@self/Types")
 local PickupService = Jloader.CreateService({ Name = script.Name })
 
 PickupService.Taken = Offers.Taken
+PickupService.Config = Config
 
 function PickupService:Offer(instance: PVInstance, offer: Types.Offer): boolean
 	return Offers.Put(instance, offer)

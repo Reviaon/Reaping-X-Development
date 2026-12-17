@@ -43,6 +43,7 @@ export type Config = {
 	Case: {
 		Library: { string },
 		Models: { string },
+		Holds: { Kind: string, Item: string },
 	},
 }
 

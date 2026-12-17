@@ -1,6 +1,7 @@
 local Debris = game:GetService("Debris")
 local RunService = game:GetService("RunService")
 
+local Border = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Border")
 local DebugService = require("../Debug/DebugService")
 local Config = require("@self/Config")
 local Ray = require("@self/Ray")
@@ -137,6 +138,15 @@ function ProjectileService.Cast(shot, from: number, to: number, params: RaycastP
 	return result, from + (to - from) * share
 end
 
+function ProjectileService.Border(shot, from: number, to: number): (any?, number)
+	local fired = if typeof(shot.FiredAt) == "number" then shot.FiredAt else workspace:GetServerTimeNow()
+	local crossing = Border.Crossing(ProjectileService.PathAt(shot, from), ProjectileService.PathAt(shot, to), fired + to)
+
+	if not crossing then return nil, to end
+
+	return crossing, from + (to - from) * crossing.Share
+end
+
 function ProjectileService.Surface(a: Vector3, b: Vector3): (Vector3?, number, BasePart?)
 	return Ray.Entry(a, b)
 end
@@ -221,7 +231,26 @@ function ProjectileService.Fire(shot, callbacks)
 
 	connection = RunService.Heartbeat:Connect(function()
 		local now = math.min(os.clock() - started, lifetime)
-		local result, at = ProjectileService.Cast(shot, last, now, params)
+		local crossing, crossed = ProjectileService.Border(shot, last, now)
+		local result, at = ProjectileService.Cast(shot, last, crossed, params)
+
+		if crossing and not result then
+			connection:Disconnect()
+			setTrail(trail, false)
+			debugSegment(ProjectileService.PathAt(shot, last), crossing.Position, Config.Debug.HitColor)
+			Border.Pulse(crossing.Position, "Projectile")
+
+			if part then
+				Pool.GiveBack(pool, part)
+			end
+
+			if callbacks.onBorder then
+				task.spawn(callbacks.onBorder, crossing, crossed)
+			end
+
+			return
+		end
+
 		local entry, entered = ProjectileService.Entry(shot, last, at)
 
 		if entry then
