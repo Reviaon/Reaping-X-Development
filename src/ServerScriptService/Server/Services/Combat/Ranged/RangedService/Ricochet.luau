@@ -192,6 +192,7 @@ function Ricochet.Launch(service, shot, drop, crossing, settings: Settings)
 	end
 
 	service.Shot:FireAll(nil, shot.Weapon, origin, leg.Direction, leg.FiredAt, leg.Id, leg.Tier)
+	Jloader.GetService("GlassService"):Shot(leg)
 
 	if drop then
 		Jloader.GetService("LandingService"):Track(leg, drop)

@@ -2,6 +2,7 @@ local Debris = game:GetService("Debris")
 local RunService = game:GetService("RunService")
 
 local Border = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Border")
+local Glass = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Glass")
 local DebugService = require("../Debug/DebugService")
 local Config = require("@self/Config")
 local Ray = require("@self/Ray")
@@ -102,6 +103,10 @@ function ProjectileService.Params(shot, ignore: { Instance }?): RaycastParams
 
 	for _, instance in ignore or {} do
 		table.insert(exclude, instance)
+	end
+
+	for _, pane in Glass.Parts() do
+		table.insert(exclude, pane)
 	end
 
 	local params = RaycastParams.new()

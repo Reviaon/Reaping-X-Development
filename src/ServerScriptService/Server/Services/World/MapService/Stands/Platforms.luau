@@ -103,6 +103,28 @@ function Platforms.Stands(root: Instance): { Types.Stand }
 		end
 	end
 
+	local kept: { Types.Stand } = {}
+
+	for _, stand in stands do
+		local clash = false
+
+		for _, other in kept do
+			local gap = stand.Position - other.Position
+
+			if Vector3.new(gap.X, 0, gap.Z).Magnitude < Config.Apart then
+				clash = true
+				warn(`[MapService] {stand.Platform:GetFullName()} stands on the same spot as {other.Platform:GetFullName()}; it's left out of the lineup (a duplicated platform?)`)
+				break
+			end
+		end
+
+		if not clash then
+			table.insert(kept, stand)
+		end
+	end
+
+	stands = kept
+
 	table.sort(stands, function(a, b)
 		local left, right = a.Order or math.huge, b.Order or math.huge
 

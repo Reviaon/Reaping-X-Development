@@ -12,6 +12,7 @@ export type Config = {
 	OrderAttribute: string,
 	RingRadius: number,
 	RingSlots: number,
+	Apart: number,
 }
 
 export type Stand = {

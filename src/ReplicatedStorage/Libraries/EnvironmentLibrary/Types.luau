@@ -201,6 +201,13 @@ export type Border = {
 	Radius: number,
 }
 
+export type Feature = {
+	Kind: string,
+	On: string,
+	Path: { string },
+	Settings: { [string]: any }?,
+}
+
 export type Population = {
 	Near: number,
 	Most: number,
@@ -219,6 +226,7 @@ export type Arena = Layer & {
 	Habitat: Habitat?,
 	Mobs: Timed<{ [string]: Population }>?,
 	Border: Border?,
+	Features: { [string]: Feature }?,
 }
 
 export type Strikes = {

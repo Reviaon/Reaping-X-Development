@@ -56,6 +56,7 @@ function TestService:LoadMatch(name: string): (boolean, string?)
 	end
 
 	Jloader.GetService("BorderService"):Establish(name)
+	Jloader.GetService("FeatureService"):Start(name)
 
 	return true, nil
 end

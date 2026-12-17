@@ -1321,6 +1321,9 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
     platform without one gets a stand at its pivot. The marker gives only the X/Z and the facing (its yaw).
     The height is the platform's real top: a ray cast down through the platform's colliding parts
     (`Platforms.Top`).
+  - **One player per spot** (Jae: two players were put on the same spot by a force-start): a stand within `Apart` (3) studs of an earlier one along the ground is left out with a warning naming both platforms. The Forest had a 13th platform stacked exactly on its first (same pivot), so the 13th player in a match landed on the first; that copy is now in `ServerStorage.Archive`, leaving the Forest with its 12 evenly spaced platforms (about 30° apart).
+    - **Measured:** with 14 players in a Forest lineup, the first 12 got 12 distinct spots and the other 2 were spread round the tops of platforms 1 and 2. With a copy stacked on a platform there were still 12 stands.
+    - Past one player per platform, the extras are spread round the platform tops (`RingRadius`, `RingSlots`). The round system should cap tributes at the platform count (Forest 12, City 17, Amphitheater 1).
   - **A stand is a record** (`MapService/Types.Stand`): `Index`, `Platform`, `Marker`, `Position` (on the
     top surface), `Facing` (yaw only) and `Order`.
   - **Stable order:** stands sort by the platform's `Order` number attribute, then by X, then Z, and
@@ -1362,10 +1365,14 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
   - `loadmatch <arena>` (`match`, `startmatch`) loads a match there; with no arena, the current one. It needs test mode (`TestService:LoadMatch`).
     - **Respawns the dead,** then starts the arena the same way `map` does, or reuses its map if it's up. Either way every player is put on a platform and held there until the map is built.
     - **Makes every player that arena's tribute** (`TributeService:Enter`), so its count starts full.
-    - **Refuses** an unknown arena, an arena without a map, or a map that isn't ready (City has no `Main.Platforms.Platform` yet).
+    - **Refuses** an unknown arena, an arena without a map, or a map that isn't ready.
   - `testmode on`, `off` or `toggle`.
 - **A new arena:** add a module in `Arenas` with its `Map` and `Lighting`, the map folder (with
   `Main.Platforms.Platform`), and a folder in `Storage.Lighting` with one preset per time of day.
+- **City map layout** (restored from Version History and organized 2026-12-17, as the Forest is): `Main/Platforms` (17 `Platform` models), `Terrains` (ground tiles, roads, sidewalks, parking, rocks, the boundary wall `Border`, mountains, invisible blockers), `Assets` (the centre coliseum `MAIN ARENA`, cars, street lights, barriers, fire barrels, the particle `Folder` above the centre), `Vegetations` (trees, bushes, grass, ferns, vines, leaves), `Filling` (the buildings and skyline towers), `WaterSurface` (the puddle sheets).
+  - **Platforms:** the coliseum's 17 launch tubes. Each `Platform` is the tube's cap disc (`Tube Cap`, flush with the floor) plus an invisible `SpawnPosition` facing the obelisk.
+  - **Taken out** to `ServerStorage.Archive."Abandoned City Arena leftovers"`: the centre's `SpawnLocation` (no arena map has one; it would have competed with the lobby spawn), a `Rig` with a Humanoid and a LocalScript, two empty models (`Door`, `TrianglePluginDebris`), and the emptied ring model the caps came from.
+  - **Still to do (Jae):** its lighting is a copy of the Forest's `Day` and `Night` for now (Jae: a placeholder; the Amphitheater's folder is still empty); the fire barrels' `FireBoom1` texture (`rbxassetid://14687560696`) isn't approved for the place and needs re-uploading; no Wind/stealth/Water tags are set on its vegetation or water yet. Its build took 11.6 s with a slowest frame of 274 ms.
 - **A new zone:** add a module in `Zones`, a tagged part and any presets, sounds or VFX it names.
 - **A new time of day:** add a line in `Times` and a preset in every set.
 - **Swarms** (`EnvironmentLibrary/Swarms/<Name>`, client `EnvironmentHandler/Creatures/Swarm`): living things flown round
@@ -1420,6 +1427,58 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
   - **Muffle** (`SoundService:Muffle(key, on, fade)`): an equaliser on every SoundGroup but those in
     `Config.Muffle.Clear` (the `Underwater` group). Sounds on no group aren't muffled.
 
+### Breakable glass
+
+Glass panes in the arenas shatter into pieces (Jae, 2026-12-17). Shards are rectangles laid in the glass, large and small, so no EditableMesh is needed.
+
+- **Which glass** (`GlobalFunctions/World/Glass`, Jae: the map's separate panes all wear one MaterialVariant): when a map is built, `GlassService` tags `BreakableGlass` on every part whose `MaterialVariant` is in `Variants` (`glass2`) and whose thickness is at most `Flat` (5%) of its longest side.
+  - **City:** 774 of its 857 glass parts (the box panes and flat door glass). The 81 thicker shaped meshes stay whole, and glass baked into a building's mesh can't break on its own.
+  - **Material:** all 857 are real `Glass` now (Jae; they were Plastic). Transparency, colour and reflectance are kept, and `glass2` stays on them as the marker (no such variant exists, so it changes nothing visually).
+- **What breaks it** (my calls):
+  - **Projectiles** fly through glass on every machine (`ProjectileService.Params` leaves it out). When the server takes a shot (and a ricochet leg), `GlassService/Shots` walks its flight and breaks each pane it crosses at the moment it gets there, unless the shot hit someone first.
+  - **Bodies:** one hitting a pane at `Body.Speed` (32 studs/s) or more breaks it: a ragdoll launch does, a sprint doesn't (`Bodies`, a server `Touched` per pane).
+  - **Melee** doesn't break glass yet.
+- **Breaking** (`GlassService/Break`): the pane is hidden and stops colliding and being hit.
+  - **Long panes:** a box pane wider or taller than `Section` (14 studs) only loses 14 studs round the hit. Its leftovers stand as new panes that can break in turn.
+  - **Clients:** `Shattered` sends every client the broken region, the hit, its velocity, a seed and the glass's look; `Broke` fires on the server.
+  - **Reused maps:** a reused map has its glass put back.
+- **Shards** (`System/GlassHandler`):
+  - **Cut** (`Pattern`): the region is split again and again, at 30–70% along the longer side, until each piece is under `Small` (0.7 studs) at the hit, growing to `Large` (4.5) by `Reach` (9 studs) away, at most `Most` 70 pieces. `Diagonal` (45%) of them are cut corner to corner into two wedges for jagged edges. Every client cuts the same pattern from the seed.
+  - **Thrown** (`Shards`): each starts exactly where it was in the pane.
+    - **Motion:** it carries on with `Carry` (35%) of the hit's velocity, halving every `Falloff` (5) studs from the hit. It's pushed `Out` (4 studs/s) out of the frame, scattered `Spread` (6), and tumbles up to `Spin` (12 rad/s), all capped at `Most` (60 studs/s).
+    - **Look:** made of `Material` (Glass) in the pane's colour, transparency and reflectance.
+    - **Settling:** in the `Dropped` group, they lie on the ground but pass through bodies.
+    - **Lifetime:** they last `Life` (3.5–5.5 s), fading over the last `Fade` (1 s).
+    - **Limits:** only clients within `View` (300 studs) throw them, with at most `Live` (400) at once, oldest first.
+  - **Sound** (`Sound`, Jae): `GlassBreakSfx` (`Storage.Sounds.Environment`, place-only; 3.4 s) plays once per pane, from the piece nearest the hit, so it falls with the glass.
+    - **Pitch:** its playback speed is picked within `Pitch` (0.9–1.1) from the break's seed, so every client hears the same one.
+    - **Measured:** playing on a shard at speed 1.039.
+- **Konsole `glass`** (`glasstest`, `shatter`): breaks the nearest unbroken pane in front of you, within 80 studs, with a 45 studs/s hit along your view. `glass shoot` sends a Spear's flight along your view (nothing is drawn) to break whatever it crosses; `glass reset` puts all the glass back.
+- **Measured** (City, a 19.2×12-stud window):
+  - **Break:** 94–103 pieces (about 40 boxes and 60 wedges), small by the hit and growing outward.
+  - **Fall:** they dropped about 120 studs to the street and settled (fastest 19 studs/s at 5 s), and all were gone by 6 s.
+  - **Shot:** `glass shoot` broke it 0.11 s after firing from 9 studs.
+  - **Body:** pushed into it at 18 studs/s it held; at 50 studs/s it broke.
+- **Still to come:** VFX, and melee breaking glass.
+
+### Arena features
+
+Each arena's own map functionality (Jae, 2026-12-17: every arena has its own, some reusable). Listed per arena, run on match events.
+
+- **Who does what:**
+  - **`EnvironmentLibrary/Arenas/<Arena>.Features`:** by name. Each has a `Kind`, the event it runs `On`, the `Path` to its instance under the map, and its kind's `Settings`.
+  - **`World/FeatureService`** (server): runs them. Its `Kinds/<Kind>` modules are found by name, so a new behaviour (reusable, or one arena's own) is a new module with no change to the service.
+  - **`System/FeatureHandler`** (client): starts each of its `Kinds/<Kind>` modules once, for kinds clients draw.
+- **Match start** (`FeatureService:Start(arena)`, called by `loadmatch`; the round system later): once the arena's map is fully built (when the tributes are let off their platforms), plus `Config.Delay` (0), every `On = "Start"` feature runs, then `Started` fires.
+  - A map reused from an earlier match is put back first by each kind.
+  - `Fire(arena, event)` runs any other event's features (round phases, nightfall), for what comes next.
+- **`Gate`** (reusable): rises `Rise` studs over `Seconds`, eased, and fades out over the last `Fade` share of the rise.
+  - **How it's shared:** the server writes the plan to attributes on the gate (`GlobalFunctions/World/Gates`, server times) and tags it `Gate`; every client draws the rise from that.
+  - **When the rise ends** the server leaves it raised, `Transparency` 1 and `CanCollide` off, so late joiners and NPCs see the same.
+  - **Reused maps:** it remembers each part's own transparency and collision (`GateShown`, `GateSolid`) and its shut pivot (`GateFrom`), and puts them back before opening again.
+- **City:** `CageDoors` (`MAIN ARENA.MainCentreDetails.CageDoors`, one 276-stud mesh across the coliseum's entrances) is a `Gate`: `Rise` 16 (past its 14-stud height), `Seconds` 3, `Fade` 0.35.
+  - **Measured** (on the City in Workspace, with the gate run by hand): the server ended it 16.0 studs up, invisible and not solid; a client drew it rising smoothly over 3 s, fading from 65% of the way, and re-running put it back down first. The full `loadmatch city` path is untested until the City is back in `ServerStorage.Maps.Arenas`.
+
 ### Arena border
 
 A spherical shell of glowing hexagon cells round the arena (Jae, 2026-12-16). It keeps everyone inside, stops projectiles and can close in to cull a late game.
@@ -1428,10 +1487,17 @@ A spherical shell of glowing hexagon cells round the arena (Jae, 2026-12-16). It
   - **`GlobalFunctions/World/Border`** (shared): the plan, read from Workspace attributes (`Border`, `BorderCentre`, `BorderCentreTo`, `BorderFrom`, `BorderTo`, `BorderStart`, `BorderFinish`). It works out the centre and radius at any server time (`At`), how far a point is inside (`Gap`), where a segment crosses the shell (`Crossing`), and fires a local `Struck` for pulses.
   - **`World/BorderService`** (server): raises, shrinks and lowers the shell, and enforces it.
   - **`System/BorderHandler`** (client): draws it.
-- **Raised per arena:** when MapService anchors an arena's map (or reuses it), the shell is centred on the start platforms' middle at the arena's `Border.Radius` (`EnvironmentLibrary/Arenas/<Arena>`). An arena without `Border` has none.
+- **Only once an arena is established** (Jae: "unless the arena is established, the border isn't enabled"): a map merely built (the starting arena at play start) has no border, so the lobby baseplate is free to test on.
+  - **Establishing:** a match starting calls `BorderService:Establish(arena)`; today that's `loadmatch` (`TestService:LoadMatch`), later the round system. As soon as that arena's map stands (now, or when MapService anchors, reuses or finishes building it), the shell is centred on the start platforms' middle at the arena's `Border.Radius` (`EnvironmentLibrary/Arenas/<Arena>`). An arena without `Border` has none.
+  - **Closing:** `BorderService:Close()` takes it down, and so does another arena being set (`ArenaChanged`).
+  - **Commands are the exception** (Jae): `border` and `bordertest` raise a shell anywhere, established or not.
+  - **No stale plan:** the server clears the Workspace attributes when it starts, so a shell saved into the place can't linger.
+- **Out of the arena is left alone** (`Border.Config.Escape`, 12 studs): a body more than `Escape` outside isn't struck, isn't stopped by its own client and doesn't light the cells (a lobby spawn 3,433 studs outside stayed untouched with Forest's shell up).
+  - **No escaping by teleport:** the server keeps each character's last spot at least `Contact.Safe` (2) studs inside `Reach`. If one that was inside turns up past `Escape` (a teleport or fling past the wall), it's put back there and struck (measured: a tribute teleported 100 studs out was back inside and down 10).
+  - A system that moves a living player out of the arena on purpose has to close the border first, or the player is pulled back. Respawns are fresh characters with no history, so they're fine.
   - **Forest:** 2100 (the clock zones reach 2,076 studs from the platforms' middle; 99.5% of the map's parts are within 1,856).
   - **Amphitheater:** 330 (98% of its parts are within 306).
-  - **City:** none until its map is restored (see the 2026-12-16 note in the vault).
+  - **City:** 745, just inside the city's boundary wall (its inner face is 748–780 out); 95% of its parts are within 736.
 - **Closing it (left for the round system):** `BorderService:Shrink(radius, seconds, centre?)` moves the shell from where it is now to the new radius (and centre) over the seconds. `Raise(centre, radius)` sets it still; `Lower()` takes it down; `At()` and `Gap(point)` read it; `Changed` fires on each. The round system will call `Shrink` phase by phase; nothing does yet.
 - **Solid from inside** (`BorderService/Contact`, Jae): every `Poll` (0.1 s), a player whose root is within `Reach` (3) studs of the shell:
   - takes `Damage` 10 (`Outside` 20 if wholly outside);
@@ -2104,6 +2170,8 @@ analyze the morph folders:
 argon sourcemap default.project.json -o sourcemap.json
 "%USERPROFILE%/.vscode/extensions/johnnymorganz.luau-lsp-<version>-win32-x64/bin/server.exe" analyze --platform=roblox --sourcemap=sourcemap.json --definitions=@roblox="%APPDATA%/Code/User/globalStorage/johnnymorganz.luau-lsp/globalTypes.None.d.luau" src/ServerScriptService/Server/Services/Mobs/MorphService src/ReplicatedStorage/Modules/Client/Controllers/Character/MorphHandler src/ReplicatedStorage/Libraries/MorphLibrary
 ```
+
+**ServerStorage is not in the project** (Jae: it's strictly per Studio). Argon never syncs it, so maps, archives and Studio-only scripts there are safe from it. Argon had been writing Studio-only scripts under ServerStorage back into the file as inline entries; applying the file then rebuilt those folders from what they listed and wiped the City map three times. Don't add it back, and edit `default.project.json` only while Argon is disconnected.
 
 Rojo can't read Argon's `$keepUnknowns` key; if `default.project.json` has it, build the sourcemap from a
 copy with it renamed to `$ignoreUnknownInstances`. It also reports errors in `MobService/Body/Rig` and

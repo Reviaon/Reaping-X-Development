@@ -12,6 +12,9 @@ local WeaponsLibrary = Libraries:WaitForChild("WeaponsLibrary")
 local MorphLibrary = Libraries:WaitForChild("MorphLibrary")
 local WeaponTiers = require(Libraries:WaitForChild("TierLibrary"):WaitForChild("WeaponTiers"))
 
+local CombatConfig = require("@game/ReplicatedStorage/Modules/Client/Controllers/Character/CombatHandler/Config")
+local Glass = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Glass")
+
 local ServerStorage = game:GetService("ServerStorage")
 local NPCs = ServerStorage:WaitForChild("NPCs")
 
@@ -56,6 +59,13 @@ KonsoleService.Settings = {
 		Shrink = 15, --@ Radius `bordertest shrink` closes to
 		Seconds = 8, --@ How long it takes
 		Pulses = 5, --@ How many `bordertest pulse` plays
+	},
+
+	--@ `glass`: breaks the nearest unbroken pane in front of the caller.
+	GlassTest = {
+		Reach = 80, --@ Studs looked for a pane
+		Speed = 45, --@ Studs a second of the hit, along the caller's view (a thrown weapon's)
+		Weapon = "Spear", --@ Whose flight `glass shoot` sends along the caller's view
 	},
 }
 
@@ -970,6 +980,61 @@ local function borderTestTarget(centre: Vector3, beside: Vector3)
 	clone.Parent = living
 end
 
+function Implementations.glassTestServer(context)
+	local GlassService = Jloader.GetService("GlassService")
+	local settings = KonsoleService.Settings.GlassTest
+	local word = string.lower(argumentsOf(context)[1] or "break")
+	local player = context.entity
+	local character = player and player.Character
+	local head = character and character:FindFirstChild("Head")
+
+	if word == "reset" then
+		GlassService:Reset()
+		return context.reply("every broken pane is back")
+	end
+
+	if not head or not head:IsA("BasePart") then return context.err("no-character", "you need a character") end
+
+	local look = head.CFrame.LookVector
+
+	if word == "shoot" then
+		local projectile = CombatConfig:ResolveRanged(settings.Weapon)
+		if not projectile then return context.err("no-weapon", `{settings.Weapon} isn't a ranged weapon`) end
+
+		local shot = Jloader.GlobalFunctions.ProjectileService.NewShot(head.Position + look * 2, look, projectile, character)
+		shot.FiredAt = workspace:GetServerTimeNow()
+		shot.Weapon = settings.Weapon
+		GlassService:Shot(shot)
+
+		return context.reply(`a {settings.Weapon} flight along your view: any glass it crosses breaks as it gets there (nothing is drawn)`)
+	end
+
+	local best, bestPoint, bestScore = nil, nil, math.huge
+
+	for _, pane in Glass.Intact() do
+		local offset = pane.Position - head.Position
+		local distance = offset.Magnitude
+
+		if distance <= settings.Reach and distance > 1e-3 then
+			local score = distance * (2 - offset.Unit:Dot(look))
+
+			if score < bestScore then
+				local shape = Glass.Pane(pane)
+				local at = shape.Frame:PointToObjectSpace(head.Position)
+
+				best, bestScore = pane, score
+				bestPoint = shape.Frame * Vector3.new(math.clamp(at.X, -shape.Width / 2, shape.Width / 2), math.clamp(at.Y, -shape.Height / 2, shape.Height / 2), 0)
+			end
+		end
+	end
+
+	if not best or not bestPoint then return context.err("no-glass", `no unbroken glass within {settings.Reach} studs`) end
+
+	GlassService:Break(best, bestPoint, look * settings.Speed)
+
+	return context.reply(("broke a %s pane %.0f studs away"):format(best.ClassName, (bestPoint - head.Position).Magnitude))
+end
+
 function Implementations.borderTestServer(context)
 	local BorderService = Jloader.GetService("BorderService")
 	local settings = KonsoleService.Settings.BorderTest
@@ -1734,6 +1799,22 @@ function KonsoleService:Init()
 				name = "seconds",
 				type = "string",
 				required = false,
+			},
+		},
+	})
+
+	Konsole.define({
+		name = "glass",
+		rank = settings.CommandRank,
+		aliases = { "glasstest", "shatter" },
+		description = "Breaks the nearest glass pane in front of you. 'shoot' sends a spear's flight along your view to break any glass it crosses; 'reset' puts all broken glass back.",
+		server = "glassTestServer",
+		args = {
+			{
+				name = "action",
+				type = "string",
+				required = false,
+				suggestions = { "break", "shoot", "reset" },
 			},
 		},
 	})

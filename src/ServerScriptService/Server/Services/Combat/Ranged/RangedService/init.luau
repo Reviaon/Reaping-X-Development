@@ -235,6 +235,7 @@ function RangedService:HandleShot(player: Player, weaponId, origin, direction, c
 
 	self.Shot:FireExcept(player, character, weaponId, origin, shot.Direction, shot.FiredAt, shot.Id, shot.Tier)
 	self.Fired:Fire(character, origin, shot.Direction)
+	Jloader.GetService("GlassService"):Shot(shot)
 
 	if not drop then return end
 
