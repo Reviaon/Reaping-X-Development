@@ -472,9 +472,85 @@ local function npcNames()
 	return names
 end
 
+local function spawnNames()
+	local PickupService = Jloader.GetService("PickupService")
+	local names = {}
+
+	for _, list in { PickupService:Items("Case"), npcNames(), PickupService:Items("Weapon"), WeaponTiers.Order } do
+		for _, name in list do
+			table.insert(names, name)
+		end
+	end
+
+	return names
+end
+
 local function livingFolder()
 	local world = workspace:FindFirstChild("World")
 	return world and world:FindFirstChild("Live")
+end
+
+local function groundThing(tokens)
+	local tier, rest = tierOf(tokens)
+	local named = table.clone(rest)
+	local wantsCase = #named > 1 and string.lower(named[#named]) == "case"
+
+	if wantsCase then
+		table.remove(named)
+	end
+
+	if #named ~= 1 then return nil end
+
+	local PickupService = Jloader.GetService("PickupService")
+	local cases = PickupService:Items("Case")
+	local weapons = PickupService:Items("Weapon")
+
+	if wantsCase then
+		local name, why = resolve(named[1], cases)
+		return if name then "Case" else nil, name, nil, why
+	end
+
+	local everything = table.clone(cases)
+
+	for _, list in { weapons, npcNames() } do
+		for _, name in list do
+			table.insert(everything, name)
+		end
+	end
+
+	local name, why = resolve(named[1], everything)
+
+	if not name then
+		return nil, nil, nil, if string.find(why or "", "could be", 1, true) then why else nil
+	end
+
+	if table.find(cases, name) then return "Case", name, nil end
+	if table.find(weapons, name) then return "Weapon", name, tier end
+
+	return nil
+end
+
+local function dropOnGround(context, root, kind, item, tier, count)
+	local PickupService = Jloader.GetService("PickupService")
+	local details = if tier then { [WeaponTiers.Attribute] = tier } else nil
+	local ahead = root.Position + root.CFrame.LookVector * KonsoleService.Settings.PickupDistance
+	local dropped = 0
+
+	for index = 1, count do
+		local sideways = ((index - 1) - (count - 1) / 2) * 3
+
+		if PickupService:Drop(kind, item, ahead + root.CFrame.RightVector * sideways, details) then
+			dropped += 1
+		end
+	end
+
+	if dropped == 0 then
+		return context.err("no-ground", "nothing there for it to lie on")
+	end
+
+	local label = if kind == "Case" then item .. " Case" else (tier or WeaponTiers.Default) .. " " .. item
+
+	return context.reply(("%d %s on the ground in front of you"):format(dropped, label))
 end
 
 function Implementations.spawnNpcServer(context)
@@ -500,6 +576,16 @@ function Implementations.spawnNpcServer(context)
 	if #tokens > 1 and tonumber(last) then
 		count = math.clamp(math.floor(tonumber(last)), 1, settings.MaxSpawnCount)
 		table.remove(tokens)
+	end
+
+	local kind, item, tier, ambiguous = groundThing(tokens)
+
+	if kind and item then
+		return dropOnGround(context, root, kind, item, tier, count)
+	end
+
+	if ambiguous then
+		return context.err("ambiguous", ambiguous)
 	end
 
 	local roster = npcNames()
@@ -1172,14 +1258,14 @@ function KonsoleService:Init()
 		name = "spawn",
 		rank = settings.CommandRank,
 		aliases = { "spawnnpc", "npc", "dummy" },
-		description = "Spawns an NPC from ServerStorage.NPCs in front of you, optionally holding a weapon.",
+		description = "Drops a case (General, Weapon) or a weapon (optionally of a tier) on the ground in front of you, or spawns an NPC from ServerStorage.NPCs, optionally holding a weapon.",
 		server = "spawnNpcServer",
 		args = {
 			{
-				name = "npc",
+				name = "what",
 				type = "string",
 				required = false,
-				suggestions = npcNames(),
+				suggestions = spawnNames(),
 			},
 			{
 				name = "weapon",

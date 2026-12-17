@@ -739,7 +739,7 @@ Anything lying in the world that a player can pick up: spent arrows, weapons, an
 
 - **Who does what:**
   - **`PickupService`** (server) places pickups, checks whoever triggers one, and hands it over once.
-  - **`Kinds/<Kind>`** (in `PickupService`) build one kind's items and hand them over. Today: `Weapon` (any rigged weapon, in any tier) and `Arrow`.
+  - **`Kinds/<Kind>`** (in `PickupService`) build one kind's items and hand them over. Today: `Weapon` (any rigged weapon, in any tier), `Arrow`, `Placeable` (tents, campfires) and `Case` (below).
   - **`Libraries/PickupLibrary/<Kind>`** (shared, optional) is the kind's rule: who may take it. Without one, anyone can.
   - **`PickupRules`** (shared) reads those rules, so the server and every client use the same answer.
   - **`PickupHandler`** (client) hides the prompts its player can't use. The server still checks every one.
@@ -796,7 +796,21 @@ return Medicine
 - **If not everyone can take it,** add `Libraries/PickupLibrary/Medicine` with `Allowed(player, offer)`.
   - It runs on both sides, so read only what both can see (attributes, tools).
   - List the character attributes it reads in `Watch`, so prompts update when one changes. They already update when tools change.
-- **Not built yet:** an inventory for items that aren't weapons, random loot, dropping or swapping weapons, and refilling every spot for a new match.
+- **Cases** (`Kinds/Case`): Jae's General Case and Weapon Case lie in the world and give one random thing when taken.
+  - **`Libraries/CaseLibrary/<Case>`** (shared) is one case: `Label`, `Model` (in `Storage.Models.Cases`, place-only, from Jae's `AdditionalAssets.GeneralCase` and `GeneralWeaponCase`) and `Contents`.
+  - **A content** is a `Kind` from `PickupService/Kinds` and optionally one `Item`. Without an `Item` it can be any of that kind's items, sharing its `Weight`. `Details` are passed as they are, and `Roll` picks a detail by weight, such as a weapon's `Tier`.
+  - **General:** Campfire 3, Basic Tent 2, Reinforced Tent 1 (my weights, not confirmed). Support items have no tiers (Jae). Bandages, water bottles and the like join as entries once they exist as kinds.
+  - **Weapon:** any rigged weapon, tier rolled by `WeaponTiers.Tiers` weights (Wooden 70, Stone 25, Diamond 5).
+  - **What the player can't take is rolled again:** each roll is checked against the kind's `PickupLibrary` rule (a weapon and tier already carried), and anything refused is dropped from the draw. If nothing is left, the case stays on the ground.
+  - **Measured** (400 rolls each): General 196 / 151 / 53; Weapon tiers near 70/25/5, never the Wooden Bow the player already carried.
+  - **To try one:** `spawn general` or `spawn weapon` (Jae's preference over `pickup Case ...`), or a `PickupSpot` with `Kind = Case`, `Item = General`.
+- **`spawn` drops things on the ground too** (Konsole, `spawnNpcServer`):
+  - `spawn <case>` drops a case: `spawn general`, `spawn weapon`, `spawn weapon case`.
+  - `spawn <weapon> [tier] [count]` drops weapon pickups: `spawn sword stone 2`, `spawn bow diamond`.
+  - Anything else is an NPC, as before: `spawn`, `spawn dummy`, `spawn dummy sword 3` (an NPC holding a weapon).
+  - Names match by prefix across cases, weapons and NPCs; `spawn s` answers "could be Scythe, Spear, Staff, Sword". A trailing `case` forces a case.
+  - `pickup <kind> <item>` still drops any pickup kind (placeables, arrows).
+- **Not built yet:** an inventory for items that aren't weapons, dropping or swapping weapons, and refilling every spot for a new match.
 
 ### Sheathes and worn gear
 
@@ -838,6 +852,57 @@ return Medicine
   - **For the looting to come:** tagged `DroppedBackpack`, with `BackpackOwner` (UserId), `BackpackArena` and `BackpackDroppedAt` (server time) attributes.
   - **Measured** (Forest grass): it landed 4.3 studs from where the tribute died and was at rest within 1.2 s.
 - **Not built yet — looting** (Jae's plan): a prompt on the dropped bag opens a list of what's in it, with a "loot all" button and taking single items. It will likely be a `PickupService` kind on the `DroppedBackpack` tag. The bag holds nothing yet. Dropped bags don't expire yet.
+
+### Placement
+
+Tents, campfires and anything else a player carries and puts down in the world. They come from pickups (the arena centre, later) as Tools.
+
+- **Who does what:**
+  - **`Libraries/PlaceableLibrary/<Name>`** (shared) is one placeable: its hotbar `Label` and any of the tuning below. Today: `Campfire`, `BasicTent`, `ReinforcedTent`.
+  - **`Storage.Models.Placeables.<Name>`** (place-only) is the model it puts down, copied from Jae's `Workspace.AdditionalAssets` models. A different model name goes in the entry's `Model`.
+  - **`PlacementRules`** (shared, `GlobalFunctions/World`) decides where one fits, the same way on the server and the placing client.
+  - **`PlacementHandler`** (client, `Interface`) shows the ghost and asks to put it down.
+  - **`PlacementService`** (server, `World`) builds the Tools, checks every request again and puts the model down.
+  - **`PickupService/Kinds/Placeable`** hands them out: `pickup Placeable Campfire` in the console drops one in front of you.
+- **Holding one:** a Tool with no handle, marked `Item = "Placeable"` and `Placeable = <Name>`.
+  - **`Item`** (`GearService.Config.Item`) marks any Tool that isn't a weapon. Weapon rigs, `ResolveEquippedWeapon` and the weapon listener skip it, so the player stays unarmed.
+  - **`IsPlacing`** is set on the character while one is held. It's in `StatusLibrary.CombatLock`, so no attack, push, tackle, shot or block starts.
+- **The ghost:** a copy of the model in Neon at 0.85 transparency, under `World.Visuals`, from Jae's `PlacementVersionExample`.
+  - **Mint** (`BrickColor` Mint) where it fits, **Salmon** where it doesn't. The colour is for where it's headed, not where it is mid-chase.
+  - **Aim:** it stands on the surface under the mouse, upright to that surface. Its four footprint corners are then found on the ground, and it tilts to the plane through them (`Settle`).
+  - **Facing:** it turns with the camera. `Facing` 0 keeps the pivot facing away from the player, which puts both tents' doors toward the player (their doors are behind their pivots).
+  - **Turning (Jae):** tapping `R` turns it a 45° step (`Step`); holding it past `Hold` 0.2 s spins it at `Spin` 90°/s until released.
+  - **Follow:** it springs after the mouse (`Stiffness` 140, `Damping` 20) and tips back only when it's yanked, braked or swung round: the lean comes from acceleration (`PerAccel`), up to `MaxAngle` 5°. Dragged at a steady speed it stands upright.
+  - **Why acceleration:** the first version leaned with speed (up to 16°), so it stayed tilted while moved around constantly, which Jae said looked cheap.
+  - **Measured** (the real `Follow` on scripted paths): steady drags upright within 0.5 s with 1–2° at the start and stop, a 12-stud flick 2.8°, constant wiggling about 2°.
+- **Where it fits** (`PlacementRules/Fit`; tune per placeable or in `Config.Defaults`):
+  - **`Slope`:** the surface is steeper than `MaxSlope` (35°).
+  - **`Reach`:** the footprint's nearest side is more than `Range` (10) studs from the body. The server allows `Slack` 4 more.
+  - **`Floating`:** no ground within `Snug` 1 stud under the footprint.
+  - **`Water`:** the footprint's centre or a corner is in a `Water` volume.
+  - **`Blocked`:** its bounding box overlaps anything with `CanCollide` on. The bottom `Clearance` (0.4) is left out for bumps in the ground, and `Inset` (0.2) is trimmed off each side. Players' limbs don't collide, so a campfire fits under someone's feet but a tent over them doesn't.
+- **Putting it down:** click. The client sends the ghost's target pivot; the server checks the player is alive, not stunned or held, still holding that Tool, and the pose passes every check again. Then the model is cloned, anchored and put in `World.Placed` with `Placeable`, `PlacedBy` (UserId) and `PlacedAt` (server time), and the Tool is used up. `PlacementService.Placed` fires with the player, the name and the model.
+- **Landing** (`PlacementHandler/Landing`, every client): the model appears `Height` 1.5 studs above its spot, drops straight down, speeding up, over `Fall` 0.14 s, then shakes for `Shake` 0.3 s (up to `Shift` 0.06 studs and `Tilt` 1.5°, fading out).
+  - **The server only ever has it at rest,** so collision and the placement checks never see it mid-drop. Clients move their own copy and turn its collision off until it lands.
+  - **Timed from `PlacedAt`,** so every client plays it together, and one that streams in after it's done doesn't play it.
+  - **Measured:** both the first placement (which also creates `World.Placed`) and later ones play; the shake peaks at 1.5° and it's at rest with collision back about 0.45 s after it was placed.
+- **From code:** `PlacementService:Put(name, pivot, owner?)` puts one down unchecked; `PlacementService:Tool(name)` builds the Tool.
+- **Tent collision:** mesh collision is a solid box per part (and precise decomposition still fills hollow shapes), so you couldn't walk in.
+  - **Fix:** each tent model has a `Colliders` folder of invisible parts fitted to the canvas, and the canvas meshes and cords don't collide. The Basic Tent has two roof slabs and a back gable, and keeps its `Rubber` floor. The Reinforced Tent has walls, a front with a 4.4-stud door gap (5.6 high) and a peaked roof.
+  - **Checked:** inside and doorways clear, back and sides blocked; a character walked in and stood inside a placed tent.
+  - **Invisible parts stay invisible in the ghost.** Colliders are authored in Studio (place-only), so adjust them there if a model changes.
+- **Adding one:** put its model in `Storage.Models.Placeables`, then add a module to `Libraries/PlaceableLibrary` with the same name:
+
+```lua
+local Types = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/PlacementRules/Types")
+
+return {
+	Label = "Lean-to",
+	MaxSlope = 20,
+} :: Types.Entry
+```
+
+- **Not built yet:** placing VFX and sounds (Jae will add them, likely on touchdown in `Landing`), bandages, water bottles and other support items, picking a placed thing back up, clearing `World.Placed` between matches, and what campfires and tents do once down.
 
 ---
 

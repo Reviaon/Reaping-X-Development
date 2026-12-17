@@ -16,6 +16,20 @@ export type Rule = {
 	Allowed: ((player: Player, offer: Instance) -> boolean)?,
 }
 
+export type Content = {
+	Kind: string,
+	Item: string?,
+	Weight: number?,
+	Details: { [string]: any }?,
+	Roll: { [string]: { [any]: number } }?,
+}
+
+export type Case = {
+	Label: string?,
+	Model: string?,
+	Contents: { Content },
+}
+
 export type Config = {
 	Library: { string },
 	Tag: string,

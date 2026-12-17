@@ -46,6 +46,7 @@ local Libraries = ReplicatedStorage:WaitForChild("Libraries")
 local AttributesLibrary = require(Libraries.CharacterLibrary.AttributesLibrary)
 local WeaponTiers = require(Libraries:WaitForChild("TierLibrary"):WaitForChild("WeaponTiers"))
 local ResolveTier = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/WeaponModelService/Tiers").Resolve
+local GearConfig = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/GearService/Config")
 
 --@ WeaponsLibrary is a FOLDER of one ModuleScript per weapon, not a single table.
 --@ The module NAME is the weapon id and must match the Tool's name exactly.
@@ -442,9 +443,9 @@ function CharacterProfile:ApplyRig(Character : Model, Tool : Tool?)
 	CharacterProfile.ClearRig(Character)
 	Character:SetAttribute(WeaponTiers.EquippedAttribute, nil)
 
-	local WeaponName = Tool and Tool.Name
+	local WeaponName = if Tool and Tool:GetAttribute(GearConfig.Item) == nil then Tool.Name else nil
 
-	if not WeaponName then
+	if not Tool or not WeaponName then
 		Character:SetAttribute("EquippedWeapon", nil)
 		return
 	end

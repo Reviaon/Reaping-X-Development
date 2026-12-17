@@ -11,4 +11,6 @@ return {
 	Joint = "GearJoint",
 	SwayTag = "GearSway", --@ CollectionService tag on joints the wearer's own client may move
 	SwayAttribute = "Sway", --@ On those joints: the `GearHandler` profile that moves them
+
+	Item = "Item", --@ On a Tool that isn't a weapon: what kind of item it is (`Placeable`); combat and weapon rigs skip it
 } :: Types.Config

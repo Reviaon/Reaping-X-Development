@@ -40,6 +40,10 @@ export type Config = {
 		Item: string,
 		Respawn: string,
 	},
+	Case: {
+		Library: { string },
+		Models: { string },
+	},
 }
 
 return {}

@@ -10,7 +10,7 @@ return{
 	HitYield = { "IsStunned", "GuardBroken", "IsGrappled", "IsChoked" },
 	HitGuard = { "IsGuarding" },
 	ActionLock = { "IsPushing", "IsSprintPushing", "IsTackling", "InPairScene", "IsCarrying", "IsGettingUp" },
-	CombatLock = { "IsSwimming" }, --@ No attack, push, tackle, shot or block starts under these, and one under way is dropped; movement (sprint) still works
+	CombatLock = { "IsSwimming", "IsPlacing" }, --@ No attack, push, tackle, shot or block starts under these, and one under way is dropped; movement (sprint) still works
 
 	PropertyModes = { JumpPower = "Min" },
 	

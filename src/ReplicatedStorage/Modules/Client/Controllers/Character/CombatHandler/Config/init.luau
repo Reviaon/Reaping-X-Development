@@ -7,6 +7,8 @@ local Ranged = require("@self/Ranged")
 local Scaling = require("@self/Scaling")
 local Schema = require("@self/Schema")
 
+local GearConfig = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/GearService/Config")
+
 local ResolveIndexed = Scaling.ResolveIndexed
 local ResolveNumber = Scaling.ResolveNumber
 
@@ -66,6 +68,12 @@ function CombatConfig:WeaponListener(controller, trove, onChanged: (weaponId: st
 
 	trove:Connect(Character.ChildAdded, function(child)
 		if not child:IsA("Tool") then return end
+
+		if child:GetAttribute(GearConfig.Item) ~= nil then
+			self:UpdateWeaponConfig(controller)
+			return
+		end
+
 		if not self.WeaponConfig[child.Name] then
 			warn("[CombatConfig] Tool '" .. child.Name .. "' has no WeaponConfig entry, ignoring.")
 			return
@@ -123,6 +131,7 @@ function CombatConfig:ResolveEquippedWeapon(controller): string?
 
 	local equippedTool = Character:FindFirstChildOfClass("Tool")
 	if not equippedTool then return nil end
+	if equippedTool:GetAttribute(GearConfig.Item) ~= nil then return nil end
 
 	local explicitWeapon = controller:Get("EquippedWeapon")
 		or controller:Get("Weapon")

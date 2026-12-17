@@ -27,4 +27,9 @@ return {
 		Item = "Item", --@ Attribute: which of that kind's items
 		Respawn = "Respawn", --@ Attribute (optional): seconds after it's taken that it comes back; without it, it doesn't
 	},
+
+	Case = {
+		Library = { "Libraries", "CaseLibrary" }, --@ Under ReplicatedStorage: one module per case, saying what can come out of it
+		Models = { "Storage", "Models", "Cases" }, --@ Under ReplicatedStorage: the model each case lies as
+	},
 } :: Types.Config
