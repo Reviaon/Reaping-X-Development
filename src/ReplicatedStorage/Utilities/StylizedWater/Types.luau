@@ -18,6 +18,13 @@ export type Settings = {
 	SwellVariation: number,
 	SwellCross: number,
 	SwellCrossAngle: number,
+	StormHeight: number,
+	StormSwell: number,
+	StormDetail: number,
+	StormSharpness: number,
+	StormSpeed: number,
+	StormBuild: number,
+	StormSettle: number,
 	NormalStrength: number,
 	ShadeScale: number,
 	ShadeSpeed: number,
@@ -101,6 +108,9 @@ export type Field = {
 	CausticUV: (self: Field, x: number, z: number, t: number) -> (number, number),
 	FlowOffset: (self: Field, t: number) -> (number, number),
 	MaxHeight: (self: Field) -> number,
+	SetStorm: (self: Field, amount: number) -> (),
+	Storm: number,
+	Pace: number,
 }
 
 export type WebMotion = {
@@ -147,6 +157,7 @@ export type WaterBody = {
 	Update: (self: WaterBody, t: number, focus: Vector3, frame: number) -> boolean,
 	SurfaceAt: (self: WaterBody, point: Vector3) -> (number?, Vector3?),
 	RestAt: (self: WaterBody, point: Vector3, reach: number) -> (number?, Vector3?),
+	SetStorm: (self: WaterBody, amount: number) -> (),
 	Destroy: (self: WaterBody) -> (),
 }
 

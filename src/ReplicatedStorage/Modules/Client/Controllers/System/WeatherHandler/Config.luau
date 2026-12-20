@@ -110,6 +110,10 @@ return {
 		ShakeRange = 140, --@ Studs from the character inside which a strike shakes the camera, fading to nothing at the edge
 	},
 
+	Swell = { --@ Defaults for the `Swell` effect, which raises stylized water (`Utilities/StylizedWater`) into storm waves as the weather comes in and lets it settle as it goes; each water preset's `Storm*` keys say how far
+		Strength = 1, --@ Share of full storm the waves reach in this weather, 0 to 1
+	},
+
 	Bodies = { --@ Body effects drawn from the `Weathered` status
 		Range = 160, --@ Studs from the camera within which they show at full detail
 		Least = 0.5, --@ Share of that range kept at the lowest detail

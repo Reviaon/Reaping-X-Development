@@ -20,8 +20,17 @@ function WaveField.new(settings: Types.Settings): Types.Field
 	self.Noise = NoiseTable.Get(settings.Seed, settings.NoiseSize, settings.NoisePeriod, settings.NoiseOctaves)
 	self.NoiseSize = settings.NoiseSize
 	self.Period = period
-	self.Height = settings.WaveHeight
-	self.Detail = settings.WaveDetail
+	self.Base = {
+		Height = settings.WaveHeight,
+		Detail = settings.WaveDetail,
+		Crest = settings.SwellHeight,
+		Sharpness = math.max(1, settings.SwellSharpness),
+	}
+	self.StormHeight = math.max(1, settings.StormHeight)
+	self.StormSwell = math.max(1, settings.StormSwell)
+	self.StormDetail = math.max(0, settings.StormDetail)
+	self.StormSharpness = math.max(0, settings.StormSharpness)
+	self.StormSpeed = math.max(1, settings.StormSpeed)
 	self.SwellX, self.SwellZ = math.cos(swell), math.sin(swell)
 	self.DetailX, self.DetailZ = math.cos(detail), math.sin(detail)
 	self.SwellSpeed = settings.WaveSpeed / period
@@ -31,8 +40,6 @@ function WaveField.new(settings: Types.Settings): Types.Field
 	if kx == 0 and kz == 0 then
 		kx = 1
 	end
-	self.Crest = settings.SwellHeight
-	self.CrestSharpness = math.max(1, settings.SwellSharpness)
 	self.CrestKX, self.CrestKZ = TAU * kx, TAU * kz
 	self.CrestRate = TAU * settings.WaveSpeed * math.sqrt(kx * kx + kz * kz) / period
 	local crossAngle = swell + math.rad(settings.SwellCrossAngle)
@@ -47,9 +54,8 @@ function WaveField.new(settings: Types.Settings): Types.Field
 	self.Variation = math.max(0, settings.SwellVariation) * 1.7
 	self.GroupSpeed = 0.5 * settings.WaveSpeed / period
 	self.CrestCurve = table.create(258, 0)
-	for i = 0, 257 do
-		self.CrestCurve[i + 1] = (2 * math.min(1, i / 256) ^ self.CrestSharpness - 1) * self.Crest
-	end
+	self.Storm = -1
+	self:SetStorm(0)
 
 	local shadeRepeats = math.max(1, math.round(period / (settings.NoisePeriod * math.max(1, settings.ShadeScale))))
 	self.ShadeFrequency = shadeRepeats / period
@@ -68,6 +74,24 @@ function WaveField.new(settings: Types.Settings): Types.Field
 	self.WarpSpeed = settings.CausticWarpSpeed / period
 	self.WarpRate = math.max(1, settings.WarpRate)
 	return (self :: any) :: Types.Field
+end
+
+function WaveField:SetStorm(amount: number)
+	local storm = math.clamp(amount, 0, 1)
+	if math.abs(storm - self.Storm) < 0.002 then
+		return
+	end
+	self.Storm = storm
+	local base = self.Base
+	self.Height = base.Height * (1 + (self.StormHeight - 1) * storm)
+	self.Detail = base.Detail + self.StormDetail * storm
+	self.Crest = base.Crest * (1 + (self.StormSwell - 1) * storm)
+	self.CrestSharpness = base.Sharpness + self.StormSharpness * storm
+	self.Pace = 1 + (self.StormSpeed - 1) * storm
+	local curve, crest, sharpness = self.CrestCurve, self.Crest, self.CrestSharpness
+	for i = 0, 257 do
+		curve[i + 1] = (2 * math.min(1, i / 256) ^ sharpness - 1) * crest
+	end
 end
 
 function WaveField:ShadeAt(x: number, z: number, t: number): Color3
@@ -128,7 +152,8 @@ function WaveField:FlowOffset(t: number): (number, number)
 end
 
 function WaveField:MaxHeight(): number
-	return self.Height * (1 + self.Detail) + self.Crest * 2
+	local base = self.Base
+	return base.Height * self.StormHeight * (1 + base.Detail + self.StormDetail) + base.Crest * self.StormSwell * 2
 end
 
 return WaveField

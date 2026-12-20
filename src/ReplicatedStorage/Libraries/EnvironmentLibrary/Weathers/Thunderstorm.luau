@@ -4,6 +4,7 @@ return {
 		Rain = { Kit = "Thunderstorm", Rate = 1300, Radius = 45 }, --@ 1300 a second over 45 studs matches the authored rig's density
 		Lightning = {}, --@ Draws the server's strikes; the look is in `WeatherHandler.Config.Lightning`
 		Surf = {}, --@ Wind-driven chop on open water and spray against rocks and banks; the look is in `WeatherHandler.Config.Surf`
+		Swell = { Strength = 1 }, --@ Stylized water swells to a full storm; the look is in `WeatherHandler.Config.Swell` and each water preset
 	},
 	Strikes = { Every = { 5, 12 }, Radius = 160, Near = 30 }, --@ Server strikes: seconds between, and studs from a random player they land within (and outside)
 	Visuals = { "ThunderstormGusts" }, --@ Camera-following models under `Storage.Particles.EnvironmentVFX`, added to the arena's

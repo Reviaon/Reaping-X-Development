@@ -11,11 +11,12 @@ local Config = require("@self/Config")
 local Lightning = require("@self/Lightning")
 local Rain = require("@self/Rain")
 local Surf = require("@self/Surf")
+local Swell = require("@self/Swell")
 local Types = require("@self/Types")
 
 local Attributes = EnvironmentLibrary.Attributes
 
-local effects: { [string]: Types.Effect } = { Rain = Rain, Lightning = Lightning, Surf = Surf }
+local effects: { [string]: Types.Effect } = { Rain = Rain, Lightning = Lightning, Surf = Surf, Swell = Swell }
 local running: { [string]: Types.Running } = {}
 
 local function same(a: { [string]: any }, b: { [string]: any }): boolean

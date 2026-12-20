@@ -30,6 +30,13 @@ return {
 	SwellVariation = 0.8, --@ how much swell sets rise and fade, 0 keeps every crest equal
 	SwellCross = 0.55, --@ share of a second crossing swell that breaks up the rhythm
 	SwellCrossAngle = 32, --@ degrees between the main and crossing swell
+	StormHeight = 1.6, --@ WaveHeight multiplier at full storm (`StylizedWater.SetStorm(1)`); weather fades it in
+	StormSwell = 1.6, --@ SwellHeight multiplier at full storm
+	StormDetail = 0.3, --@ added to WaveDetail at full storm, for choppier water
+	StormSharpness = 1, --@ added to SwellSharpness at full storm, for steeper crests
+	StormSpeed = 1.6, --@ how much faster the waves and caustic drift run at full storm
+	StormBuild = 0.15, --@ storm share per second the sea builds toward `SetStorm`; one setting for every body
+	StormSettle = 0.05, --@ storm share per second the sea calms, slower than it builds so a passing change of weather barely dips it
 	NormalStrength = 1.85, --@ lighting slope multiplier, drives sun glints
 	ShadeScale = 14, --@ approximate width of the drifting color patches in studs
 	ShadeSpeed = 3.4, --@ patch motion in studs per second

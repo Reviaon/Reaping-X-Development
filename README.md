@@ -1074,12 +1074,23 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
     - **Chop:** `Rate` (14 a second) directional `Wade` crests laid on open water within `Radius` (55), facing the wind ±`Spread` and carried downwind at `Drift` × its speed.
     - **Measured** in the Forest storm (wind 12.8, power 1), treading 20 studs off the rocks: about 15 crests a second and about 1 shore splash every 1–2 s; at most 68 ripple sheets up at once (`Ripples` `MaxVisible` raised from 48 to 80).
     - **Weathers:** only `Thunderstorm` lists it (`Surf = {}`); a lighter one for `Rain` is a line in its `Effects`.
+  - **Swell** (`WeatherHandler/Swell`, client): raises stylized water into storm waves with the weather's fade,
+    through `StylizedWater.SetStorm(level × Strength)`. `Rain` lists `Swell = { Strength = 0.45 }` and
+    `Thunderstorm` `Swell = { Strength = 1 }`; `AcidRain` has none, and opts in with the same line.
+    - **What a storm does** is each water preset's `Storm*` keys. The Forest lake (`LargeLake`) gets 1.5× the
+      noise swell, 1.7× the rolling swell, more chop, sharper crests and 1.7× the pace.
+    - **The sea eases** toward the weather at `StormBuild` (0.15 a second) and calms at `StormSettle` (0.05), so
+      switching from rain to a storm only dips it to 0.25 before it builds. Measured: rain reached 0.45 in
+      about 4 s, a storm reached 1 in about 6 s, and clearing calmed it over about 20 s.
+    - **Clearance:** calm crests peak at 1.8 studs; storm crests at about 2.4 in most spells and 3.4 at the
+      rarest, where the Forest's low banks start. Over 300 sampled moments, about 10 of 3,178 low-bank points
+      (3-stud spacing) were wet at once in a full storm, against 8 when calm; the centre rocks stay dry.
   - **The weathers** (each kit's rate matches its authored rig's density over 45 studs):
 
     | Weather | Lighting set | Kit | Rate | Body | Also |
     |---|---|---|---|---|---|
-    | `Rain` | `Rain` | `Rain` | 1180/s | `Wet` | |
-    | `Thunderstorm` | `Thunderstorm` | `Thunderstorm` | 1300/s | `Wet` | `ThunderstormGusts`, the sideways wind streaks; `Lightning`, a strike every 5–12 s within 30–160 studs of someone; `Surf`, chop and spray on the lakes |
+    | `Rain` | `Rain` | `Rain` | 1180/s | `Wet` | `Swell` at 0.45, rougher waves |
+    | `Thunderstorm` | `Thunderstorm` | `Thunderstorm` | 1300/s | `Wet` | `ThunderstormGusts`, the sideways wind streaks; `Lightning`, a strike every 5–12 s within 30–160 studs of someone; `Surf`, chop and spray on the lakes; `Swell`, full storm waves |
     | `AcidRain` | `Acid Rain` | `AcidRain` | 900/s | `AcidRain` | |
 
     The Forest rolls every 240 s at 25%, weighted Rain 2, Thunderstorm 1, AcidRain 1.
@@ -1786,7 +1797,8 @@ the part is the volume, its top face is the surface.
     Persistent model, so streaming never rebuilds the water.
     - The layered sheets it replaced are in `ServerStorage.Archive."Forest Arena Water"`.
   - **Waves:** `LargeLake` uses WaveHeight 0.6, SwellHeight 0.75 and NormalStrength 2.6 (0.4 / 0.45 / 2.2
-    read too flat in play). The surface stays within about 1.2 studs of the flat waterline.
+    read too flat in play). Calm crests peak at about 1.8 studs over the flat waterline. Rain and
+    thunderstorms raise them through `WeatherHandler/Swell`.
   - **Ripples** ride the waves (see `Ripples` above). `StylizedWater.SurfaceAt(point)` gives the drawn
     surface's height and normal for anything else that should float on it.
   - **A new lake:** add a part fitted to the open water with its edges under the banks, tag it

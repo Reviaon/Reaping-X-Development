@@ -13,11 +13,14 @@ StylizedWater.Config = Config
 StylizedWater.Bodies = {} :: { [BasePart]: Types.WaterBody }
 StylizedWater.Revision = 0
 StylizedWater.Rise = 0
+StylizedWater.Storm = 0
+StylizedWater.Sea = 0
 
 local connections: { RBXScriptConnection } = {}
 local pending: { [BasePart]: number } = {}
 local serial = 0
 local frame = 0
+local stepped: number? = nil
 
 local function measure()
 	local rise = 0
@@ -53,6 +56,7 @@ function StylizedWater.Create(part: BasePart, overrides: { [string]: any }?): Ty
 		return nil
 	end
 	result:Mount()
+	result:SetStorm(StylizedWater.Sea)
 	StylizedWater.Bodies[part] = result
 	measure()
 	return result
@@ -81,6 +85,16 @@ function StylizedWater.Step()
 	end
 	local now = Workspace:GetServerTimeNow()
 	local focus = camera.CFrame.Position
+	local elapsed = if stepped then math.max(0, now - stepped) else 0
+	stepped = now
+	local target, sea = StylizedWater.Storm, StylizedWater.Sea
+	if sea ~= target then
+		sea = if target > sea then math.min(target, sea + Config.StormBuild * elapsed) else math.max(target, sea - Config.StormSettle * elapsed)
+		StylizedWater.Sea = sea
+		for _, body in StylizedWater.Bodies do
+			body:SetStorm(sea)
+		end
+	end
 	local shaped = false
 	for _, body in StylizedWater.Bodies do
 		if body:Update(now, focus, frame) then
@@ -90,6 +104,10 @@ function StylizedWater.Step()
 	if shaped then
 		StylizedWater.Revision += 1
 	end
+end
+
+function StylizedWater.SetStorm(amount: number)
+	StylizedWater.Storm = math.clamp(amount, 0, 1)
 end
 
 function StylizedWater.SurfaceAt(point: Vector3): (number?, Vector3?)

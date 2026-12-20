@@ -2,6 +2,7 @@ return {
 	Lighting = "Rain", --@ Set under `Storage.Lighting`, one preset per time of day, stacked over the arena's
 	Effects = { --@ Client effects by name, each with settings over its Config defaults
 		Rain = { Kit = "Rain", Rate = 1180, Radius = 45 }, --@ 1180 a second over 45 studs matches the authored rig's density
+		Swell = { Strength = 0.45 }, --@ Stylized water picks up to a bit under half a storm; the look is in `WeatherHandler.Config.Swell` and each water preset
 	},
 	Sky = { Cover = 0.85, Density = 0.6, Color = Color3.fromRGB(190, 195, 205), Wind = { Speed = 10, Power = 0.5, Gust = 0.35 } }, --@ Grey overcast and a steadier breeze
 	Sounds = "Weather.Rain.Light", --@ Looped SoundLibrary path, played over the arena's track

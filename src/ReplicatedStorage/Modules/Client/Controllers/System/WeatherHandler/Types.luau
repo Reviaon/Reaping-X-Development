@@ -129,6 +129,10 @@ export type BodySettings = {
 	Fade: number,
 }
 
+export type SwellSettings = {
+	Strength: number,
+}
+
 export type Config = {
 	Kits: { string },
 	Folder: { string },
@@ -140,6 +144,7 @@ export type Config = {
 	Rain: RainSettings,
 	Lightning: LightningSettings,
 	Surf: SurfSettings,
+	Swell: SwellSettings,
 	Bodies: BodySettings,
 }
 

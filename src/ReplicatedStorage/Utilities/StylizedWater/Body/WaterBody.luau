@@ -352,10 +352,18 @@ function WaterBody:PlaceTiles(focus: Vector3)
 	Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
+function WaterBody:SetStorm(amount: number)
+	self.Field:SetStorm(amount)
+end
+
 function WaterBody:Update(t: number, focus: Vector3, frame: number): boolean
 	local settings: Types.Settings = self.Settings
+	local last = self.Last or t
+	self.Last = t
+	self.Clock = (self.Clock or t) + (t - last) * self.Field.Pace
+	local clock = self.Clock
 	if self.FlatTexture then
-		local u, v = self.Field:FlowOffset(t)
+		local u, v = self.Field:FlowOffset(clock)
 		self.FlatTexture.OffsetStudsU = -u * settings.CausticScale
 		self.FlatTexture.OffsetStudsV = -v * settings.CausticScale
 		return false
@@ -370,7 +378,7 @@ function WaterBody:Update(t: number, focus: Vector3, frame: number): boolean
 		if stage == 0 then
 			if tick ~= self.Tick then
 				self.Tick = tick
-				self.StageTime = tick / rate
+				self.StageTime = clock
 				chunk:Update(self.StageTime, "Heights")
 				self.Stage = 1
 			end
@@ -407,6 +415,7 @@ function WaterBody:Update(t: number, focus: Vector3, frame: number): boolean
 	end
 	self.Tick = tick
 	t = tick / rate
+	self.StageTime = clock
 	local surface: Types.Surface = self.Surface
 	local relative = surface.CFrame:PointToObjectSpace(focus)
 	if self.Motion and math.abs(relative.X) <= surface.SizeX / 2 + settings.FarDistance
@@ -418,9 +427,9 @@ function WaterBody:Update(t: number, focus: Vector3, frame: number): boolean
 		local dx, dz = relative.X - chunk.CenterX, relative.Z - chunk.CenterZ
 		local distance = math.sqrt(dx * dx + dz * dz + relative.Y * relative.Y)
 		if distance <= settings.NearDistance then
-			chunk:Update(t)
+			chunk:Update(clock)
 		elseif distance <= settings.FarDistance and (tick + index) % settings.FarInterval == 0 then
-			chunk:Update(t)
+			chunk:Update(clock)
 		end
 	end
 	return true
@@ -476,7 +485,7 @@ function WaterBody:HeightLocal(x: number, z: number): (number, number, number)
 		end
 	end
 	if found.Round then
-		local field, t = self.Field, (self.Tick or 0) / self.Settings.UpdateRate
+		local field, t = self.Field, self.StageTime or 0
 		local height = field:HeightAt(x, z, t)
 		return height, field:HeightAt(x + 1, z, t) - height, field:HeightAt(x, z + 1, t) - height
 	end
