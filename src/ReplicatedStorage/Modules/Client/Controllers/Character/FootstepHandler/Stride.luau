@@ -6,7 +6,7 @@ local Stride = {}
 local CORNERS = { Vector3.new(-0.5, -0.5, -0.5), Vector3.new(0.5, -0.5, -0.5), Vector3.new(-0.5, -0.5, 0.5), Vector3.new(0.5, -0.5, 0.5) }
 
 function Stride.Foot(leg: BasePart): Types.Foot
-	return { Leg = leg, Armed = false, Peak = 0, Settling = false }
+	return { Leg = leg, Armed = false, Peak = 0, Settling = false, Lowest = math.huge, PlantedAt = -math.huge }
 end
 
 function Stride.Tip(leg: BasePart): Vector3
@@ -26,23 +26,38 @@ end
 function Stride.Reset(foot: Types.Foot)
 	foot.Armed = false
 	foot.Settling = false
+	foot.Lowest = math.huge
 end
 
-local function swinging(height: number, other: number): boolean
-	if height >= Config.Lift then return true end
+local function swinging(height: number, other: number, low: boolean): number?
+	if height >= Config.Lift then return Config.Rise end
+	if not low then return nil end
 
 	local swing = Config.Swing
-	return height - other >= swing.Gap and height >= -swing.Sink
+	return if height - other >= swing.Gap and height >= -swing.Sink then swing.Rise else nil
 end
 
-function Stride.Planted(foot: Types.Foot, height: number, other: number): boolean
+function Stride.Low(character: Model): boolean
+	for _, name in Config.Swing.When do
+		if character:GetAttribute(name) then return true end
+	end
+
+	return false
+end
+
+function Stride.Planted(foot: Types.Foot, height: number, other: number, body: number, now: number, low: boolean): boolean
 	if foot.Settling then
+		foot.Lowest = math.min(foot.Lowest, body)
 		if height > other and height < Config.Lift then return false end
 		foot.Settling = false
 	end
 
 	if not foot.Armed then
-		if swinging(height, other) then
+		foot.Lowest = math.min(foot.Lowest, body)
+
+		local rise = swinging(height, other, low)
+
+		if rise and body >= foot.Lowest + rise and now - foot.PlantedAt >= Config.Rest then
 			foot.Armed = true
 			foot.Peak = height
 		end
@@ -51,10 +66,13 @@ function Stride.Planted(foot: Types.Foot, height: number, other: number): boolea
 	end
 
 	foot.Peak = math.max(foot.Peak, height)
-	if height > math.min(Config.Contact, foot.Peak - Config.Swing.Drop) then return false end
+	if height > (if low then math.min(Config.Contact, foot.Peak - Config.Swing.Drop) else Config.Contact) then return false end
+	if body > foot.Lowest + Config.Land then return false end
 
 	foot.Armed = false
 	foot.Settling = true
+	foot.Lowest = body
+	foot.PlantedAt = now
 	return true
 end
 

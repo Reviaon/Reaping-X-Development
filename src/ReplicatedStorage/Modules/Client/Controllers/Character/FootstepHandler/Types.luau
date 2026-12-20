@@ -13,12 +13,16 @@ export type Foot = {
 	Armed: boolean,
 	Peak: number,
 	Settling: boolean,
+	Lowest: number,
+	PlantedAt: number,
 }
 
 export type LowSwing = {
 	Gap: number,
 	Sink: number,
 	Drop: number,
+	Rise: number,
+	When: { string },
 }
 
 export type Watch = {
@@ -83,6 +87,9 @@ export type Config = {
 	Airborne: number,
 	Lift: number,
 	Contact: number,
+	Rise: number,
+	Land: number,
+	Rest: number,
 	Swing: LowSwing,
 	RayUp: number,
 	RayDepth: number,

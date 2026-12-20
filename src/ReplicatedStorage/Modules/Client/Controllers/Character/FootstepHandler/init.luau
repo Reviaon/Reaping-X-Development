@@ -2,8 +2,9 @@
 	**FootstepHandler**: footprint puffs under every planted foot, and pebbles kicked up when sprinting
 	- **Who:** every player body with R6 legs (`Config.Legs`) within `Config.Range` of the camera; drawn on each client, nothing is networked
 	- **When** (`Stride`): a foot plants the moment it touches down, when the lowest edge of a leg that lifted `Lift` off the floor comes back to `Contact`
-	  - Low swings (`Swing`, the crouched bow walks): a foot near the floor and `Gap` above the other plants once it falls `Drop` from its peak
+	  - Low swings (`Swing`, the crouched bow walks): only while crouched (`Swing.When`), a foot near the floor and `Gap` above the other plants once it falls `Drop` from its peak
 	  - Works for any clip at any speed, walking backwards or strafing too; one swing is one step
+	  - Measured against the body too, not just the floor: the leg must really lift (`Rise`) before it can step again and be back down (`Land`) to touch down, and no foot steps twice within `Rest`. A floor changing under a foot (slats, ledges, props) used to fake swings and spam steps (Jae)
 	  - The old trigger (the end of the leg's forward swing) fired ~0.11 s after touchdown, and the step sounded off-beat
 	  - Only while moving faster than `MinSpeed` on the ground
 	- **Ground** (`Ground`): the floor under the foot picks the kind (grass, sand, or ground for anything else) and gives its colour
@@ -172,6 +173,8 @@ local function step(watch: Types.Watch)
 		return
 	end
 
+	local low = Stride.Low(watch.Character)
+
 	for index, foot in watch.Feet do
 		local tip = tips[index]
 		local height = heights[index]
@@ -189,7 +192,9 @@ local function step(watch: Types.Watch)
 			end
 		end
 
-		if not Stride.Planted(foot, height, if other == math.huge then height else other) then continue end
+		local body = Stride.Bottom(foot.Leg) - root.Position.Y
+
+		if not Stride.Planted(foot, height, if other == math.huge then height else other, body, os.clock(), low) then continue end
 
 		local ground = Ground.Under(tip)
 		if not ground then continue end

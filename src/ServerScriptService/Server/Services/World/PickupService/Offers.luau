@@ -53,6 +53,7 @@ function Offers.Put(instance: PVInstance, offer: Types.Offer): boolean
 
 		busy = true
 
+		local point = anchor.WorldPosition
 		local ran, given = pcall(offer.Give, player, character)
 
 		if not ran then
@@ -65,7 +66,7 @@ function Offers.Put(instance: PVInstance, offer: Types.Offer): boolean
 		end
 
 		instance:Destroy()
-		Offers.Taken:Fire(player, offer)
+		Offers.Taken:Fire(player, offer, point)
 	end
 
 	local bounds = Rest.Bounds(instance)

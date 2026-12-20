@@ -25,10 +25,15 @@ return {
 	Airborne = 1, --@ Studs the lower foot of another player's body may be off the floor and still count as on the ground; their Humanoid's FloorMaterial isn't kept on this client
 	Lift = 0.15, --@ Studs a foot's lowest edge must rise off the floor before its next touchdown counts, so one swing is one step (a walk lifts it ~0.25)
 	Contact = 0, --@ Studs above the floor the lowest edge of a lifted foot plants at; raise it to sound a touch earlier
+	Rise = 0.25, --@ Studs the leg must really have lifted, measured against the body rather than the floor, since its lowest point after the last step before it can step again; the floor changing under a foot (slats, ledges, props, gaps) no longer fakes a swing (Jae: steps spammed on uneven surfaces). A walk's swing peaks 0.5 above that point and its stance stays under 0.23
+	Land = 0.15, --@ Studs above that lowest point, against the body, the leg must be back down within for a touchdown to count; a raised floor under a swinging leg no longer plants it (a walk touches down 0–0.1 above it)
+	Rest = 0.12, --@ Fewest seconds between two steps of one foot, whatever the floor does
 	Swing = { --@ Low swings that never reach `Lift`, as in the crouched bow walks
 		Gap = 0.12, --@ Studs a foot must rise above the other foot to count as swinging
 		Sink = 0.05, --@ Studs under the floor that swing may still peak
 		Drop = 0.06, --@ Studs it falls from that peak to plant, when the peak is under `Contact`
+		Rise = 0.1, --@ `Rise` for these low swings, which lift the leg less against the body (not yet measured on the crouched walks)
+		When = { "IsCrouching", "Sneaking" }, --@ Character attributes, any one true, under which low swings count at all: the crouch, on its own client (`IsCrouching`) and as the server tells everyone (`StealthLibrary.Sneaking`). Standing on uneven floors, one foot reads higher than the other and faked low swings (Jae: step spam)
 	},
 	
 	RayUp = 1, --@ Studs above a foot the floor probe starts

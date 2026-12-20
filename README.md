@@ -854,6 +854,31 @@ return Medicine
   - **Measured** (Forest grass): it landed 4.3 studs from where the tribute died and was at rest within 1.2 s.
 - **Not built yet — looting** (Jae's plan): a prompt on the dropped bag opens a list of what's in it, with a "loot all" button and taking single items. It will likely be a `PickupService` kind on the `DroppedBackpack` tag. The bag holds nothing yet. Dropped bags don't expire yet.
 
+### Picking up: the swipe
+
+A player taking a pickup swipes it with their right hand, the arm turned toward it (Jae, 2026-12-17).
+
+- **Clip:**
+  - **Source:** `Swipe` (`Storage.Animations.Player.Interaction.Swipe`, place-only) is asset **123103825978504** (`Player_HandSwipe`, group 724361513), uploaded from `Workspace.swipeanim.AnimSaves.HandSwipe` (1 s, right arm only).
+  - **One-shot:** the export was looped; it was uploaded as a one-shot and played with `Loop` off.
+  - **Priority `Action3`:** above the weapon idles (`Action`, the bow's `Action2`), block idle, sprint, land and slide; below attacks, rolls, recovery and pair scenes (`Action4`). At `Action` it was averaged with a weapon idle on the right arm (Jae: wrong while idle with a weapon). Over the bow idle it missed the item by up to 38° and held 1.6 studs off its pose; at `Action3` it was within 3–8° and 0.01 studs.
+- **Who plays what** (`Character/SwipeHandler`):
+  - **This player:** on `ProximityPromptService.PromptTriggered` for a pickup's prompt, the clip plays at once on their own body. It reaches everyone through their Animator.
+  - **Everyone else:** when the server gives the item, `PickupService.Swiped` sends (character, where it lay) to the other clients. `Offers.Taken` now carries that point too.
+- **The aim** (`Reach`; Jae: the limb oriented toward the object, the clip still intact): around the reach, after the clip poses the arm (`PreSimulation`), the clip's own `Right Shoulder` motion is turned by the rotation that takes its reach onto the item. It is let go as the hand pulls in, so the rest plays exactly as authored.
+  - **The clip's shape:** the hand reaches forward and 22° down at 0.17 s (`Aim`, against the torso), pulls in to the chest by the left shoulder by 0.25 s, holds there to 0.5 s, and returns to rest by 0.9 s.
+  - **Timing:** the turn comes in by `Full` (0.12 s), holds through the reach to `Hold` (0.17 s) and is let go by `Gone` (0.27 s), as the hand reaches the chest.
+  - **Reaching across:** the right arm turns at most `Across` (45°) left of forward. Further left it would pass through the torso, so items there (or behind-left) are reached at 45°.
+  - **Earlier versions, replaced:**
+    - **Pulling the arm at the item** (85% from 0.28 to 0.5 s) flattened the pull-in (Jae: it didn't look like the whole clip played).
+    - **Turning the whole clip** (held to 0.6 s) turned the pull-in too (Jae: still cut short at some angles). For items to the left, the chest hold ended behind the back or up to 0.47 studs inside the torso. For items to the right, the hand held out at the side and never came in.
+  - **Why not IKControl:** rooted at the arm it pulled the arm off the body, and `LookAt` from the torso lifted it 1.5 studs.
+- **Measured in play** (items 3–4 studs out, below the shoulder):
+  - **Reach:** within 3.5° of the item in front, on the ground, 45° left, 70° right and 130° behind-right. At 80° left and 130° behind-left it stops at the 45° cap (28° and 69° off).
+  - **Pull-in:** the chest hold lands at the authored pose (−0.99, 0.95, −0.90 against the torso) at every angle.
+  - **Torso:** no part of the arm enters it at any angle. The full 1 s clip plays every time.
+  - **Console:** no new errors.
+
 ### Placement
 
 Tents, campfires and anything else a player carries and puts down in the world. They come from pickups (the arena centre, later) as Tools.
@@ -2904,6 +2929,14 @@ own screen.
   - Measured against touchdown in play: steps now sound within a frame of it, walking forward or backing up. The old reach trigger (the end of the forward swing) was ~0.11 s late and sounded off-beat.
   - Works for any clip at any speed, backwards and strafing too, and gives one step per lift. `Contact` above 0 sounds a touch earlier.
   - **Low swings** (`Config.Swing`): the crouched bow walks keep the feet low, and some swings peak only 0.01–0.13 studs off the floor (strafing left while firing, under 0.04), so `Lift` missed about half their steps. A foot also counts as swinging once it is `Gap` (0.12) above the other foot while within `Sink` (0.05) of the floor. It plants at `Contact`, or `Drop` (0.06) below its peak when that peak is under `Contact`.
+  - **Only while crouched** (`Swing.When`: `IsCrouching` on its own client, or the server's replicated `Sneaking`). Standing on an uneven floor, one foot reads higher than the other and faked low swings.
+  - **Against the body, not just the floor** (Jae, 2026-12-17: steps spammed when the surface under a player kept changing): the floor height is read under each foot every frame, so slats, ledges, props or gaps under a foot looked like lifts and touchdowns.
+    - **Lift:** a foot now arms only when its leg has really lifted against the body (lowest edge minus the root's height) by `Rise` (0.25; `Swing.Rise` 0.1 when crouched) from its lowest point since its last step.
+    - **Touchdown:** it plants only once the leg is back down within `Land` (0.15) of that point.
+    - **Rate:** no foot steps twice within `Rest` (0.12 s).
+    - **Measured walk:** a leg swings 0.5 above its low point against the body, stands at 0.12–0.23, and touches down at 0–0.1.
+    - **Measured** (walking, 10 studs/s, 4 s each): flat 8 steps, 1.2-stud slats alternating 0.5 in height 8 (it was 45 in 3.5 s, 13 a second), random 0.2–0.8 steps 8.
+    - **Not measured:** sprinting and the crouched walks with these settings (forcing sprint speed left the character standing in the test setup).
     - A planted foot can't swing again until it has dropped to the other foot's height (or clears `Lift`), so the body's bob can't count a step twice.
     - Checked frame by frame on a rig against every walk, strafe, sprint and crouch clip: their steps land on exactly the same frames as before, and every crouched bow walk (and firing while walking) now steps on both feet.
   - **Step files start at their impact.** Each footstep entry's `StartAt` (or per-id `Trim`) skips the file's near-silent lead-in, less 10 ms. Without it the impact lagged touchdown by 0.05–0.09 s, which is most noticeable at a sprint's 0.37 s cadence.

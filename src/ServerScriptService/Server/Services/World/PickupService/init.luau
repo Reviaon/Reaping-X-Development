@@ -5,7 +5,7 @@
 	- **Make**, **Lay** and **Still** are its steps on their own, for anything that places an item itself (`LandingService`)
 	- **Spots** are parts tagged `PickupSpot` in the place, each filled with the pickup its attributes name (`Spots`)
 	- **Kinds** (`Kinds/<Kind>`) build an item and hand it over; `Libraries/PickupLibrary/<Kind>` (optional) says who may take it. A new kind is a new module, no change here
-	- **Taking** (`Offers`): the first player allowed to, in reach and not stunned or held gets it, once. `Taken` fires with the player and the offer
+	- **Taking** (`Offers`): the first player allowed to, in reach and not stunned or held gets it, once. `Taken` fires with the player, the offer and where it lay; `Swiped` tells every other client, so they aim the taker's arm at it (`SwipeHandler`)
 	- **The prompt** is Roblox's own ProximityPrompt (`Prompt`); each client's `PickupHandler` hides the ones its player can't take
 ]]
 local Jloader = require("@game/ReplicatedStorage/JLoader")
@@ -18,10 +18,21 @@ local Rest = require("@self/Rest")
 local Spots = require("@self/Spots")
 local Types = require("@self/Types")
 
-local PickupService = Jloader.CreateService({ Name = script.Name })
+local PickupService = Jloader.CreateService({
+	Name = script.Name,
+	Signals = { Remote = { "Swiped" } },
+})
 
 PickupService.Taken = Offers.Taken
 PickupService.Config = Config
+
+Offers.Taken:Connect(function(player: Player, _offer: Types.Offer, point: Vector3)
+	local character = player.Character
+
+	if character then
+		PickupService.Swiped:FireExcept(player, character, point)
+	end
+end)
 
 function PickupService:Offer(instance: PVInstance, offer: Types.Offer): boolean
 	return Offers.Put(instance, offer)
