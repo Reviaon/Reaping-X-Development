@@ -22,6 +22,7 @@ export type Stance = {
 	moving: { [string]: string | { [string]: string } }?,
 	under: { string }?,
 	speeds: { [string]: number }?,
+	aim_line: string?,
 }
 
 export type CursorStyle = {

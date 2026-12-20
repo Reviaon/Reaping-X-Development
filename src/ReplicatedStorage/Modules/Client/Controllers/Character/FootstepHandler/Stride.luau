@@ -6,7 +6,7 @@ local Stride = {}
 local CORNERS = { Vector3.new(-0.5, -0.5, -0.5), Vector3.new(0.5, -0.5, -0.5), Vector3.new(-0.5, -0.5, 0.5), Vector3.new(0.5, -0.5, 0.5) }
 
 function Stride.Foot(leg: BasePart): Types.Foot
-	return { Leg = leg, Armed = false, Peak = 0, Settling = false, Lowest = math.huge, PlantedAt = -math.huge }
+	return { Leg = leg, Armed = false, Peak = 0, Settling = false, Lowest = math.huge, PlantedAt = -math.huge, ArmedAt = -math.huge }
 end
 
 function Stride.Tip(leg: BasePart): Vector3
@@ -37,6 +37,14 @@ local function swinging(height: number, other: number, low: boolean): number?
 	return if height - other >= swing.Gap and height >= -swing.Sink then swing.Rise else nil
 end
 
+function Stride.Still(character: Model): boolean
+	for _, name in Config.Still do
+		if character:GetAttribute(name) ~= nil then return true end
+	end
+
+	return false
+end
+
 function Stride.Low(character: Model): boolean
 	for _, name in Config.Swing.When do
 		if character:GetAttribute(name) then return true end
@@ -60,8 +68,14 @@ function Stride.Planted(foot: Types.Foot, height: number, other: number, body: n
 		if rise and body >= foot.Lowest + rise and now - foot.PlantedAt >= Config.Rest then
 			foot.Armed = true
 			foot.Peak = height
+			foot.ArmedAt = now
 		end
 
+		return false
+	end
+
+	if now - foot.ArmedAt > Config.Stale then
+		Stride.Reset(foot)
 		return false
 	end
 

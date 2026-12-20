@@ -52,11 +52,21 @@ local function blendOut(state: State)
 	end)
 end
 
+local function dust(state: State, on: boolean)
+	if Config.Dust == "" then return end
+
+	state.controller.AttackService:BroadcastVisual(state.controller, {
+		Effect = Config.Dust,
+		Info = { Character = state.character, On = on },
+	})
+end
+
 local function finish(state: State, reason: Reason, notify: boolean, fade: number?)
 	if state.finished then return end
 
 	state.finished = true
 	state.trove:Destroy()
+	dust(state, false)
 
 	if Config.BlendOut.On[reason] and state.velocity.Parent == state.root then
 		blendOut(state)
@@ -192,6 +202,7 @@ function SlideComponent:Activate(controller, _fade: number?, onEnd: ((reason: Re
 	state.velocity.Parent = root
 
 	Feel.Start(state)
+	dust(state, true)
 
 	state.trove:Add(RunService.RenderStepped:Connect(function(dt)
 		step(state, dt)

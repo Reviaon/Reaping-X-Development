@@ -1,4 +1,5 @@
 local Shot = require("../Shooting/Shot")
+local Stance = require("../Pose/Stance")
 local ProjectileService = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Combat/ProjectileService")
 local AimLineService = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Combat/AimLineService")
 
@@ -11,6 +12,18 @@ local function lineFor(state, style: string)
 
 	state.line = AimLineService.new(style)
 	state.lineStyle = style
+
+	if AimLineService.Style(style).Straight then
+		state.lineOptions = {
+			alpha = 1,
+			prepare = function()
+				state.lineOptions.params = ProjectileService.Params(state.lineShot)
+			end,
+		}
+
+		return state.line
+	end
+
 	state.lineOptions = {
 		alpha = 1,
 		prepare = function()
@@ -36,8 +49,17 @@ local function alphaOf(state): number
 	return math.clamp((os.clock() - state.phaseStart) / state.clipLength, 0, 1)
 end
 
+local function styleOf(controller, projectile): string?
+	if not projectile then return nil end
+
+	local stance = Stance.Of(controller, projectile)
+	local style = if stance and stance.aim_line then stance.aim_line else projectile.aim_line
+
+	return if typeof(style) == "string" then style else nil
+end
+
 function Line.Update(controller, state, projectile)
-	local style = projectile and projectile.aim_line
+	local style = styleOf(controller, projectile)
 	local alpha = if typeof(style) == "string" then alphaOf(state) else 0
 	if alpha <= 0 then return Line.Hide(state) end
 

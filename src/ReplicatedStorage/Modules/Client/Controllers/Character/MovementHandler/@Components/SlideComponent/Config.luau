@@ -3,8 +3,8 @@ return {
 	Source = "Slide", --@ NoRotate source and FOV hold key
 
 	MinEntrySpeed = 24, --@ Flat studs/s the run needs to drop into a slide; slower, the crouch key just crouches
-	EntryBoost = 12, --@ Studs/s the drop adds on top of the run; a 35 studs/s sprint drops in at 47
-	MaxSpeed = 55, --@ Studs/s cap, downhill included
+	EntryBoost = 16, --@ Studs/s the drop adds on top of the run; a 35 studs/s sprint drops in at 51 (12 read slightly slow)
+	MaxSpeed = 60, --@ Studs/s cap, downhill included
 
 	Friction = 17, --@ Studs/s² lost on flat ground, times the floor's material share; from a 34 studs/s sprint on flat grass 2.0 s and 57 studs
 	GravityScale = 0.4, --@ Share of world gravity that pulls the slide along a slope, both ways
@@ -13,8 +13,8 @@ return {
 	MaxTime = 2.4, --@ Seconds one slide lasts at most, even downhill
 	Cooldown = 2.5, --@ Seconds after a slide before the next can start
 
-	TurnRate = 60, --@ Degrees per second the movement keys bend the slide
-	TurnCost = 0.3, --@ Share of speed lost per 180 degrees turned
+	TurnRate = 150, --@ Degrees per second the movement keys (or a held key under a turning camera) bend the slide; at the 47 studs/s drop that carves about an 18-stud radius (60 read as locked to one direction)
+	TurnCost = 0.2, --@ Share of speed lost per 180 degrees turned
 	BrakeDot = -0.35, --@ Holding against the slide below this dot brakes instead of steering
 	Brake = 25, --@ Extra studs/s² lost while braking
 	FaceRate = 14, --@ How fast the body turns to face the slide
@@ -74,4 +74,6 @@ return {
 	CameraDropTime = 0.3, --@ Seconds the camera takes to sink
 
 	Fov = -8, --@ Degrees held on the camera's FOV through the slide (sprint holds -15)
+
+	Dust = "Movement.SlideDust", --@ ClientEffects path of the dust laid under the slide, played here and relayed to every other client; "" for none
 }

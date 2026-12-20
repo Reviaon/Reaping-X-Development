@@ -45,6 +45,12 @@ end
 function Line:Draw(origin: Vector3, velocity: Vector3, gravity: Vector3, duration: number, options)
 	options = options or {}
 
+	local style = self.parts.style
+
+	if style.Straight then
+		gravity = Vector3.zero
+	end
+
 	local alpha = math.clamp(if typeof(options.alpha) == "number" then options.alpha else 1, 0, 1)
 
 	if alpha <= 0 or duration <= Config.MinDuration then
@@ -57,8 +63,13 @@ function Line:Draw(origin: Vector3, velocity: Vector3, gravity: Vector3, duratio
 			options.prepare()
 		end
 
-		local reach = self.parts.style.Reach
+		local reach = style.Reach
 		local limit = if typeof(reach) == "number" then math.min(duration, reach) else duration
+		local speed = velocity.Magnitude
+
+		if typeof(style.Length) == "number" and speed > 0 then
+			limit = math.min(limit, style.Length / speed)
+		end
 		local at, result = Arc.Trace(limit, options.steps or Config.Steps, options.cast or Arc.Caster(origin, velocity, gravity, options.params))
 
 		self.origin, self.velocity, self.gravity, self.duration = origin, velocity, gravity, duration

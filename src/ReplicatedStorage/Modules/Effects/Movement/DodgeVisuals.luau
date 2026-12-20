@@ -13,6 +13,11 @@ DodgeVisuals.Settings = {
 	Lifetime = 3,
 	Sustain = "Recolor",
 
+	Ground = { --@ Emitters only kicked up when the dodge starts on the floor
+		Emitters = { "Smoke" }, --@ Dropped from the kit when the body is off the ground as it dodges
+		Reach = 4, --@ Studs below the root the floor must be within (a standing root is 3 up)
+	},
+
 	Directions = {
 		W = "FrontDash",
 		S = "BackDash",
@@ -22,6 +27,26 @@ DodgeVisuals.Settings = {
 }
 
 local active = setmetatable({}, { __mode = "k" })
+
+local function grounded(character: Model, root: BasePart): boolean
+	local ignore: { Instance } = { character }
+	local world = workspace:FindFirstChild("World")
+
+	for _, name in { "Live", "Visuals" } do
+		local folder = world and world:FindFirstChild(name)
+
+		if folder then
+			table.insert(ignore, folder)
+		end
+	end
+
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore
+	params.RespectCanCollide = true
+
+	return workspace:Raycast(root.Position, Vector3.yAxis * -DodgeVisuals.Settings.Ground.Reach, params) ~= nil
+end
 
 local function replace(character: Model)
 	local entry = active[character]
@@ -60,6 +85,7 @@ DodgeVisuals.Dodge = function(Info)
 	if not asset then return end
 
 	local entry = replace(character)
+	local strip = if grounded(character, root) then nil else settings.Ground.Emitters
 	local delay = Info.Redirect and 0 or asset:GetAttribute("EmitDelay") or 0
 	local sustain = typeof(Info.Duration) == "number" and {
 		Name = settings.Sustain,
@@ -76,7 +102,7 @@ DodgeVisuals.Dodge = function(Info)
 	task.delay(delay, function()
 		if not root.Parent or active[character] ~= entry then return end
 
-		entry.Effect, entry.Emission = VisualsCore.SpawnEffect(Info, settings, asset, root, { Sustain = sustain, Recolor = recolor })
+		entry.Effect, entry.Emission = VisualsCore.SpawnEffect(Info, settings, asset, root, { Sustain = sustain, Recolor = recolor, Strip = strip })
 	end)
 end
 

@@ -15,6 +15,7 @@ export type Foot = {
 	Settling: boolean,
 	Lowest: number,
 	PlantedAt: number,
+	ArmedAt: number,
 }
 
 export type LowSwing = {
@@ -31,6 +32,7 @@ export type Watch = {
 	Humanoid: Humanoid,
 	Feet: { Foot },
 	Own: boolean,
+	Stilled: number?,
 }
 
 export type PebbleSettings = {
@@ -84,12 +86,15 @@ export type Config = {
 	Range: number,
 	MinSpeed: number,
 	SwimStatus: string,
+	Still: { string },
+	StillGrace: number,
 	Airborne: number,
 	Lift: number,
 	Contact: number,
 	Rise: number,
 	Land: number,
 	Rest: number,
+	Stale: number,
 	Swing: LowSwing,
 	RayUp: number,
 	RayDepth: number,

@@ -118,6 +118,22 @@ local function ApplyRecolor(effect: Instance, recolor)
 	end
 end
 
+local function ApplyStrip(effect: Instance, names)
+	if typeof(names) ~= "table" then return end
+
+	local strip = {}
+
+	for _, name in names do
+		strip[name] = true
+	end
+
+	for _, descendant in effect:GetDescendants() do
+		if descendant:IsA("ParticleEmitter") and strip[descendant.Name] then
+			descendant:Destroy()
+		end
+	end
+end
+
 --@ A `Ground` spec drops the asset's pivot to that many studs above the floor under it, so dust authored on the ground stays there while the host flies
 local function GroundIgnore(): Instance?
 	local world = workspace:FindFirstChild("World")
@@ -354,6 +370,7 @@ function VisualsCore.SpawnEffect(controller, settings, asset, host, spec)
 
 	ApplySustain(attack_vfx.Effect, spec.Sustain)
 	ApplyRecolor(attack_vfx.Effect, spec.Recolor)
+	ApplyStrip(attack_vfx.Effect, spec.Strip)
 
 	emission = forge.emit(attack_vfx.Effect)
 	emission.Finished:finally(function()

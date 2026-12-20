@@ -141,6 +141,17 @@ local function grounded(watch: Types.Watch, heights: { [number]: number }): bool
 	return lowest <= Config.Airborne
 end
 
+local function still(watch: Types.Watch): boolean
+	local now = os.clock()
+
+	if Stride.Still(watch.Character) then
+		watch.Stilled = now
+		return true
+	end
+
+	return watch.Stilled ~= nil and now - watch.Stilled < Config.StillGrace
+end
+
 local function step(watch: Types.Watch)
 	local root = watch.Root
 	local velocity = root.AssemblyLinearVelocity * FLAT
@@ -148,6 +159,7 @@ local function step(watch: Types.Watch)
 
 	if not root.Parent or watch.Humanoid.Health <= 0 or speed < Config.MinSpeed
 		or watch.Humanoid:GetState() == Enum.HumanoidStateType.PlatformStanding or watch.Character:GetAttribute(Config.SwimStatus)
+		or still(watch)
 	then
 		reset(watch)
 		return

@@ -97,6 +97,7 @@ Schema.ProjectileStance = {
 	moving = "table",
 	under = "table",
 	speeds = "table",
+	aim_line = "string",
 }
 
 Schema.ProjectileMoving = {

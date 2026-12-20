@@ -354,8 +354,16 @@ Pressing C while sprinting at speed slides instead of crouching (`@Components/Sl
   - The slide's floor and wall checks look through `World.Visuals` and anything that doesn't collide (`SlideComponent/Motion.Params`). Before this, the bow's aim line ended the slide as a `Wall`.
   - A full draw takes 1.5 s and the slide about 2 s, so a draw started early fires mid-slide.
 - **Jump:** Space mid-slide or just after it settles back to sprint before the humanoid leaves the ground, so it's the plain sprint jump (`RunJumpComponent`, `sprintjump`), C held or not. Nothing extra is added.
-- **Length:** the drop adds `EntryBoost` 12 to the run (cap 55) and `Friction` is 17, so a 34 studs/s sprint on flat grass slides 2.0 s and 57 studs. Slopes pull at 0.4 of gravity. A slide can't start again for `Cooldown` 2.5 s; C in that window just crouches.
-- **Tuning:** every number is in `SlideComponent/Config`.
+- **Length:** the drop adds `EntryBoost` 16 to the run (cap 60) and `Friction` is 17, so a 35 studs/s sprint on flat grass drops in at 50 and slides 2.35 s and 73 studs (Jae, 2026-12-20: slightly faster; 12 gave 57 studs). Slopes pull at 0.4 of gravity. A slide can't start again for `Cooldown` 2.5 s; C in that window just crouches.
+- **Steering:** the movement keys bend the slide at `TurnRate` 150° a second, losing `TurnCost` 0.2 of the speed per 180° turned; a key held against the slide brakes instead. Under a turning camera a held key steers too, since it's camera-relative. At 60° a second it read as locked to one direction.
+  - Measured with D held from a 45 studs/s drop (before the boost went to 16): a 90° turn in about 0.6 s.
+- **Dust** (`Effects/Movement/SlideDust`, `Config.Dust`): the slide sends `{ Character, On }` through `AttackService:BroadcastVisual` as it starts and ends, so every client lays the dust under that body.
+  - **Asset:** `Storage.Particles.MovementVFX.SlideDust` (place only), imported from Workspace 2026-12-20: a 4 × 1 × 2 part, four `Recolor` emitters, and a V wake of two beams from its `start` attachment. Its textures are uploaded by malnurp, like the Dodge and Footstep sets.
+  - **Placed every frame:** the copy is anchored, hidden and non-colliding. The part sits under the root and the `start` attachment lands on the floor ahead, facing the way the body travels (below `Turn` 1 studs/s it keeps the last facing) and tilted to the slope. Over a ledge its emitters and beams pause.
+  - **Recolour:** every `Recolor` emitter takes the floor's colour from `FootstepHandler/Surface/Ground` (the same look the footprints use), checked every `Repaint` 0.1 s.
+  - **Ending:** the emitters stop with the slide and the copy goes after `Linger` 1.6 s, so its last particles play out. `Timeout` 6 s clears one whose stop never arrives.
+  - Measured: the dust stayed under the body with its floor face at the floor, turned with the slide through the carve, took the grass colour, and was gone 1.6 s after the slide ended.
+- **Tuning:** every number is in `SlideComponent/Config` and `SlideDust/Config`.
 
 ---
 
@@ -708,6 +716,9 @@ The Spear, Trident and Dagger can be thrown. A thrown weapon leaves its owner's 
   - **Turn:** `Aim.Face` turns the archer by the angle that puts the aim point on the line along the arrow's axis.
   - **Pitch:** the arms (`Aim.ArrowPitch`) add the difference between the line's pitch to the aim point and the arrow's own pitch.
   - A throw has no held arrow, so it lines up its `from` point instead. Mid-reload (no arrow on the string) it falls back to the shoulder.
+- **Crouched sight** (Jae, 2026-12-20): a stance's `aim_line` replaces the weapon's while that stance holds. The bow's `IsCrouching` stance uses `Sight` (`AimLineService/Styles/Sight`): a straight line along the shot that fades out over `Length` 90 studs, with no landing marker. It shows exactly where the shot points but not how far it drops, so range is the archer's call; the arrow still flies its arc.
+  - **Straight styles** (`Straight = true`) draw without gravity and trace a straight ray, ending early where it meets a surface. `Length` caps them in studs.
+  - Measured while holding a draw: standing, the arc with its marker; pressing C, the straight line (start direction equal to the line's own, end fully faded) with no marker; letting go of C, the arc and marker again.
 
 ### Where shots land
 
@@ -2953,6 +2964,7 @@ own screen.
   afterimage, tinted to the body's `Torso` colour (`Afterimage/Config`).
 - **Where:**
   - **Dodge:** `Movement.DodgeVisuals`, through VisualsCore's `Recolor` spec.
+    - **Ground smoke:** the `Smoke` emitters only play when the dodge starts on the floor (`DodgeVisuals.Settings.Ground`: a ray `Reach` 4 studs down from the root as the dodge begins, through `World.Live` and `World.Visuals` and anything that doesn't collide). Started in the air, they're dropped from the kit through VisualsCore's `Strip` spec, which removes named emitters before the effect plays. Measured: ground dodges kept 3 `Smoke`, a dodge mid-jump (root 5.5 up) kept none and all 17 other emitters.
   - **Sprint jump:** `StumbleRunJump`, played by AnimationVisualsHandler (`UniversalSprintJump`).
     AnimationVisualsHandler tints every effect it spawns; before this, the jump showed the authored skin tone.
   - **Swim dive leap:** the same `StumbleRunJump` on `SwimDive2` (`FullJump`, so only the leap's rise
@@ -2988,6 +3000,10 @@ own screen.
     - **Measured** (walking, 10 studs/s, 4 s each): flat 8 steps, 1.2-stud slats alternating 0.5 in height 8 (it was 45 in 3.5 s, 13 a second), random 0.2–0.8 steps 8.
     - **Not measured:** sprinting and the crouched walks with these settings (forcing sprint speed left the character standing in the test setup).
     - A planted foot can't swing again until it has dropped to the other foot's height (or clears `Lift`), so the body's bob can't count a step twice.
+    - **After a slide** (Jae, 2026-12-20: no footsteps or sounds once a slide ended, until the player stopped): the slide rides the root higher than a stand, and its 0.3 s blend back to the run reaches 0.1–0.2 studs lower against the body than any stride. That low point became the foot's mark, so every later touchdown fell short of `Land`.
+      - **Fix:** under any `Still` status (`IsSliding`) and for `StillGrace` (0.35 s) after it, the feet don't step and start over.
+      - **Other players:** this client can't see their slide status, so a lifted foot that hasn't touched down within `Stale` (1.2 s) starts over too.
+      - **Measured** sprinting through a slide: steps every 0.29–0.30 s before it, the first 0.46 s after standing up, then every 0.3 s again. Before the fix: none in 5 s of sprinting.
     - Checked frame by frame on a rig against every walk, strafe, sprint and crouch clip: their steps land on exactly the same frames as before, and every crouched bow walk (and firing while walking) now steps on both feet.
   - **Step files start at their impact.** Each footstep entry's `StartAt` (or per-id `Trim`) skips the file's near-silent lead-in, less 10 ms. Without it the impact lagged touchdown by 0.05–0.09 s, which is most noticeable at a sprint's 0.37 s cadence.
   - Measured in play: every step fires within 0.013 s of its touchdown, and with SoundService's resident copies (see Sounds → Preloading) its audio starts 0.005–0.02 s after that.

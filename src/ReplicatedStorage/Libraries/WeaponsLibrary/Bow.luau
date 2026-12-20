@@ -107,6 +107,7 @@ return {
 					},
 				},
 				under = { "draw", "fire" }, --@ Phases that play over the hold clip, which keeps their legs
+				aim_line = "Sight", --@ Crouched, the aim line is a straight faded sight with no drop or landing marker: exact on direction, but range is the archer's call. The arrow still flies its arc
 				speeds = {
 					draw = 7 / 18, --@ The 0.58 s crouched draw stretched to the standing draw's 1.5 s
 				},
