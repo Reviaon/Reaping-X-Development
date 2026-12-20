@@ -14,6 +14,7 @@ export type Config = {
 	Tile: number,
 	MaxVisible: number,
 	Lift: number,
+	WaterBrightness: number,
 	Thickness: number,
 	Range: number,
 	Folder: string,
@@ -34,6 +35,7 @@ export type Options = {
 
 export type Tile = {
 	Part: Part,
+	Gui: SurfaceGui,
 	Image: ImageLabel,
 	Frame: number,
 	Age: number,
@@ -45,6 +47,8 @@ export type Tile = {
 	Drift: Vector3,
 	Since: number,
 	Local: CFrame?,
+	Water: boolean,
+	Revision: number,
 }
 
 return {}

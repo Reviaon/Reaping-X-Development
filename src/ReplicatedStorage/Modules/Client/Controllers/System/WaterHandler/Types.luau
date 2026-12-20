@@ -154,6 +154,11 @@ export type UnderwaterSettings = {
 	Field: FieldSettings,
 }
 
+export type StylizedSettings = {
+	Enabled: boolean,
+	Tag: string,
+}
+
 export type Config = {
 	Tag: string,
 	ScrollTag: string,
@@ -162,6 +167,7 @@ export type Config = {
 	Default: { number },
 	Wobble: number,
 	WobbleSpeed: number,
+	Stylized: StylizedSettings,
 	Wade: WadeSettings,
 	Limbs: LimbSettings,
 	Underwater: UnderwaterSettings,

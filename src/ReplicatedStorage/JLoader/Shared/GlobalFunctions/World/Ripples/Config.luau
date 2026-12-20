@@ -40,6 +40,7 @@ return {
 	Tile = 128,
 	MaxVisible = 80, --@ The oldest one is reused past this; rain on the water keeps a dozen or so up, and a storm's chop (`WeatherHandler` `Surf`) about 25 more
 	Lift = 0.055, --@ Studs above the surface the sheet sits
+	WaterBrightness = 2, --@ SurfaceGui Brightness of a sheet riding `StylizedWater`, so the white rings stand out from its bright caustic web; 3 starts to glow
 	Thickness = 0.02,
 	Range = 200, --@ Studs from the camera past which nothing is drawn
 	Folder = "Ripples", --@ Made under World.Visuals (or Workspace) on the client

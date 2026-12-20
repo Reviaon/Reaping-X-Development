@@ -1,3 +1,5 @@
+local StylizedWater = require("@game/ReplicatedStorage/Utilities/StylizedWater")
+
 local Config = require("./Config")
 local Types = require("./Types")
 
@@ -44,7 +46,7 @@ local function build(): Types.Tile
 	image.ImageRectSize = Vector2.new(Config.Tile, Config.Tile)
 	image.Parent = gui
 
-	return { Part = part, Image = image, Frame = 0, Age = 0, Duration = 1, Origin = CFrame.identity, Anchor = nil, AnchorFrom = Vector3.zero, Follow = 0, Drift = Vector3.zero, Since = 0, Local = nil }
+	return { Part = part, Gui = gui, Image = image, Frame = 0, Age = 0, Duration = 1, Origin = CFrame.identity, Anchor = nil, AnchorFrom = Vector3.zero, Follow = 0, Drift = Vector3.zero, Since = 0, Local = nil, Water = false, Revision = 0 }
 end
 
 function Pool.Level(anchor: BasePart, height: number): CFrame
@@ -52,6 +54,16 @@ function Pool.Level(anchor: BasePart, height: number): CFrame
 	local look = anchor.CFrame.LookVector * Vector3.new(1, 0, 1)
 
 	return if look.Magnitude > 1e-3 then CFrame.lookAt(at, at + look.Unit) else CFrame.new(at)
+end
+
+function Pool.Settle(tile: Types.Tile, frame: CFrame): CFrame
+	tile.Revision = StylizedWater.Revision
+	local at = frame.Position
+	local height, up = StylizedWater.RestAt(at, tile.Part.Size.X / 2)
+
+	if not height or not up then return frame end
+
+	return CFrame.fromRotationBetweenVectors(Vector3.yAxis, up) * frame.Rotation + Vector3.new(at.X, height + Config.Lift, at.Z)
 end
 
 function Pool.Take(): Types.Tile
@@ -69,6 +81,10 @@ function Pool.Take(): Types.Tile
 end
 
 function Pool.Step(delta: number): number
+	local parts: { BasePart } = {}
+	local frames: { CFrame } = {}
+	local revision = StylizedWater.Revision
+
 	for index = #active, 1, -1 do
 		local tile = active[index]
 		tile.Age += delta
@@ -88,20 +104,32 @@ function Pool.Step(delta: number): number
 
 			local anchor = tile.Anchor
 			local offset = tile.Drift * tile.Since
+			local moved: CFrame? = nil
 
 			if tile.Local and anchor and anchor.Parent then
-				tile.Part.CFrame = Pool.Level(anchor, tile.Origin.Y) * CFrame.new(offset) * tile.Local
-				continue
+				moved = Pool.Level(anchor, tile.Origin.Y) * CFrame.new(offset) * tile.Local
+			else
+				if anchor and tile.Follow > 0 and anchor.Parent then
+					offset += (anchor.Position - tile.AnchorFrom) * Vector3.new(1, 0, 1) * tile.Follow
+				end
+
+				if offset ~= Vector3.zero then
+					moved = tile.Origin + offset
+				end
 			end
 
-			if anchor and tile.Follow > 0 and anchor.Parent then
-				offset += (anchor.Position - tile.AnchorFrom) * Vector3.new(1, 0, 1) * tile.Follow
-			end
-
-			if offset ~= Vector3.zero then
-				tile.Part.CFrame = tile.Origin + offset
+			if tile.Water and (moved or tile.Revision ~= revision) then
+				table.insert(parts, tile.Part)
+				table.insert(frames, Pool.Settle(tile, moved or tile.Origin))
+			elseif moved then
+				table.insert(parts, tile.Part)
+				table.insert(frames, moved)
 			end
 		end
+	end
+
+	if #parts > 0 then
+		workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 
 	return #active

@@ -12,6 +12,11 @@ return {
 	Wobble = 0.1, --@ Share of its speed a layer's scroll wanders by, on noise so it eases rather than jitters
 	WobbleSpeed = 0.08, --@ How quickly that wander moves
 
+	Stylized = { --@ Animated stylized surfaces (`Utilities/StylizedWater`) on parts tagged `Tag`; each part's `Preset` attribute picks the look (`LargeLake` for the Forest's big lake)
+		Enabled = true,
+		Tag = "StylizedWater", --@ Separate from `Water`: the swim volumes stay as they are, and a stylized part marks only the drawn surface
+	},
+
 	Wade = { --@ Walking through water shallower than the hips: a crest on the water at every planted foot, and the wade sound worn while moving
 		Effect = { "Storage", "Particles", "MovementVFX", "Swimming", "Wade" }, --@ Under ReplicatedStorage; sounds faded in and out, emitters authored on switched only with `Spray`
 		Timeout = 30, --@ Seconds to wait for it

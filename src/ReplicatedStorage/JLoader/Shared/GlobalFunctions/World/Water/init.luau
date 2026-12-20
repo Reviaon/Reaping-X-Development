@@ -1,5 +1,7 @@
 local CollectionService = game:GetService("CollectionService")
 
+local StylizedWater = require("@game/ReplicatedStorage/Utilities/StylizedWater")
+
 local Config = require("@self/Config")
 local Types = require("@self/Types")
 
@@ -99,8 +101,15 @@ local function plane(top: Types.Top, point: Vector3): number
 	return centre.Y - (normal.X * (point.X - centre.X) + normal.Z * (point.Z - centre.Z)) / normal.Y
 end
 
+local function waves(point: Vector3, flat: number): number
+	local height = StylizedWater.SurfaceAt(Vector3.new(point.X, flat, point.Z))
+
+	return height or flat
+end
+
 function Water.At(point: Vector3, slack: number?): (number?, BasePart?, number?)
 	local give = slack or 0
+	local rise = StylizedWater.Rise
 	local bestSurface, bestPart, bestDepth = nil, nil, nil
 
 	for part in gather() do
@@ -108,8 +117,12 @@ function Water.At(point: Vector3, slack: number?): (number?, BasePart?, number?)
 
 		local top = Water.Top(part)
 
-		if top and inside(part, point, top.Axis, give) then
-			local surface = plane(top, point)
+		if top and inside(part, point, top.Axis, give + rise) then
+			local flat = plane(top, point)
+			local surface = if rise > 0 then waves(point, flat) else flat
+
+			if rise > 0 and not inside(part, point, top.Axis, give + math.max(surface - flat, 0)) then continue end
+
 			local depth = surface - point.Y
 
 			if not bestDepth or depth > bestDepth then

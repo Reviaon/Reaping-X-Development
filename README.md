@@ -1591,6 +1591,13 @@ the part is the volume, its top face is the surface.
 - **`GlobalFunctions.Water`:** `At(point, slack)` returns the surface height, the part and the depth
   (negative above the surface). A Cylinder whose axis stands upright is a round pool, so the Forest's lakes
   are tested as circles. Box tests only, no rays.
+  - **On stylized water** (client): where a `StylizedWater` body covers the part, the surface is the drawn wave
+    height (`StylizedWater.SurfaceAt`), and the part counts up to the crest. So swimming, limbs, wading,
+    splashes, ripples and the underwater camera all follow the waves. The server has no bodies and stays flat.
+    - Measured in the Forest lake: a floating swimmer rose and fell with the swell, about 0.35 studs under it,
+      and a fall from 17 studs entered the swim as before. `At` costs about 5 µs either way.
+    - Storm `Slosh` still tilts the `Water` part, but a stylized surface doesn't tilt, so swimmers on it follow
+      the waves they see instead.
 - **SwimHandler** (`Controllers/Character/SwimHandler`, client): the swim starts when the water is 0.5 studs
   over the root and the floor is out of standing reach. It ends when the shore lifts the body out.
   - **Body:** PlatformStanding (enabled only for the swim, since spawn disables it against flings), plus three
@@ -1722,6 +1729,18 @@ the part is the volume, its top face is the surface.
   - **Sheets:** 1024 × 1024, an 8 × 8 grid of 128 px frames, played once from the kind's `Start` frame. Pooled
     SurfaceGui tiles under `World.Visuals.Ripples`, one shared RenderStepped, the oldest reused past 48,
     nothing past 200 studs.
+  - **On stylized water:** a sheet emitted over a `StylizedWater` body rides its waves. `Pool.Settle` asks
+    `StylizedWater.RestAt` where a flat sheet that wide rests: it clears the surface at its centre and four
+    edge points, and tilts with the slope. Sheets re-settle each time the wave mesh changes
+    (`StylizedWater.Revision`, about 20 times a second) and all moves go out in one `BulkMoveTo`.
+    - Measured in Studio Play over the Forest lake with 45 sheets up: 6.5 ms/s on top of the 9.7 ms/s the
+      flipbooks already cost. Sheets sat 0.04–0.19 studs above the waves.
+    - Anywhere else the sheets stay flat as before.
+    - They draw at `WaterBrightness` 2 there (`Ripples/Config`), so the white rings stand out from the bright
+      caustic web.
+    - **Close up** they had been almost invisible. The stylized water's see-through near-camera layers sit right
+      under the camera, and Roblox draws see-through parts far to near, so those layers covered them. Those
+      layers' bounds now reach `DetailSink` (200) studs under the water, so they draw first.
   - **Kinds:**
     - `Entry` (14 studs, 1.94 s, from frame 6): every arrival in the water, sent by `Movement.WaterSplash`,
       scaled by the body's speed (0.75–1.4): a dive leap about 11.6 studs, a hard fall up to 19.6. The splash goes off the moment the lowest corner of any limb meets
@@ -1759,6 +1778,25 @@ the part is the volume, its top face is the surface.
 - **WaterHandler/Underwater:** while the camera is under, it holds the `Underwater` overlay (lighting set, the
   `Underwater.Beds.Ambience` bubbles and the muffle), and runs `Underwater/Field`: motes, rising bubbles and
   a blur that thickens looking down.
+- **WaterHandler/Stylized:** starts `Utilities/StylizedWater`, the animated stylized surface (waves, caustics
+  that break apart and rejoin, drifting colour patches). It draws parts tagged `StylizedWater`
+  (`WaterHandler.Config.Stylized.Tag`); the `Water` swim volumes stay as they were.
+  - **Forest's big lake:** `Forest Arena.Main.WaterSurface.StylizedLake_28` (place only) is a hidden 788 × 794
+    part whose top is the old waterline (28.33). Its `Preset` attribute is `LargeLake`. It sits in a
+    Persistent model, so streaming never rebuilds the water.
+    - The layered sheets it replaced are in `ServerStorage.Archive."Forest Arena Water"`.
+  - **Waves:** `LargeLake` uses WaveHeight 0.6, SwellHeight 0.75 and NormalStrength 2.6 (0.4 / 0.45 / 2.2
+    read too flat in play). The surface stays within about 1.2 studs of the flat waterline.
+  - **Ripples** ride the waves (see `Ripples` above). `StylizedWater.SurfaceAt(point)` gives the drawn
+    surface's height and normal for anything else that should float on it.
+  - **A new lake:** add a part fitted to the open water with its edges under the banks, tag it
+    `StylizedWater`, and set `Preset`. Any `StylizedWater.Config` key can be set as an attribute.
+  - **Cost:** `LargeLake` lays fixed tiles that share one animated mesh, so a lake of any size costs one tile.
+    - Measured in Studio Play over the Forest lake: about 68 ms of client script per second (1.2 ms a frame
+      at 60 fps), down from 118 ms before tuning.
+    - The strand breakup is most of that. `CausticBreakup` 0 turns it off.
+  - **Needs** Experience Settings → Security → "Allow Mesh / Image APIs". Without it the lake falls back to
+    a flat scrolling texture. The images are owned by Sizzorsx.
 - **Assets** (place only):
   - The clips are in `Storage.Animations.Player.Movement.Swimming`, re-uploaded to the group from UFG's.
   - `Wake`, `Body`, `Splash`, `Wade` and `Droplet` are in `Storage.Particles.MovementVFX.Swimming`.

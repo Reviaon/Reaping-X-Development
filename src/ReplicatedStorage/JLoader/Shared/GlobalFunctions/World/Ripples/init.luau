@@ -1,5 +1,7 @@
 local RunService = game:GetService("RunService")
 
+local StylizedWater = require("@game/ReplicatedStorage/Utilities/StylizedWater")
+
 local Config = require("@self/Config")
 local Types = require("@self/Types")
 local Pool = require("@self/Pool")
@@ -62,6 +64,8 @@ function Ripples.Emit(kind: string, at: Vector3, travel: Vector3?, options: Type
 	tile.Drift = if given.Drift then Vector3.new(given.Drift.X, 0, given.Drift.Z) else Vector3.zero
 	tile.Since = 0
 	tile.Local = nil
+	tile.Water = StylizedWater.SurfaceAt(centre) ~= nil
+	tile.Gui.Brightness = if tile.Water then Config.WaterBrightness else 1
 
 	if anchor and given.Attach then
 		local level = Pool.Level(anchor, centre.Y)
@@ -79,6 +83,10 @@ function Ripples.Emit(kind: string, at: Vector3, travel: Vector3?, options: Type
 	tile.Frame = first
 	tile.Age = first / Config.Frames * duration
 	tile.Duration = duration
+
+	if tile.Water then
+		tile.Part.CFrame = Pool.Settle(tile, tile.Part.CFrame)
+	end
 
 	if not connection then
 		connection = RunService.RenderStepped:Connect(step)
