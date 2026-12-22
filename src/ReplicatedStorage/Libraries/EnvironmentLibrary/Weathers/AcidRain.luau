@@ -7,5 +7,6 @@ return {
 	Sounds = "Weather.Rain.Light", --@ Looped SoundLibrary path, played over the arena's track
 	Duck = 0.45, --@ Share of the arena's ambience volume kept while this weather's sound plays
 	Body = "AcidRain", --@ Body effect under `Storage.Particles.WeatherVFX.Bodies` shown on anyone under open sky
+	Douses = 1 / 12, --@ Share of a fire under open sky it puts out each second: a campfire is out in 12 seconds
 	Duration = { 90, 150 }, --@ Seconds a rolled spell lasts, picked between these
 }

@@ -23,6 +23,13 @@ Schema.Weapon = {
 	idle_priority = "string",
 	projectile = "table",
 	throw = "table",
+	flame = "table",
+	plain = "boolean",
+}
+
+Schema.Flame = {
+	seconds = "number",
+	wick = "string",
 }
 
 Schema.Projectile = {
@@ -401,6 +408,10 @@ function Schema.Validate(weapon: string, data)
 
 	if typeof(data.idle_priority) == "string" and not pcall(function() return Enum.AnimationPriority[data.idle_priority] end) then
 		warn(`[CombatConfig] {weapon}.idle_priority "{data.idle_priority}" is not an AnimationPriority.`)
+	end
+
+	if typeof(data.flame) == "table" then
+		validateShape(weapon, "flame.", data.flame, Schema.Flame)
 	end
 
 	if typeof(data.projectile) == "table" then

@@ -46,6 +46,10 @@ function WeaponModelService.Tier(weapon: string, requested: any): (string, BaseP
 	return Tiers.Resolve(weapon, requested)
 end
 
+function WeaponModelService.Label(weapon: string, tier: string): string
+	return if Tiers.Has(weapon) then `{tier} {weapon}` else weapon
+end
+
 function WeaponModelService.Build(weapon: string, requested: any): (BasePart?, CFrame)
 	local _, variant = WeaponModelService.Tier(weapon, requested)
 	local source = variant or native(weapon)

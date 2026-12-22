@@ -11,6 +11,14 @@ export type Config = {
 	Lit: string,
 	Reach: number,
 	Arrow: number,
+	Kind: string,
+	Began: string,
+	Ends: string,
+	Fuel: string,
+	Out: string,
+	Brush: { Kind: string, Burnt: string, Share: number, Height: number, Reach: number },
+	Quench: string,
+	QuenchDepth: number,
 }
 
 export type Piece = BasePart | Bone

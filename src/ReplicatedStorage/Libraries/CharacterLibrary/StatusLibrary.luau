@@ -153,6 +153,13 @@ return{
 			Priority = 0;
 		};
 
+		IsEngulfed = { --@ Every part of them burning: held by FireService while they lie burning to death
+			WalkSpeed = 0,
+			JumpPower = 0,
+			AutoRotate = false,
+			Priority = 11;
+		};
+
 		IsChoking = { --@ Holding a chokehold (PushLibrary.Grab); hittable, see HitExposed
 			Priority = 9;
 		};

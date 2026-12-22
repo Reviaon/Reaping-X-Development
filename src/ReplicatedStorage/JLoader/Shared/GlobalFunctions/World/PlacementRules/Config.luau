@@ -20,6 +20,7 @@ return {
 		Clearance = 0.4, --@ Studs at the bottom of the footprint left out of the overlap check, for bumps in the ground
 		Inset = 0.2, --@ Studs trimmed off each side of the footprint in the overlap check
 		Facing = 0, --@ Degrees it turns from its pivot facing away from the camera; 0 turns the tents' doors to the player
+		Sink = 0, --@ Studs of its bottom set into the ground
 	},
 
 	Snug = 1, --@ Studs under the footprint (past `Clearance`) that ground must be found within

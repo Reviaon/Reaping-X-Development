@@ -1,6 +1,7 @@
 local Jloader = require("@game/ReplicatedStorage/JLoader")
 local Fire = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Fire")
 
+local Brush = require("./Brush")
 local Burns = require("./Burns")
 local Config = require("./Config")
 
@@ -10,11 +11,13 @@ local Contact = {}
 
 local since: { [Instance]: number } = {}
 
-local function near(root: BasePart, sources: { Instance }): { Instance }
+local function near(root: BasePart, model: Model, sources: { Instance }): { Instance }
 	local found = {}
 
 	for _, source in sources do
-		if (Fire.Middle(source) - root.Position).Magnitude <= Config.Contact.Near then
+		local reach = Config.Contact.Near + (if source:IsA("BasePart") and Fire.IsBrush(source) then source.Size.Magnitude / 2 else 0)
+
+		if (Fire.Middle(source) - root.Position).Magnitude <= reach and not source:IsDescendantOf(model) then
 			table.insert(found, source)
 		end
 	end
@@ -22,37 +25,50 @@ local function near(root: BasePart, sources: { Instance }): { Instance }
 	return found
 end
 
-local function touching(model: Model, sources: { Instance }): { string }
-	local names = {}
+local function touching(model: Model, sources: { Instance }): ({ string }, Instance?)
+	local names: { string }, heights: { [string]: number }, one: Instance? = {}, {}, nil
 
 	for _, piece in Fire.Parts.All(model) do
 		for _, source in sources do
 			if Fire.Touches(source, piece) then
+				heights[piece.Name] = Fire.Parts.Frame(piece).Position.Y
 				table.insert(names, piece.Name)
+				one = source
 				break
 			end
 		end
 	end
 
-	return names
+	table.sort(names, function(a, b)
+		return heights[a] < heights[b]
+	end)
+
+	return names, one
 end
 
 local function look(model: Model, sources: { Instance }, now: number): boolean
 	local root = model:FindFirstChild("HumanoidRootPart")
 	if not root or not root:IsA("BasePart") then return false end
 
-	local close = near(root, sources)
+	local close = near(root, model, sources)
 	if #close == 0 or StatusService:IsHitImmune(model) then return false end
 
-	local names = touching(model, close)
+	local names, source = touching(model, close)
 	if #names == 0 then return false end
 
-	since[model] = since[model] or now
-	if now - since[model] < Config.Contact.Catch then return true end
+	since[model] = since[model] or now + Config.Contact.Catch
+
+	local by = if source then Brush.By(source) else nil
 
 	for _, name in names do
-		if Burns.Left(model, name) < Config.Burn.Seconds - Config.Contact.Again then
-			Burns.Start(model, name)
+		local left = Burns.Left(model, name)
+
+		if left > 0 then
+			if left < Config.Burn.Seconds - Config.Contact.Again then
+				Burns.Start(model, name, nil, by)
+			end
+		elseif now >= since[model] and Burns.Start(model, name, nil, by) then
+			since[model] = now + Config.Contact.Each
 		end
 	end
 

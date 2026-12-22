@@ -1,5 +1,6 @@
 --[[@
 	**Weapon**: any weapon in `WeaponsLibrary` with a rig, lying in its tier's mesh
+	- `Items` leaves out `plain` weapons (the torch), so no Weapon Case rolls one; a case can still name one
 	- **Detail:** `Tier`; without one it's the default tier
 	- Taking it puts the weapon's Tool in the backpack, so it goes on the body like any stowed weapon
 ]]
@@ -16,7 +17,7 @@ function Weapon.Items(): { string }
 	local names: { string } = {}
 
 	for name, data in CombatConfig.WeaponConfig do
-		if data.Rig then
+		if data.Rig and not data.plain then
 			table.insert(names, name)
 		end
 	end
@@ -25,20 +26,21 @@ function Weapon.Items(): { string }
 end
 
 function Weapon.Make(item: string, details: Types.Details): Types.Made?
-	if not table.find(Weapon.Items(), item) then return nil end
+	local data = CombatConfig.WeaponConfig[item]
+	if not data or not data.Rig then return nil end
 
 	local requested = details[WeaponTiers.Attribute]
 	local tier = WeaponModelService.Tier(item, requested)
 	local piece = WeaponModelService.Build(item, tier)
 	if not piece then return nil end
 
-	if requested ~= nil and requested ~= tier then
+	if requested ~= nil and requested ~= tier and not data.plain then
 		warn(`[PickupService] {item} has no "{requested}" tier, so this one is {tier}`)
 	end
 
 	return {
 		Instance = piece,
-		Label = `{tier} {item}`,
+		Label = WeaponModelService.Label(item, tier),
 		Details = { [WeaponTiers.Attribute] = tier },
 
 		Give = function(player: Player): boolean

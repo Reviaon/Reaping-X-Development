@@ -30,6 +30,8 @@ local function resolve(name: string, entry: Types.Entry): Types.Spec
 		Clearance = entry.Clearance or defaults.Clearance,
 		Inset = entry.Inset or defaults.Inset,
 		Facing = entry.Facing or defaults.Facing,
+		Sink = entry.Sink or defaults.Sink,
+		Fuel = entry.Fuel,
 	}
 end
 
@@ -74,6 +76,14 @@ function Library.Names(): { string }
 	table.sort(names)
 
 	return names
+end
+
+function Library.Sink(model: Instance): number
+	for _, spec in gather() do
+		if spec.Model == model.Name then return spec.Sink end
+	end
+
+	return 0
 end
 
 function Library.Template(name: string): Model?

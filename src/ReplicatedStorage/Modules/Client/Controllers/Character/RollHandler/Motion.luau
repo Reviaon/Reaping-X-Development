@@ -118,6 +118,12 @@ return function(RollHandler)
 
 		statuses():SetStatus(character, Config.Status, true, duration)
 		statuses():SetStatus(character, Config.RotateStatus, true, duration, Config.FacingSource)
+
+		local service = Jloader.GetService("CombatService")
+
+		if service and service.ReportRoll then
+			service.ReportRoll:Fire()
+		end
 	end
 
 	function RollHandler:_rolling(rolling: Types.Rolling)

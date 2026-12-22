@@ -23,8 +23,41 @@ return {
 		Most = 1.8,
 	},
 
+	Drawn = { --@ Fires with a `FireKind`: burning brush and torches, drawn from the pool
+		Range = 240, --@ Studs from the camera
+		Most = 16, --@ Nearest at once; brush past that still chars and still burns whoever is in it
+		Poll = 0.05,
+		Swing = 9, --@ Studs a second a wick moves against its holder's body from which its streak shows
+		Grow = 1.2, --@ Seconds to full height
+		Gain = 0.7, --@ Loudness of one catching, against a body's
+		Brush = {
+			Loose = { Share = 0.6, Height = 0.55, Buried = 0 }, --@ Grass: share of its width and height the flames rise from
+			Solid = { Share = 0.95, Height = 1, Buried = 0.3 }, --@ Bushes, which hide what is inside them: all of it, drawn this share of its width nearer the camera
+			Wide = 7, --@ Studs across the look was written for
+			Scale = Vector2.new(0.7, 1.5), --@ Least and most size against that
+			Amount = Vector2.new(0.6, 1.8), --@ Least and most flames
+		},
+	},
+
+	Char = { --@ What burning does to grass and bushes, kept for the rest of the match
+		Poll = 0.2,
+		Step = 0.04, --@ Share between changes; each is a render update
+		Bush = 9, --@ Studs high from which any plant leaves a husk, not stubble, as solid bushes always do
+		Left = { Grass = Vector3.new(0.8, 0.22, 0.8), Bush = Vector3.new(0.75, 0.5, 0.75) }, --@ Share of its size that is left
+		Color = Color3.fromRGB(24, 21, 19),
+	},
+
+	Low = { --@ Fires in the world burning down and being put out
+		Range = 160, --@ Studs from the camera
+		Poll = 0.25,
+		Last = 45, --@ Seconds from its end a fire starts to sink
+		Least = 0.35, --@ How high it still is as it goes out
+		Steps = 12, --@ Heights between the two
+		Puff = "Puff", --@ `FireLibrary` look as one goes out
+	},
+
 	Prompt = {
-		Action = "Light arrow",
+		Actions = { Arrow = "Light arrow", Torch = "Light torch", Fire = "Light fire" },
 		Object = "Fire",
 		Hold = 0.35, --@ Seconds held
 		Poll = 0.1, --@ Seconds between looks for a fire in reach

@@ -7,6 +7,8 @@ export type Entry = {
 	Clearance: number?,
 	Inset: number?,
 	Facing: number?,
+	Sink: number?,
+	Fuel: number?,
 }
 
 export type Spec = {
@@ -19,6 +21,8 @@ export type Spec = {
 	Clearance: number,
 	Inset: number,
 	Facing: number,
+	Sink: number,
+	Fuel: number?,
 }
 
 export type Footprint = {
@@ -42,6 +46,7 @@ export type Config = {
 		Clearance: number,
 		Inset: number,
 		Facing: number,
+		Sink: number,
 	},
 	Snug: number,
 	Ignored: {

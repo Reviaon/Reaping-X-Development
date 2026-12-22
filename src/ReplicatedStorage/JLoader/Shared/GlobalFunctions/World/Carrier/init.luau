@@ -5,6 +5,7 @@
 	- **`Add` / `Remove`:** the flights in the air on this machine (`RetrievalService` on the server, `RetrievalHandler` on clients)
 	- **`Crossing`:** where a segment first goes into a flight's hull (`Config.Hull`), for shots at it, with how fast the hull is moving there; free while nothing is flying
 	- **`Struck`** fires on this machine only, when a shot it draws hits a hull
+	- **`Wash`** is how hard its rotors blow on the ground under it, 0 to 1, by its height; **`Gust`** is how hard any flight blows at a point
 	- **`Guns`:** where the turret turns about
 ]]
 local RetrievalLibrary = require("@game/ReplicatedStorage/Libraries/CharacterLibrary/RetrievalLibrary")
@@ -104,6 +105,31 @@ function Carrier.Crossing(a: Vector3, b: Vector3, now: number): Types.Strike?
 	end
 
 	return best
+end
+
+function Carrier.Wash(height: number): number
+	local wash = Config.Wash
+	local share = math.clamp((height - wash.Full) / math.max(wash.None - wash.Full, 1e-3), 0, 1)
+
+	return 1 - share * share * (3 - 2 * share)
+end
+
+function Carrier.Gust(point: Vector3, now: number): number
+	local wash = Config.Wash
+	local strongest = 0
+
+	for _, plan in flying do
+		if now < plan.Start or now >= plan.Gone then continue end
+
+		local at, floor = Flight.Position(plan, now), Flight.Floor(plan, now)
+		local away = Vector3.new(point.X - at.X, 0, point.Z - at.Z).Magnitude
+
+		if away < wash.Radius and math.abs(point.Y - floor) <= wash.Height then
+			strongest = math.max(strongest, Carrier.Wash(at.Y - floor) * (1 - away / wash.Radius))
+		end
+	end
+
+	return strongest
 end
 
 function Carrier.Strike(strike: Types.Strike)

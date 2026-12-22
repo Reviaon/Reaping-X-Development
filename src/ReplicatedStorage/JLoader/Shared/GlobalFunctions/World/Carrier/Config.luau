@@ -87,4 +87,11 @@ return {
 		Speed = 450, --@ Studs a second
 		Reach = 400, --@ Studs it flies before it is gone
 	},
+
+	Wash = { --@ The rotor wash on the ground under it: clients push foliage with it, the server blows fires out with it (`Carrier.Gust`)
+		Radius = 46, --@ Studs along the ground it reaches
+		Height = 45, --@ Studs above or below the ground under it that it reaches (canopy included)
+		Full = 38, --@ Studs of height above the ground under it at or under which it blows at full strength
+		None = 110, --@ Studs of height from which it no longer reaches the ground
+	},
 } :: Types.Config

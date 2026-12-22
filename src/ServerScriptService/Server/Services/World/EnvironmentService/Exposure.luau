@@ -39,6 +39,10 @@ function Exposure.Open(character: Model, rays: RaycastParams): boolean
 	return workspace:Raycast(head.Position, Vector3.new(0, Config.ShelterReach, 0), rays) == nil
 end
 
+function Exposure.Covered(point: Vector3): boolean
+	return workspace:Raycast(point, Vector3.new(0, Config.ShelterReach, 0), Exposure.Params()) ~= nil
+end
+
 local function sweep(body: string)
 	local live = find(Config.Live)
 	local rays = Exposure.Params()

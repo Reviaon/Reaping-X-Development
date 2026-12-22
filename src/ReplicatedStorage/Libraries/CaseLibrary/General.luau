@@ -9,6 +9,7 @@ return {
 	Model = "GeneralCase", --@ In `Storage.Models.Cases`
 
 	Contents = {
+		{ Kind = "Weapon", Item = "Torch", Weight = 3 },
 		{ Kind = "Placeable", Item = "Campfire", Weight = 3 },
 		{ Kind = "Placeable", Item = "BasicTent", Weight = 2 },
 		{ Kind = "Placeable", Item = "ReinforcedTent", Weight = 1 },

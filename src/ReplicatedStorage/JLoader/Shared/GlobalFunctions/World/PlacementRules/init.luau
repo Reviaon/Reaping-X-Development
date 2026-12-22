@@ -2,7 +2,7 @@
 	**PlacementRules**: what can be put down and where, read the same way by the server and the placing client
 	- **Placeables** are modules in `Libraries/PlaceableLibrary` (`Types.Entry`), each putting down a Model of the same name in `Storage.Models.Placeables`
 	- **Holding one** is a Tool marked with `Config.Attribute` (the placeable) and `GearService.Config.Item`; `Held` finds it
-	- **Base** is the frame at the bottom centre of the footprint; `Pivot` and `BaseOf` convert to and from the model's pivot
+	- **Base** is the frame at the bottom centre of the footprint, `Sink` studs up the model, so that much of it stands in the ground; `Pivot` and `BaseOf` convert to and from the model's pivot
 	- **Problem** says why a pose won't do, or nil when it fits: too steep, out of reach, nothing under it, in water, or its box runs into something that collides
 ]]
 local GearConfig = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/GearService/Config")

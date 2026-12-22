@@ -8,6 +8,7 @@ local Habitat = require("@self/Habitat")
 local Strikes = require("@self/Strikes")
 local Grass = require("@self/Grass")
 local Trample = require("@self/Trample")
+local Types = require("@self/Types")
 local Weather = require("@self/Weather")
 local Wildlife = require("@self/Wildlife")
 
@@ -127,6 +128,17 @@ end
 function EnvironmentService:GrassCovering(point: Vector3, share: number, height: number): number
 	Grass.Watch()
 	return Grass.Covering(point, share, height)
+end
+
+function EnvironmentService:Plants(point: Vector3, reach: number, visit: (Types.Plant) -> ())
+	Grass.Plants(point, reach, visit)
+end
+
+function EnvironmentService:Rain(point: Vector3): number
+	local entry = Weather.Entry()
+	if not entry or not entry.Douses or Exposure.Covered(point) then return 0 end
+
+	return entry.Douses
 end
 
 function EnvironmentService:InStartArea(point: Vector3): boolean

@@ -15,10 +15,6 @@ export type Names = {
 }
 
 export type Wash = {
-	Radius: number,
-	Height: number,
-	Full: number,
-	None: number,
 	Strength: number,
 	Flicker: number,
 	Reach: number,

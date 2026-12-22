@@ -101,6 +101,10 @@ function Flatten.Forget(blade: Types.Blade)
 	end
 
 	crushed[blade] = nil
+
+	if blade.Part:IsDescendantOf(workspace) then
+		apply(blade, 0)
+	end
 end
 
 function Flatten.Step(now: number)

@@ -1,3 +1,4 @@
+local Library = require("./Library")
 local Types = require("./Types")
 
 local Pose = {}
@@ -11,9 +12,11 @@ function Pose.Footprint(template: Model): Types.Footprint
 	local box, size = template:GetBoundingBox()
 	local centre = template:GetPivot():ToObjectSpace(box)
 
+	local sink = Library.Sink(template)
+
 	local made: Types.Footprint = {
-		Size = size,
-		Base = centre * CFrame.new(0, -size.Y / 2, 0),
+		Size = size - Vector3.yAxis * sink,
+		Base = centre * CFrame.new(0, sink - size.Y / 2, 0),
 	}
 
 	footprints[template] = made

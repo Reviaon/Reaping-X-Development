@@ -1,5 +1,7 @@
 local PlacementRules = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/PlacementRules")
 
+local Fire = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Fire")
+
 local Config = require("./Config")
 
 local Build = {}
@@ -32,6 +34,12 @@ function Build.Put(name: string, pivot: CFrame, owner: Player?): Model?
 		if part:IsA("BasePart") then
 			part.Anchored = true
 		end
+	end
+
+	local spec = PlacementRules.Spec(name)
+
+	if spec and spec.Fuel then
+		Fire.Stock(model, spec.Fuel)
 	end
 
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic

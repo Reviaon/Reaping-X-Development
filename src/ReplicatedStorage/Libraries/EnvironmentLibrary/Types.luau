@@ -239,6 +239,7 @@ export type Strikes = {
 export type Weather = Layer & {
 	Effects: { [string]: { [string]: any } }?,
 	Body: string?,
+	Douses: number?,
 	Duck: number?,
 	Sky: Sky?,
 	Strikes: Strikes?,

@@ -290,6 +290,7 @@ function PushService:HandleHit(player: Player, victim)
 	if not self:Apply(attacker, victim) then return end
 
 	getCombatService().Provoked:Fire(attacker, victim)
+	Jloader.GetService("FireService"):Touched(attacker, victim)
 
 	local payload = GlobalFunctions.AttackService:HitPayload(attacker, victim, variant.Hitbox.effect, "Push", 1, PushLibrary.Reaction)
 

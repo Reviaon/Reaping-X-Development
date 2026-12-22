@@ -1,6 +1,7 @@
 local Players = game:GetService("Players")
 
 local AmmoService = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Combat/AmmoService")
+local CombatConfig = require("@game/ReplicatedStorage/Modules/Client/Controllers/Character/CombatHandler/Config")
 local Fire = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Fire")
 
 local Config = require("./Config")
@@ -8,25 +9,35 @@ local Config = require("./Config")
 local Prompt = {}
 
 local anchor: Attachment? = nil
+local shown: ProximityPrompt? = nil
 
-local function ready(character: Model, flammable: (string) -> boolean): boolean
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	local weapon = character:GetAttribute("EquippedWeapon")
+local function lightable(character: Model, weapon: string): string?
+	if CombatConfig:ResolveFlame(weapon) then return Config.Prompt.Actions.Torch end
 
-	return humanoid ~= nil
-		and humanoid.Health > 0
-		and typeof(weapon) == "string"
-		and flammable(weapon)
-		and AmmoService.Nocked(character)
-		and not Fire.IsLit(character)
+	local projectile = CombatConfig:ResolveRanged(weapon)
+
+	return if projectile and projectile.flammable == true and AmmoService.Nocked(character) then Config.Prompt.Actions.Arrow else nil
 end
 
-local function make(triggered: () -> ()): Attachment
+local function offer(character: Model, root: BasePart): (string?, Instance?)
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local weapon = character:GetAttribute("EquippedWeapon")
+	if not humanoid or humanoid.Health <= 0 or typeof(weapon) ~= "string" then return nil, nil end
+
+	if Fire.IsLit(character) then
+		return Config.Prompt.Actions.Fire, (Fire.Closest(Fire.Cold(), root.Position, Fire.Config.Reach))
+	end
+
+	local action = lightable(character, weapon)
+
+	return action, if action then (Fire.Nearest(root.Position, Fire.Config.Reach, character)) else nil
+end
+
+local function make(triggered: () -> ()): (Attachment, ProximityPrompt)
 	local made = Instance.new("Attachment")
-	made.Name = "LightArrow"
+	made.Name = "LightHeld"
 
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = Config.Prompt.Action
 	prompt.ObjectText = Config.Prompt.Object
 	prompt.HoldDuration = Config.Prompt.Hold
 	prompt.MaxActivationDistance = Fire.Config.Reach
@@ -34,15 +45,19 @@ local function make(triggered: () -> ()): Attachment
 	prompt.Triggered:Connect(triggered)
 	prompt.Parent = made
 
-	return made
+	return made, prompt
 end
 
-local function look(triggered: () -> (), flammable: (string) -> boolean)
+local function look(triggered: () -> ())
 	local character = Players.LocalPlayer.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	local source = if character and root and root:IsA("BasePart") and ready(character, flammable) then Fire.Nearest(root.Position, Fire.Config.Reach) else nil
+	local action: string?, source: Instance? = nil, nil
 
-	if not source then
+	if character and root and root:IsA("BasePart") then
+		action, source = offer(character, root)
+	end
+
+	if not source or not action then
 		if anchor then
 			anchor.Parent = nil
 		end
@@ -50,15 +65,19 @@ local function look(triggered: () -> (), flammable: (string) -> boolean)
 		return
 	end
 
-	local at = anchor or make(triggered)
-	anchor = at
+	if not anchor or not shown then
+		anchor, shown = make(triggered)
+	end
+
+	local at, prompt = anchor :: Attachment, shown :: ProximityPrompt
+	prompt.ActionText = action
 	at.Parent = workspace.Terrain
 	at.WorldPosition = Fire.Middle(source)
 end
 
-function Prompt.Run(triggered: () -> (), flammable: (string) -> boolean)
+function Prompt.Run(triggered: () -> ())
 	while true do
-		look(triggered, flammable)
+		look(triggered)
 		task.wait(Config.Prompt.Poll)
 	end
 end

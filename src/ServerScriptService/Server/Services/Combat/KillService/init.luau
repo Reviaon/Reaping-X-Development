@@ -2,6 +2,7 @@
 	**KillService**: works out who killed whom, and tells the killer
 	- **Heard from** `CombatService.Provoked` (swings, shots, throws, tackles, pushes, morphs) and `PairSceneService.Struck` (grabs and finishers)
 	- **Credit:** the last player to hit someone gets the death if it comes within `Config.Credit` seconds, whatever finished it
+	- **`Credit`** is for harm that isn't a blow (fire): it stands only while nobody else has hit them since
 	- **Told:** only the killer (`Slain`), who sees it through `KillHandler`; anything on the server can listen to `Killed(killer, victim, notice)`
 ]]
 local Players = game:GetService("Players")
@@ -87,6 +88,21 @@ local function struck(attacker: Model?, victim: Model?, contact: any, strike: Ty
 			settle(victim, humanoid)
 		end)
 	end
+end
+
+function KillService:Credit(attacker: Model?, victim: Model?)
+	local humanoid = victim and victim:FindFirstChildOfClass("Humanoid")
+	local known = humanoid and blows[humanoid]
+
+	if known and os.clock() - known.At <= Config.Credit then
+		if known.Killer.Character == attacker then
+			known.At = os.clock()
+		end
+
+		return
+	end
+
+	struck(attacker, victim, nil)
 end
 
 function KillService:Announce(killer: Player, notice: Types.Notice)

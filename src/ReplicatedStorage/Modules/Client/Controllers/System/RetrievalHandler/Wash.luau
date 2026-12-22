@@ -1,3 +1,4 @@
+local Carrier = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Carrier")
 local Gusts = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Gusts")
 local GustTypes = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Gusts/Types")
 
@@ -8,11 +9,6 @@ local Types = require("./Types")
 local Wash = {}
 
 local posted: { [number]: GustTypes.Gust } = {}
-
-local function smooth(value: number): number
-	local x = math.clamp(value, 0, 1)
-	return x * x * (3 - 2 * x)
-end
 
 function Wash.Clear(id: number)
 	posted[id] = nil
@@ -28,7 +24,7 @@ function Wash.Step(id: number, rig: Types.Rig, ground: number, eye: Vector3?)
 	local wash = Config.Wash
 	local heli = rig.Root.Position
 	local below = Vector3.new(heli.X, ground, heli.Z)
-	local amount = 1 - smooth((heli.Y - ground - wash.Full) / math.max(wash.None - wash.Full, 1e-3))
+	local amount = Carrier.Wash(heli.Y - ground)
 
 	if amount <= 0 or not eye or (eye - below).Magnitude > wash.Reach then
 		Wash.Clear(id)
@@ -41,7 +37,7 @@ function Wash.Step(id: number, rig: Types.Rig, ground: number, eye: Vector3?)
 	local gust = posted[id]
 
 	if not gust then
-		gust = { Position = below, Radius = wash.Radius, Strength = 0, Height = wash.Height, Flicker = wash.Flicker }
+		gust = { Position = below, Radius = Carrier.Config.Wash.Radius, Strength = 0, Height = Carrier.Config.Wash.Height, Flicker = wash.Flicker }
 		posted[id] = gust
 		Gusts.Set(id, gust)
 	end

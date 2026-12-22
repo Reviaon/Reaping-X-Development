@@ -171,6 +171,11 @@ function CombatConfig:ResolveRanged(weaponId: any): ({ [string]: any }?, string?
 	return Ranged.Of(if typeof(weaponId) == "string" then self.WeaponConfig[weaponId] else nil)
 end
 
+function CombatConfig:ResolveFlame(weaponId: any): { seconds: number, wick: string }?
+	local data = if typeof(weaponId) == "string" then self.WeaponConfig[weaponId] else nil
+	return data and data.flame
+end
+
 function CombatConfig:ResolveWeaponVisuals(weaponId: string): string?
 	if typeof(weaponId) ~= "string" or weaponId == "" then return nil end
 

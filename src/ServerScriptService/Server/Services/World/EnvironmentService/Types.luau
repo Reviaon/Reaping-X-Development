@@ -16,6 +16,8 @@ export type Config = {
 	TrampleRefresh: number,
 	TramplePlayers: boolean,
 	GrassReach: number,
+	BushTag: string,
+	Bush: { Tall: number, Wide: number },
 	WaterTag: string,
 	StrikeHeight: number,
 	MapRoot: { string },
@@ -23,6 +25,8 @@ export type Config = {
 	WildlifePoll: number,
 	WildlifeIgnore: { { string } },
 }
+
+export type Plant = { Part: BasePart, Base: Vector3, Key: Vector3, Turn: CFrame, Size: Vector3 }
 
 export type Seat = EnvironmentTypes.Seat
 export type Body = EnvironmentTypes.Body

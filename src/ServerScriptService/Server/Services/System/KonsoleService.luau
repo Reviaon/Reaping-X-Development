@@ -355,7 +355,7 @@ function Implementations.giveWeaponServer(context)
 		return context.err("no-handle", problem)
 	end
 
-	local given = ("%s %s"):format(Jloader.GlobalFunctions.ServerController.CharacterProfile.ResolveTier(weapon, tier), weapon)
+	local given = Jloader.GlobalFunctions.WeaponModelService.Label(weapon, Jloader.GlobalFunctions.ServerController.CharacterProfile.ResolveTier(weapon, tier))
 
 	if target == context.entity then
 		return context.reply(("%s is in your backpack"):format(given))
@@ -1129,7 +1129,8 @@ function Implementations.fireServer(context)
 	if not root or not root:IsA("BasePart") then return context.err("no-character", "you need a character for that") end
 
 	if word == "me" then
-		local where = string.lower(argumentsOf(context)[2] or "right arm")
+		local named = table.concat(argumentsOf(context), " ", 2)
+		local where = if named == "" then "right arm" else string.lower(named)
 		local lit = false
 
 		for _, piece in Jloader.GlobalFunctions.Fire.Parts.All(character) do
@@ -1140,14 +1141,17 @@ function Implementations.fireServer(context)
 			end
 		end
 
-		return if lit then context.reply(("your %s is on fire; dive to beat it down, or get into water"):format(if where == "all" then "whole body" else where)) else context.err("refused", "you can't burn there right now")
-	elseif word == "arrow" then
-		return if FireService:Light(character, true) then context.reply("your arrow is lit") else context.err("no-arrow", "hold a bow with an arrow on the string")
+		return if lit then context.reply(("your %s is on fire; roll it out, or get into water"):format(if where == "all" then "whole body" else where)) else context.err("refused", "you can't burn there right now")
+	elseif word == "arrow" or word == "torch" then
+		return if FireService:Light(character, true) then context.reply(`your {word} is lit`) else context.err("nothing-to-light", "hold a torch, or a bow with an arrow on the string")
+	elseif word == "grass" then
+		local at = root.Position + root.CFrame.LookVector * settings.Ahead - Vector3.yAxis * 2
+		return if FireService:Scorch(at, character) then context.reply("the plant ahead of you is burning") else context.err("no-plant", "no grass or bush there that will burn")
 	elseif word == "off" then
 		FireService:Douse(character)
 		return context.reply("you are out")
 	elseif word ~= "camp" then
-		return context.err("bad-argument", ("'%s' is not camp, me, arrow or off"):format(word))
+		return context.err("bad-argument", ("'%s' is not camp, me, arrow, torch, grass or off"):format(word))
 	end
 
 	local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z).Unit
@@ -1165,7 +1169,7 @@ function Implementations.fireServer(context)
 	local pivot = PlacementRules.Pivot(CFrame.new(ground.Position), PlacementRules.Footprint(template))
 	Jloader.GetService("PlacementService"):Put(settings.Placeable, pivot)
 
-	return context.reply("a campfire is burning ahead of you; bring a bow to it and light the arrow")
+	return context.reply("a campfire is burning ahead of you; bring an arrow or a torch to it")
 end
 
 function Implementations.glassTestServer(context)
@@ -2134,7 +2138,7 @@ function KonsoleService:Init()
 		name = "fire",
 		rank = settings.CommandRank,
 		aliases = { "burn", "campfire" },
-		description = "Puts a burning campfire ahead of you to light arrows at. 'me' sets your arm on fire, or the part named after it ('fire me head', 'fire me all'), 'arrow' lights the arrow on your string, 'off' puts you out.",
+		description = "Puts a burning campfire ahead of you to light arrows and torches at. 'me' sets your arm on fire, or the part named after it ('fire me head', 'fire me all'), 'arrow' and 'torch' light what you hold, 'grass' burns the plant ahead of you, 'off' puts you out.",
 		server = "fireServer",
 		args = {
 			{

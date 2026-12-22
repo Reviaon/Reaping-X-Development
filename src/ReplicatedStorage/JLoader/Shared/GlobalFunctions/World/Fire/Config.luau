@@ -15,4 +15,21 @@ return {
 	Lit = "ProjectileLit", --@ Character attribute, set by the server: the arrow on their string is burning
 	Reach = 8, --@ Studs from the body to a fire an arrow can be lit at
 	Arrow = 20, --@ Seconds an arrow burns on the string before it goes out
+
+	Kind = "FireKind", --@ Attribute on a fire each client draws itself, from the `FireLibrary` look of that name: `Brush` (burning grass and bushes), `Torch`. Without it, a fire has its own flame in its model
+	Began = "FireBegan", --@ Attribute: the server time a fire was lit
+	Ends = "FireEnds", --@ Attribute: the server time it burns out. Without it, a fire has no end of its own
+	Fuel = "FireFuel", --@ Attribute: seconds of burning in a fire (a placeable's `Fuel`), and what was left if it was put out
+	Out = "FireOut", --@ Attribute: why a fire is out (`Spent`, `Rain`, `Wind`); one with fuel left can be lit again
+
+	Brush = { --@ Burning grass and bushes: a fire the size of the plant
+		Kind = "Brush",
+		Burnt = "Burnt", --@ Tag from the moment a plant catches; clients char it down as it burns, and it hides nobody from then on
+		Share = 0.68, --@ How much of its width the fire is felt in
+		Height = 0.7, --@ And of its height
+		Reach = 0.5, --@ Studs past that a body catches at
+	},
+
+	Quench = "Quench", --@ Tag on water nobody swims in (a river's surface): being in it puts fire out, like the `Water` that is swum in
+	QuenchDepth = 12, --@ Studs under a tagged part's top that count as in it
 } :: Types.Config

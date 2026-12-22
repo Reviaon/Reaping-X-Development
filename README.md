@@ -764,10 +764,17 @@ The Spear, Trident and Dagger can be thrown. A thrown weapon leaves its owner's 
 
 ### Fire
 
-Arrows can be lit at a fire, and set alight whoever they hit. One status, `IsBurning`, says somebody is on fire.
+Arrows and torches are lit at a fire. Fire then spreads: to whoever is hit, to grass and bushes, and from body to body. One status, `IsBurning`, says somebody is on fire.
 
-- **What counts as a fire** (`World/Fire`): any Part or Attachment tagged `Fire`. The placed campfire's flame and the City's 11 `Fiyah` barrels carry it. Tag a torch's wick and it works too, with no code.
+- **What counts as a fire** (`World/Fire`): any Part or Attachment tagged `Fire`. The placed campfire's flame and the City's 11 `Fiyah` barrels carry it; a lit torch's wick and burning plants get it while they burn.
+  - **`FireKind`** on it names a `FireLibrary` look: the client then draws its flame from the pool. Without it, the fire brings its own effects, like the campfire.
   - A campfire that is still being carried, lying as a pickup or shown as a ghost has its fire taken off (`Fire.Strip`).
+- **Torches** (`WeaponsLibrary/Torch`, `FireService/Held`): a weapon that comes unlit. The same prompt at a fire lights it ("Light torch").
+  - **`flame = { seconds, wick }`** in a weapon's entry is all it takes to be a torch. `wick` is the attachment on its rig that burns. The torch burns 180 s, then can be lit again.
+  - **Lit, it is a fire:** it lights arrows and other torches, relights a cold campfire ("Light fire"), sets alight whoever it hits (at most every 3 s each) and any grass it is swung through.
+  - **Out** when put away, in water, after 8 s of rain, or under a carrier.
+  - **`plain = true`:** it has no Wooden, Stone or Diamond tier (`WeaponModelService.Label`, `Tiers.Has`), and random weapon pickups skip it. It comes from the General Case or `give Torch`.
+  - **Stand-ins:** its 9 clips are the Dagger's and its sounds the Staff's, pitched up.
 - **Lighting an arrow:** three ways, all with a `flammable` weapon (the Bow):
   - **The prompt:** within 8 studs of a fire with an unlit arrow on the string, hold E (0.35 s).
   - **Dipping it:** while drawing or at full draw, hold the tip in the flame for 0.2 s (`Arrow/Ember`). Just standing by a fire doesn't light it.
@@ -778,14 +785,30 @@ Arrows can be lit at a fire, and set alight whoever they hit. One status, `IsBur
   - **It spreads once,** after 2 s, to the part beside it: a limb to the torso, the torso up to the head or an arm. Both go out together, so one arrow never burns more than two parts.
   - **Damage:** 1.25 every 0.5 s, and 0.5 more for each other part burning. One arrow left alone comes to 15.5 over 5 s (Config).
   - The same part hit again starts over; a different part burns as well.
-  - **Putting it out:** waist-deep water at once, or diving: each dive beats 1.75 s off every part, so three clear a fresh one.
-  - It breaks grass stealth. A death while burning goes to whoever hit them last (`KillService`).
-  - `FireService:Ignite(victim, at?, seconds?)` sets anyone alight from any server code. `at` is a part's name or a point.
+  - **Taking hold** (`Config.Grip`): with 4 parts burning it no longer dies down by itself, and takes another part every 1.2 s.
+  - **Engulfed** (`FireService/Engulf`, status `IsEngulfed`): with every part burning they fall, blacken, and burn to death in 4 s. Only water saves them.
+  - **Putting it out:** each dive or landing roll puts out 2 parts, those with least time left first (`CombatService.Dived` and `Rolled`). Water puts out each part that is in it, and all of them waist deep. Rain shortens it.
+  - **Outdoor water** is anything tagged `Water`, plus `Quench` for water that can't be swum in, like the City's (`Fire.Wet`).
+  - It breaks grass stealth. A death by fire goes to whoever set it, through grass or another body too (`KillService:Credit`).
+  - `FireService:Ignite(victim, at?, seconds?, by?)` sets anyone alight from any server code. `at` is a part's name or a point.
+- **Body to body** (`FireService/Pass`): a burning part pressed against somebody for 0.25 s lights the part of them nearest to it.
+  - **A push, grab or tackle** lights them at once. Pushing somebody who burns lights the arm that did it.
+  - Someone just put out can't be lit by another body for 4 s, so two people don't relight each other for ever.
+- **Grass and bushes** (`FireService/Brush`, `Shots`): a burning arrow lights the first plant it flies through the middle of, and the one it lands in. Plants within 9 studs of the bow are skipped, so shooting out of cover doesn't burn it.
+  - **It spreads** once from each plant after 2 s, further downwind, up to 5 plants from the first and 40 alight at once. Grass burns 9 s, a bush 14.
+  - **Burnt is burnt:** it shrinks to black stubble or a husk (`FireHandler/Char`), hides nobody, and comes back when the map is loaded again.
+  - What burns is anything tagged `WindGrass`, and `WindFoliage` at least 5 studs high and 26 across at most, so flat flowers and hedges don't (`EnvironmentService:Plants`).
+  - Standing still in grass while burning lights it. `FireService:Scorch(point, by?)` lights a plant from code.
+- **Fires don't last** (`FireService/Hearths`):
+  - **Fuel:** a placed campfire burns 240 s (`Fuel` in its `PlaceableLibrary` entry) and sinks over the last 45. Spent, it can't be lit again.
+  - **Rain** puts one out in about 12 s under open sky, a storm in 6 (a weather's `Douses`: the share of a campfire it puts out each second).
+  - **A carrier's wind** snuffs campfires, torches and grass under it at once (`Carrier.Gust`, the same wash its dust is drawn from).
+  - Put out early, it keeps its fuel: a lit torch or a burning arrow through it lights it again. The map's own fires come back by themselves after 30 s of calm.
 - **Standing in a fire** (`FireService/Contact`): whatever is in the flames for 0.3 s catches, usually the feet first. Players, NPCs and mobs all burn.
   - Beside it is safe. Hit immunity skips the check, so a roll is meant to pass through unburnt.
   - Optional `FireTouch` on the tagged instance sets how far out it burns; 0 never burns anyone.
 - **How it looks** (`Effects/Flames`, `Libraries/FireLibrary`): the same flames as Jae's campfire, cut to the part that burns.
-  - **The flame is the timer:** it grows as a part catches and sinks as its time runs out, so a dive shows. Put out, the part smokes for 2.5 s.
+  - **The flame is the timer:** it grows as a part catches and sinks as its time runs out. Put out, the part smokes for 2.5 s.
   - **Cost:** 4 emitters a part and one light a body. About 36 particles a second for an arm and 245 for a whole body, against about 410 for the `OnFire` rig.
   - Flames are built once from settings, pooled, and follow the limb or bone. Nothing is copied onto the character. At most 30 parts burn at once on screen, within 260 studs.
   - A new kind of fire is a new module in `FireLibrary`.
@@ -794,7 +817,7 @@ Arrows can be lit at a fire, and set alight whoever they hit. One status, `IsBur
   - Stuck in the world it burns 4 s, then smokes; in water it goes out.
   - An arrow's `Tip` past the end of its part is brought back to the end. The bows' arrows were scaled down to 3.8 studs and their `Tip` was left 0.43 past the point.
 - **Sounds** (`SoundLibrary/Environment/Fire`): `Ignite`, `Light`, `Burn`, `Hearth` and `Out`, all from Roblox's Pro Sound Effects library. The nearest 3 fires within 60 studs crackle.
-- **Trying it** (`fire`): a burning campfire ahead of you. `fire arrow` lights your arrow, `fire me` sets your arm alight, `fire me head` or `fire me all` picks the part, `fire off` puts you out, and `archer fire` shoots burning arrows at you.
+- **Trying it** (`fire`): a burning campfire ahead of you. `fire arrow` lights your arrow, `fire torch` lights your torch, `fire grass` burns the plant ahead, `fire me` sets your arm alight, `fire me left leg` or `fire me all` picks the part, `fire off` puts you out, and `archer fire` shoots burning arrows at you.
 
 ### Where shots land
 
@@ -886,7 +909,7 @@ return Medicine
 - **Cases** (`Kinds/Case`): Jae's General Case and Weapon Case lie in the world and give one random thing when taken.
   - **`Libraries/CaseLibrary/<Case>`** (shared) is one case: `Label`, `Model` (in `Storage.Models.Cases`, place-only, from Jae's `AdditionalAssets.GeneralCase` and `GeneralWeaponCase`) and `Contents`.
   - **A content** is a `Kind` from `PickupService/Kinds` and optionally one `Item`. Without an `Item` it can be any of that kind's items, sharing its `Weight`. `Details` are passed as they are, and `Roll` picks a detail by weight, such as a weapon's `Tier`.
-  - **General:** Campfire 3, Basic Tent 2, Reinforced Tent 1 (my weights, not confirmed). Support items have no tiers (Jae). Bandages, water bottles and the like join as entries once they exist as kinds.
+  - **General:** Campfire 3, Torch 3, Basic Tent 2, Reinforced Tent 1 (my weights, not confirmed). Support items have no tiers (Jae). Bandages, water bottles and the like join as entries once they exist as kinds.
   - **Weapon:** any rigged weapon, tier rolled by `WeaponTiers.Tiers` weights (Wooden 70, Stone 25, Diamond 5).
   - **What the player can't take is rolled again:** each roll is checked against the kind's `PickupLibrary` rule (a weapon and tier already carried), and anything refused is dropped from the draw. If nothing is left, the case stays on the ground.
   - **Measured** (400 rolls each): General 196 / 151 / 53; Weapon tiers near 70/25/5, never the Wooden Bow the player already carried.
@@ -972,6 +995,7 @@ Tents, campfires and anything else a player carries and puts down in the world. 
 
 - **Who does what:**
   - **`Libraries/PlaceableLibrary/<Name>`** (shared) is one placeable: its hotbar `Label` and any of the tuning below. Today: `Campfire`, `BasicTent`, `ReinforcedTent`.
+    - **`Sink`** sets it that many studs into the ground (the campfire 0.34, so nothing shows under its stones). **`Fuel`** is how many seconds its fire burns.
   - **`Storage.Models.Placeables.<Name>`** (place-only) is the model it puts down, copied from Jae's `Workspace.AdditionalAssets` models. A different model name goes in the entry's `Model`.
   - **`PlacementRules`** (shared, `GlobalFunctions/World`) decides where one fits, the same way on the server and the placing client.
   - **`PlacementHandler`** (client, `Interface`) shows the ghost and asks to put it down.
@@ -1097,7 +1121,7 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
     arena's ambience kept under that sound), `Visuals`
     (camera-following models, added to the arena's or zone's), `Effects` (client effects by name, each with
     settings), `Body` (a body effect for anyone under open sky), `Sky` (clouds and wind it changes, below),
-    `Strikes` (lightning, below), `Times` and `Duration` (`{ min, max }` seconds).
+    `Strikes` (lightning, below), `Douses` (how fast it puts out fires), `Times` and `Duration` (`{ min, max }` seconds).
   - **An arena's `Weather`** block: `Pool` (weights by weather), `Interval` (seconds between rolls),
     `Chance` (share of rolls that bring weather) and an optional `Start`. A roll never repeats the last
     weather while there's another to pick.

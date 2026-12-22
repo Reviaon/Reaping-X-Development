@@ -17,6 +17,8 @@ return {
 	TrampleRefresh = 2, --@ Seconds before a flattened tuft can be stamped again, so a runner doesn't resend it every check
 	TramplePlayers = true, --@ Only players' characters flatten grass, not mobs
 	GrassReach = 8, --@ Most studs from a tuft's base its footprint can reach, so cover lookups only search nearby cells (the Forest's clumps are 7-10 studs across)
+	BushTag = "WindFoliage", --@ CollectionService tag on bushes and flowers; with the grass, what `Plants` finds
+	Bush = { Tall = 5, Wide = 26 }, --@ Studs: least height and most width of one that counts as a bush, so flat flowers and whole hedges don't
 	WaterTag = "Water", --@ CollectionService tag on water surfaces; strikes land on them though they don't collide, and play the water strike
 	StrikeHeight = 400, --@ Studs above a strike's target its ray starts; it searches twice that far down
 	MapRoot = { "World", "Map" }, --@ Under Workspace; where MapService builds the arena's map (an arena's `Habitat` zones are found in it)

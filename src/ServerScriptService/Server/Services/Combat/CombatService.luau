@@ -5,8 +5,8 @@ local GlobalFunctions = Jloader.GlobalFunctions
 local CombatService = Jloader.CreateService({
 	Name = script.Name,
 	Signals = {
-		Remote = { "ReportHit", "Knockback", "ReportRoot", "ReportLunge", "ReportDive", "ReportSwing", "Launch", "KnockbackCancel" },
-		Basic = { "Provoked", "Swung", "Dived" },
+		Remote = { "ReportHit", "Knockback", "ReportRoot", "ReportLunge", "ReportDive", "ReportRoll", "ReportSwing", "Launch", "KnockbackCancel" },
+		Basic = { "Provoked", "Swung", "Dived", "Rolled" },
 	},
 })
 
@@ -40,6 +40,9 @@ CombatService.Settings = {
 	--@ Seconds. A dive report is accepted this much sooner than the dive's own cooldown, for jitter.
 	DiveReportLeniency = 0.2,
 
+	--@ Seconds. Floor on how often one player's landing roll is accepted.
+	RollReportCooldown = 0.8,
+
 	--@ A finisher on a rig with no ragdoll slides it along the ground at the finisher's speed instead; a mob whose `ragdoll` has `knockdown` is bone-ragdolled (BoneRagdollService).
 	GroundLaunch = {
 		Duration = 0.9, --@ Seconds the slide lasts while its speed decays to zero
@@ -52,6 +55,7 @@ local lastReport = {}
 local lastRootReport = {}
 local lastLungeReport = {}
 local lastDiveReport = {}
+local lastRollReport = {}
 
 local effectRelay = nil
 
@@ -445,6 +449,17 @@ function CombatService:HandleDiveReport(player: Player)
 	self.Dived:Fire(character)
 end
 
+function CombatService:HandleRollReport(player: Player)
+	local character = player and player.Character
+	if not character or not rootOf(character) or not GlobalFunctions.StatusService:IsAlive(character) then return end
+
+	local now = os.clock()
+	if now - (lastRollReport[player] or 0) < self.Settings.RollReportCooldown then return end
+
+	lastRollReport[player] = now
+	self.Rolled:Fire(character)
+end
+
 function CombatService:HandleSwingReport(player: Player, weaponId, comboIndex)
 	local character = player and player.Character
 	if not character or not rootOf(character) then return end
@@ -569,6 +584,10 @@ function CombatService:Init()
 		self:HandleDiveReport(player)
 	end)
 
+	self.ReportRoll:Connect(function(player)
+		self:HandleRollReport(player)
+	end)
+
 	self.ReportSwing:Connect(function(player, weaponId, comboIndex)
 		self:HandleSwingReport(player, weaponId, comboIndex)
 	end)
@@ -597,6 +616,7 @@ function CombatService:Init()
 		lastRootReport[player] = nil
 		lastLungeReport[player] = nil
 		lastDiveReport[player] = nil
+		lastRollReport[player] = nil
 
 		if player.Character then
 			GlobalFunctions.PositionService.Clear(player.Character)

@@ -104,11 +104,7 @@ return {
 		Pin = 3, --@ Studs of cable before fully out over which the claw settles onto its spot over the body; there it stays put while the helicopter moves about above it, the cables leaning
 	},
 
-	Wash = { --@ The rotor wash pushes grass, bushes and leaves outward under it (`GlobalFunctions.Gusts`); only on clients whose camera is within `Reach`, so far players spend nothing
-		Radius = 46, --@ Studs along the ground it reaches
-		Height = 45, --@ Studs above or below the ground under it that it reaches (canopy included)
-		Full = 38, --@ Studs of height above the body's ground at or under which it blows at full strength
-		None = 110, --@ Studs of height from which it no longer reaches the ground
+	Wash = { --@ The rotor wash pushes grass, bushes and leaves outward under it (`GlobalFunctions.Gusts`); only on clients whose camera is within `Reach`, so far players spend nothing. How far and how high up it blows is `World/Carrier`'s `Config.Wash`, which the server reads too
 		Strength = 1, --@ At full
 		Flicker = 0.45, --@ Share of turbulence in it, so the foliage thrashes rather than leaning still
 		Reach = 260, --@ Studs from the camera to the ground under it within which it is worked out at all

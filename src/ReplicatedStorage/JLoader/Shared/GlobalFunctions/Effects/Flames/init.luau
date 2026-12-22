@@ -3,6 +3,7 @@
 	- **Looks** are plain settings in `Libraries/FireLibrary` (`Limb`, `Glow`, `Arrow`), found by name; a new one is a new module there
 	- **Pooled:** each flame is built once and handed round. `Take` seats it, `Drop` stops it, and it goes back once its last particle has gone
 	- **`Follow`** keeps a boxed flame on a limb or a bone, the box cut to its size, drawn clear of however much of the body it is `buried` in
+	- **`Over`** does the same for a flame inside something that doesn't move, like a bush
 	- **`Strength`** is how high it burns, 0 to 1: it grows as something catches and sinks before it goes out, so the flame itself says how long is left
 	- **`Drop`** can leave it smouldering: the look's `After` layer smokes on for a moment
 	- **`Cut`** takes it away at once, particles and all: what it was on has just gone
@@ -174,6 +175,7 @@ function Flames.Take(name: string, parent: Instance, frame: CFrame, scale: numbe
 
 	flame.Offset = frame
 	Build.Size(flame, scale or 1, amount or 1, 1)
+	Build.Lift(flame, 0)
 	stand(flame)
 	switch(flame, true)
 	active[flame] = true
@@ -200,6 +202,10 @@ function Flames.Follow(flame: Flame, on: BasePart | Bone, offset: CFrame, size: 
 	follow(flame)
 end
 
+function Flames.Over(flame: Flame, buried: number)
+	Build.Lift(flame, buried)
+end
+
 function Flames.Strength(flame: Flame, share: number)
 	local strength = math.ceil(math.clamp(share, 0, 1) * STEPS) / STEPS
 	Build.Size(flame, flame.Scale, flame.Amount, strength)
@@ -218,10 +224,17 @@ function Flames.Catch(flame: Flame)
 	end
 end
 
-function Flames.Stream(flame: Flame)
+function Flames.Stream(flame: Flame, on: boolean?)
+	local streaming = on ~= false
+
 	for _, streak in flame.Streaks do
-		streak:Clear()
-		streak.Enabled = true
+		if streak.Enabled == streaming then continue end
+
+		if streaming then
+			streak:Clear()
+		end
+
+		streak.Enabled = streaming
 	end
 end
 

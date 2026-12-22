@@ -1,7 +1,7 @@
 --[[@
 	**Parts**: which piece of a body burns, by name
 	- **A player or NPC** burns by limb; **a mob** by the bone nearest where it was hit; anything with neither, by its root
-	- **`Next`** is where fire goes from a piece: an arm or leg to the torso, the torso up to the head or an arm, a bone towards the middle of the body
+	- **`Next`** is where fire goes from a piece: an arm or leg to the torso, the torso up to the head or an arm, then to whatever is left, a bone towards the middle of the body
 	- **`Read`** / **`Write`** are the attribute the server tells every client with: each burning piece and the server time it goes out
 ]]
 local Config = require("./Config")
@@ -86,10 +86,23 @@ function Parts.Nearest(model: Instance, point: Vector3, besides: string?): (Type
 	return best, nearest
 end
 
-function Parts.Next(model: Instance, name: string): string?
+local function fresh(model: Instance, names: { string }, taken: { [string]: any }): string?
+	local open = {}
+
+	for _, name in names do
+		if not taken[name] and model:FindFirstChild(name) then
+			table.insert(open, name)
+		end
+	end
+
+	return if #open > 0 then open[math.random(#open)] else nil
+end
+
+function Parts.Next(model: Instance, name: string, taken: { [string]: any }?): string?
 	if limbed(model) then
-		local to = if name ~= "Torso" then "Torso" else ABOVE[math.random(#ABOVE)]
-		return if model:FindFirstChild(to) then to else nil
+		if name ~= "Torso" then return "Torso" end
+
+		return fresh(model, ABOVE, taken or {}) or fresh(model, LIMBS, taken or {})
 	end
 
 	local piece, middle = Parts.Find(model, name), root(model)

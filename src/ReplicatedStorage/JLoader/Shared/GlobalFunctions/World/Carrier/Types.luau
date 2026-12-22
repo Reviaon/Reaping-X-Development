@@ -70,6 +70,7 @@ export type Config = {
 	Span: number,
 	Turret: Vector3,
 	Round: { Speed: number, Reach: number },
+	Wash: { Radius: number, Height: number, Full: number, None: number },
 }
 
 export type Strike = { Id: number, Share: number, Position: Vector3, Normal: Vector3, Velocity: Vector3 }

@@ -239,6 +239,7 @@ function RangedService:HandleShot(player: Player, weaponId, origin, direction, c
 	self.Shot:FireExcept(player, character, weaponId, origin, shot.Direction, shot.FiredAt, shot.Id, shot.Tier, shot.LitAt)
 	self.Fired:Fire(character, origin, shot.Direction)
 	Jloader.GetService("GlassService"):Shot(shot)
+	Jloader.GetService("FireService"):Shot(shot)
 
 	Ricochet.Follow(self, shot, drop, character, settings.Ricochet)
 end
@@ -254,6 +255,7 @@ function RangedService:Loose(archer: Model, origin: Vector3, direction: Vector3,
 
 	self.Shot:FireAll(archer, weaponId, origin, shot.Direction, shot.FiredAt, nil, shot.Tier, shot.LitAt)
 	Jloader.GetService("GlassService"):Shot(shot)
+	Jloader.GetService("FireService"):Shot(shot)
 
 	if not harmless then
 		Ricochet.Follow(self, shot, nil, archer, self.Settings.Ricochet)
@@ -436,7 +438,7 @@ function RangedService:Strike(shot, character: Model, victim: Model, hitPosition
 	Ricochet.Cancel(shot)
 
 	if GlobalFunctions.ProjectileService.Burning(shot, flightTime) then
-		Jloader.GetService("FireService"):Ignite(victim, if limb then limb.Name else hitPosition)
+		Jloader.GetService("FireService"):Ignite(victim, if limb then limb.Name else hitPosition, nil, character)
 	end
 
 	if shot.Id then

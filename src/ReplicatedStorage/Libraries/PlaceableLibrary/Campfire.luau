@@ -5,4 +5,6 @@ local Types = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Wo
 
 return {
 	Label = "Campfire", --@ The Tool's name in the hotbar
+	Sink = 0.34, --@ Studs of the stones set into the ground
+	Fuel = 240, --@ Seconds it burns; rain and a carrier's wash put it out sooner, and what is left burns once it is lit again
 } :: Types.Entry
