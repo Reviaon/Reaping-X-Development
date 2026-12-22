@@ -11,8 +11,8 @@ return {
 	BitAttribute = "CorpseBitAt", --@ Server clock time a limb was last torn off this body
 	FeedersAttribute = "CorpseFeeders", --@ How many mobs are eating, or on their way to eat, this body
 	RetrievingAttribute = "CorpseRetrieving", --@ Id of the retrieval flight coming for this body; mobs stop eating it (`RetrievalService`)
-	GrabbedAttribute = "CorpseGrabbed", --@ Id of the retrieval flight whose stretcher has it; every client lifts its own copy, and no further copy is kept (`RetrievalService`, client `RetrievalHandler`)
-	IrretrievableAttribute = "CorpseIrretrievable", --@ True on a body under cover, where no stretcher can reach it
+	GrabbedAttribute = "CorpseGrabbed", --@ Id of the retrieval flight whose claw has it; every client lifts its own copy, and no further copy is kept (`RetrievalService`, client `RetrievalHandler`)
+	IrretrievableAttribute = "CorpseIrretrievable", --@ True on a body under cover, where the claw cannot reach it
 
 	HeldTag = "CorpseLimbHeld", --@ On a limb a mob is carrying; every client moves it onto the carrier's bone
 	HolderName = "CorpseHolder", --@ ObjectValue under a carried limb pointing at its carrier

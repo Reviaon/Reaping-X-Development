@@ -58,22 +58,8 @@ return {
 	MinShotDistance = 1,
 	MaxCatchUp = 0.3,
 	SoundFreshness = 0.5, --@ Seconds old another archer's phase change may be and still play its sound
+	PassShake = "ShotPass", --@ ShakeLibrary shape another's shot gives the view as it passes the player's head, harder the closer it is
 	SoundCancelFade = 0.08, --@ Fade on a draw or reload sound cut short by a cancel, or the draw sound by the string's release
-
-	Impact = { --@ Which impact sound each material makes, unless a weapon lists its own
-		Fallback = "Rock", --@ Kind for any material not listed
-		Materials = {
-			[Enum.Material.Wood] = "Wood",
-			[Enum.Material.WoodPlanks] = "Wood",
-			[Enum.Material.Sand] = "Sand",
-			[Enum.Material.Grass] = "Sand",
-			[Enum.Material.LeafyGrass] = "Sand",
-			[Enum.Material.Ground] = "Sand",
-			[Enum.Material.Mud] = "Sand",
-			[Enum.Material.Snow] = "Sand",
-			[Enum.Material.Salt] = "Sand",
-		},
-	},
 
 	Throw = {
 		Tap = 0.15, --@ With ShiftLock on, seconds right click is held before the windup starts; let go sooner and it's a push or tackle

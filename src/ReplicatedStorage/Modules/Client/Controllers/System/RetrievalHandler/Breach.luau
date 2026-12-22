@@ -39,7 +39,7 @@ end
 function Breach.Make(rig: Types.Rig): Types.Veil
 	local shades = { Parts = {}, Decals = {} }
 	gather(shades, rig.Model)
-	gather(shades, rig.Stretcher)
+	gather(shades, rig.Claw)
 
 	local _, size = rig.Model:GetBoundingBox()
 

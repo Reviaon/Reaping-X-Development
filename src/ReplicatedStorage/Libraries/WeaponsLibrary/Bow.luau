@@ -32,10 +32,10 @@ return {
 		release_at = 0,
 		model = "Arrow",
 		quiver = "Quiver", --@ `Storage.Models.Quivers` model worn while this weapon is owned; its arrow slots are the ammo. Left out, arrows never run out
-		trail = "ArrowTrail",
 		
 		speed = 250,
 		gravity = 0.35,
+		drag = 0.16, --@ Share of its speed the air takes each second, so a long shot falls steeper at the end
 		max_range = 400,
 		hit_radius = 0.75, --@ Studs round the arrow's path that still catch a body; a near miss locks onto the nearest limb it brushes
 		fire_interval = 1.6,
@@ -46,16 +46,11 @@ return {
 			Diamond = { draw = 1.4, speed = 300, gravity = 0.24 },
 		},
 
-		obstacle_effect = "ProjectileHitObstacle",
-
-		sounds = { --@ SoundLibrary paths, played from the archer (or where the arrow lands)
+		sounds = { --@ SoundLibrary paths, played from the archer; how the arrow looks, sounds and lands is `ProjectileLibrary/Looks/Arrow`
 			draw = "Weapons.Bow.Charge",
 			reload = "Weapons.Bow.Load",
 			quick = "Weapons.Bow.QuickFire", --@ Loosed straight out of the draw
 			charged = "Weapons.Bow.ChargedShot", --@ Loosed from a held, full draw
-			impact = {
-				path = "Weapons.Bow.Impact", --@ The struck surface's kind is added to this (`ProjectileAttackComponent/Config.Impact`)
-			},
 		},
 		aim_fov = -8,
 		aim_line = "Subtle",

@@ -64,7 +64,7 @@ local function nearestBone(hit: Instance?, point: Vector3): Bone?
 	return best
 end
 
-function Stuck.Stick(pool, part: BasePart, frame: CFrame, result: RaycastResult, id: string?)
+function Stuck.Stick(pool, part: BasePart, frame: CFrame, result: RaycastResult, id: string?, quiver: ((t: number) -> CFrame?)?)
 	if Stuck.Taken(id) then
 		Pool.GiveBack(pool, part)
 		return
@@ -74,7 +74,8 @@ function Stuck.Stick(pool, part: BasePart, frame: CFrame, result: RaycastResult,
 
 	local hit = result.Instance
 	local bone = nearestBone(hit, result.Position)
-	local weld, follow, gone
+	local weld: Weld?, follow, gone, shaking
+	local struck = os.clock()
 	local returned = false
 
 	local release: () -> ()
@@ -93,6 +94,10 @@ function Stuck.Stick(pool, part: BasePart, frame: CFrame, result: RaycastResult,
 			gone:Disconnect()
 		end
 
+		if shaking then
+			shaking:Disconnect()
+		end
+
 		if weld then
 			weld:Destroy()
 		end
@@ -101,6 +106,17 @@ function Stuck.Stick(pool, part: BasePart, frame: CFrame, result: RaycastResult,
 	end
 
 	Stuck.Hold(id, release)
+
+	local function shake(): CFrame
+		local turn = if quiver then quiver(os.clock() - struck) else nil
+
+		if not turn then
+			quiver = nil
+			return CFrame.identity
+		end
+
+		return turn
+	end
 
 	if bone then
 		local offset = bone.TransformedWorldCFrame:ToObjectSpace(part.CFrame)
@@ -111,20 +127,39 @@ function Stuck.Stick(pool, part: BasePart, frame: CFrame, result: RaycastResult,
 				return
 			end
 
-			part.CFrame = bone.TransformedWorldCFrame * offset
+			part.CFrame = bone.TransformedWorldCFrame * offset * shake()
 		end)
 	elseif hit and not hit.Anchored then
 		part.Anchored = false
 		part.Massless = true
 
-		weld = Instance.new("WeldConstraint")
-		weld.Part0 = hit
-		weld.Part1 = part
-		weld.Parent = part
+		local seat = hit.CFrame:ToObjectSpace(frame)
+		local held = Instance.new("Weld")
+		held.C0 = seat
+		held.Part0 = hit
+		held.Part1 = part
+		held.Parent = part
+		weld = held
+
+		shaking = RunService.PreRender:Connect(function()
+			held.C0 = seat * shake()
+
+			if not quiver and shaking then
+				shaking:Disconnect()
+			end
+		end)
 
 		gone = hit.AncestryChanged:Connect(function()
 			if not hit:IsDescendantOf(workspace) then
 				release()
+			end
+		end)
+	else
+		shaking = RunService.PreRender:Connect(function()
+			part.CFrame = frame * shake()
+
+			if not quiver and shaking then
+				shaking:Disconnect()
 			end
 		end)
 	end

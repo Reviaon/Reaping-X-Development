@@ -2,14 +2,22 @@ local Debris = game:GetService("Debris")
 local RunService = game:GetService("RunService")
 
 local Border = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Border")
+local Carrier = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Carrier")
 local Glass = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Glass")
 local DebugService = require("../Debug/DebugService")
 local Config = require("@self/Config")
+local Glance = require("@self/Glance")
+local Path = require("@self/Path")
 local Ray = require("@self/Ray")
+local Impact = require("@self/Visual/Impact")
+local Motion = require("@self/Visual/Motion")
 local Pool = require("@self/Visual/Pool")
 local Stuck = require("@self/Visual/Stuck")
 local Sink = require("@self/Visual/Sink")
+local Trail = require("@self/Visual/Trail")
+local Whiz = require("@self/Visual/Whiz")
 local Types = require("@self/Types")
+local ProjectileLibrary = require("@game/ReplicatedStorage/Libraries/ProjectileLibrary")
 local WeaponTiers = require("@game/ReplicatedStorage/Libraries/TierLibrary/WeaponTiers")
 
 local ProjectileService = { Config = Config }
@@ -76,19 +84,17 @@ function ProjectileService.NewShot(origin: Vector3, direction: Vector3, projecti
 		Depth = projectile.stick_depth,
 		Radius = if typeof(projectile.hit_radius) == "number" then projectile.hit_radius else Config.Bodies.Radius,
 		Impale = if typeof(projectile.impale) == "table" then projectile.impale.depth else nil,
-		Trail = projectile.trail,
+		Look = projectile.look or projectile.thrown or projectile.model,
+		Drag = pick(tier, projectile, "drag", Config.Defaults.Drag),
 		Shooter = shooter,
 		FiredAt = workspace:GetServerTimeNow(),
 	}
 end
 
-function ProjectileService.PathAt(shot, t: number): Vector3
-	return shot.Origin + shot.Direction * (shot.Speed * t) + shot.Gravity * (0.5 * t * t)
-end
-
-function ProjectileService.VelocityAt(shot, t: number): Vector3
-	return shot.Direction * shot.Speed + shot.Gravity * t
-end
+ProjectileService.PathAt = Path.At
+ProjectileService.VelocityAt = Path.VelocityAt
+ProjectileService.Reach = Path.Reach
+ProjectileService.Sag = Path.Sag
 
 function ProjectileService.Lifetime(shot): number
 	return shot.MaxRange / shot.Speed
@@ -152,9 +158,34 @@ function ProjectileService.Border(shot, from: number, to: number): (any?, number
 	return crossing, from + (to - from) * crossing.Share
 end
 
+function ProjectileService.Hull(shot, from: number, to: number): (any?, number)
+	if Glance.Spent(shot) then return nil, to end
+
+	local fired = if typeof(shot.FiredAt) == "number" then shot.FiredAt else workspace:GetServerTimeNow()
+	local strike = Carrier.Crossing(ProjectileService.PathAt(shot, from), ProjectileService.PathAt(shot, to), fired + to)
+
+	if not strike then return nil, to end
+
+	return strike, from + (to - from) * strike.Share
+end
+
+function ProjectileService.Glance(shot, strike, at: number)
+	return Glance.Off(shot, strike, at, ProjectileService.VelocityAt(shot, at))
+end
+
+function ProjectileService.Skips(shot, result: RaycastResult, at: number): boolean
+	return Glance.Skips(shot, result, ProjectileService.VelocityAt(shot, at))
+end
+
+function ProjectileService.Skip(shot, result: RaycastResult, at: number)
+	return Glance.Skip(shot, result, at, ProjectileService.VelocityAt(shot, at))
+end
+
 function ProjectileService.Surface(a: Vector3, b: Vector3): (Vector3?, number, BasePart?)
 	return Ray.Entry(a, b)
 end
+
+ProjectileService.Splash = Sink.Splash
 
 function ProjectileService.Surfacing(point: Vector3, velocity: Vector3): (number, Vector3, Vector3)
 	return Sink.Surfacing(point, velocity)
@@ -190,6 +221,13 @@ function ProjectileService.Stuck(part: BasePart, position: Vector3, direction: V
 	return ProjectileService.Place(part, position + depth, direction)
 end
 
+function ProjectileService.DepthOf(shot, result: RaycastResult): number
+	local depth = shot.Depth or Config.Stick.Depth
+	if Ray.Owner(result.Instance) then return shot.Impale or depth end
+
+	return depth * ProjectileLibrary.Surface(result).Depth
+end
+
 ProjectileService.Template = Pool.Template
 
 function ProjectileService.ShotId(player: Player, localId: number): string
@@ -199,49 +237,121 @@ end
 ProjectileService.Claim = Stuck.Claim
 ProjectileService.Unclaim = Stuck.Unclaim
 
-local function trailOf(part: BasePart?, name: string?): Trail?
-	local trail = part and typeof(name) == "string" and part:FindFirstChild(name, true)
-	return if trail and trail:IsA("Trail") then trail else nil
-end
+local LANDING_STEP = 1 / 20
 
-local function setTrail(trail: Trail?, enabled: boolean)
-	if not trail then return end
+local function landingOf(shot, params: RaycastParams): number
+	local lifetime = ProjectileService.Lifetime(shot)
+	local t = 0
 
-	if not enabled or not trail.Enabled then
-		trail:Clear()
+	while t < lifetime do
+		local result, at = ProjectileService.Cast(shot, t, math.min(t + LANDING_STEP, lifetime), params)
+		local entry, entered = ProjectileService.Entry(shot, t, at)
+
+		if entry then return entered end
+		if result then return at end
+
+		t += LANDING_STEP
 	end
 
-	trail.Enabled = enabled
+	return lifetime
 end
 
 function ProjectileService.Fire(shot, callbacks)
 	callbacks = callbacks or {}
 
+	local look = ProjectileLibrary.Look(shot.Look)
 	local pool = Pool.For(shot)
 	local part = pool and Pool.Take(pool)
+	local body = part and Motion.Body(part, tipOf(part))
 	local params = ProjectileService.Params(shot, callbacks.ignore)
 	local lifetime = ProjectileService.Lifetime(shot)
 	local started = os.clock() - (if typeof(callbacks.elapsed) == "number" then math.max(callbacks.elapsed, 0) else 0)
-	local trail = trailOf(part, shot.Trail)
+	local watch = Whiz.Watch(shot, look)
+	local motion: Types.Motion? = nil
 	local last = 0
-	local connection
+	local connection: RBXScriptConnection
 
-	if part then
-		part.CanQuery = false
-		part.CanTouch = false
-		part.CFrame = ProjectileService.Place(part, shot.Origin, shot.Direction)
+	local function turn()
+		if not body then return end
+
+		local glanced = shot.Glances ~= nil
+		local timed = glanced or look.Motion.Tumble > 0
+
+		motion = Motion.Begin(look, body, glanced, if timed then landingOf(shot, params) else lifetime)
 	end
 
-	setTrail(trail, true)
+	local function place(t: number)
+		if part and motion then
+			part.CFrame = Motion.Frame(motion, t, orient(ProjectileService.PathAt(shot, t), ProjectileService.VelocityAt(shot, t)))
+		end
+	end
+
+	local function stop()
+		connection:Disconnect()
+
+		if part then
+			Trail.End(part)
+		end
+	end
+
+	local function turned(leg, at: number)
+		shot = leg
+		lifetime = ProjectileService.Lifetime(shot)
+		started += at
+		last = 0
+
+		turn()
+		place(0)
+	end
+
+	local function land(result: RaycastResult, at: number)
+		stop()
+
+		local velocity = ProjectileService.VelocityAt(shot, at)
+		local owner = Ray.Owner(result.Instance)
+
+		if not owner then
+			Impact.Strike(look, result, velocity)
+		end
+
+		if part and body then
+			local depth = ProjectileService.DepthOf(shot, result)
+			local strength = if owner then 1 else ProjectileLibrary.Surface(result).Quiver
+			local frame = ProjectileService.Stuck(part, result.Position, velocity, depth)
+
+			Stuck.Stick(pool, part, frame, result, shot.Id, Motion.Quiver(look.Quiver, strength, body, depth))
+		end
+
+		if callbacks.onHit then
+			task.spawn(callbacks.onHit, result, at, shot.Glances ~= nil)
+		end
+	end
+
+	if part and body then
+		part.CanQuery = false
+		part.CanTouch = false
+
+		turn()
+		place(0)
+		Trail.Begin(part, look, body)
+	end
 
 	connection = RunService.Heartbeat:Connect(function()
 		local now = math.min(os.clock() - started, lifetime)
-		local crossing, crossed = ProjectileService.Border(shot, last, now)
+		local strike, struck = ProjectileService.Hull(shot, last, now)
+		local crossing, crossed = ProjectileService.Border(shot, last, struck)
 		local result, at = ProjectileService.Cast(shot, last, crossed, params)
 
+		if strike and not crossing and not result then
+			debugSegment(ProjectileService.PathAt(shot, last), strike.Position, Config.Debug.HitColor)
+			Carrier.Strike(strike)
+			turned(ProjectileService.Glance(shot, strike, struck), struck)
+
+			return
+		end
+
 		if crossing and not result then
-			connection:Disconnect()
-			setTrail(trail, false)
+			stop()
 			debugSegment(ProjectileService.PathAt(shot, last), crossing.Position, Config.Debug.HitColor)
 			Border.Pulse(crossing.Position, "Projectile")
 
@@ -259,8 +369,7 @@ function ProjectileService.Fire(shot, callbacks)
 		local entry, entered = ProjectileService.Entry(shot, last, at)
 
 		if entry then
-			connection:Disconnect()
-			setTrail(trail, false)
+			stop()
 			debugSegment(ProjectileService.PathAt(shot, last), entry.Position, Config.Debug.HitColor)
 
 			local velocity = ProjectileService.VelocityAt(shot, entered)
@@ -278,36 +387,37 @@ function ProjectileService.Fire(shot, callbacks)
 			return
 		end
 
-		local reached = ProjectileService.PathAt(shot, at)
+		debugSegment(ProjectileService.PathAt(shot, last), ProjectileService.PathAt(shot, at), if result then Config.Debug.HitColor else Config.Debug.Color)
 
-		debugSegment(ProjectileService.PathAt(shot, last), reached, if result then Config.Debug.HitColor else Config.Debug.Color)
-
-		if result then
-			connection:Disconnect()
-			setTrail(trail, false)
-
-			if part then
-				local depth = if shot.Impale and Ray.Owner(result.Instance) then shot.Impale else shot.Depth
-				local frame = ProjectileService.Stuck(part, result.Position, ProjectileService.VelocityAt(shot, at), depth)
-				Stuck.Stick(pool, part, frame, result, shot.Id)
-			end
-
-			if callbacks.onHit then
-				task.spawn(callbacks.onHit, result, at)
-			end
+		if result and ProjectileService.Skips(shot, result, at) then
+			Impact.Strike(look, result, ProjectileService.VelocityAt(shot, at))
+			turned(ProjectileService.Skip(shot, result, at), at)
 
 			return
 		end
 
-		last = now
+		if result then
+			land(result, at)
+			return
+		end
 
-		if part then
-			part.CFrame = ProjectileService.Place(part, reached, ProjectileService.VelocityAt(shot, now))
+		last = now
+		place(now)
+
+		if watch then
+			local heard, nearness = Whiz.Step(watch, shot, now, params)
+
+			if heard then
+				watch = nil
+			end
+
+			if nearness and callbacks.onPass then
+				task.spawn(callbacks.onPass, nearness)
+			end
 		end
 
 		if now >= lifetime then
-			connection:Disconnect()
-			setTrail(trail, false)
+			stop()
 
 			if part then
 				Pool.GiveBack(pool, part)

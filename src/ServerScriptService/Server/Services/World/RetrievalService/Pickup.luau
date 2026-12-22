@@ -16,6 +16,18 @@ function Pickup.Point(corpse: Model): Vector3?
 	return if torso and torso:IsA("BasePart") then torso.Position else nil
 end
 
+function Pickup.Along(corpse: Model): Vector3
+	local torso = corpse:FindFirstChild("Torso") or corpse:FindFirstChild("HumanoidRootPart")
+	if not torso or not torso:IsA("BasePart") then return Vector3.zAxis end
+
+	local level = Vector3.new(1, 0, 1)
+	local spine, shoulders = torso.CFrame.UpVector * level, torso.CFrame.RightVector * level
+
+	if spine.Magnitude >= Config.Flat then return spine.Unit end
+
+	return if shoulders.Magnitude > 1e-3 then shoulders.Unit else Vector3.zAxis
+end
+
 function Pickup.Claim(corpse: Model, id: number)
 	corpse:SetAttribute(CorpseLibrary.RetrievingAttribute, id)
 end

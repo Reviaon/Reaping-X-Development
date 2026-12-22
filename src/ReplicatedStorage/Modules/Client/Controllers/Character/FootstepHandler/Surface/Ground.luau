@@ -37,6 +37,8 @@ local function colorOf(result: RaycastResult): (Color3, Color3)
 	return if variant then multiply(part.Color, variant) else part.Color, part.Color
 end
 
+Ground.Look = colorOf
+
 function Ground.Ignore(list: { Instance })
 	params.FilterDescendantsInstances = list
 end

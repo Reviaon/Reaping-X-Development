@@ -85,6 +85,7 @@ function Artwork.Web(s: Types.Settings, kind: string, pixels: buffer, w: number,
 	local noise = NoiseTable.Get(seed + 23, n, s.NoisePeriod, s.NoiseOctaves)
 	local dark, light, halo, line = s.DeepColor, s.ShallowColor, s.GlowColor, s.LineColor
 	local aa = if motion then motion.AA else math.max(0.004, 0.78 * cells / w)
+	local gap, full = s.GapOpacity, s.LineOpacity
 	local rowsPerStep = if motion then 4 else 12
 	for y = 0, h - 1 do
 		local v = (y + 0.5) / h
@@ -139,7 +140,7 @@ function Artwork.Web(s: Types.Settings, kind: string, pixels: buffer, w: number,
 					rgba(pixels, at, 1, 1, 1, math.max(mix, bloom))
 				else
 					local color = base:Lerp(line, mix)
-					rgba(pixels, at, color.R, color.G, color.B, 1)
+					rgba(pixels, at, color.R, color.G, color.B, gap + (full - gap) * mix)
 				end
 			end
 		end

@@ -1,4 +1,5 @@
 local RetrievalLibrary = require("@game/ReplicatedStorage/Libraries/CharacterLibrary/RetrievalLibrary")
+local Carrier = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Carrier")
 
 local Config = require("./Config")
 local Types = require("./Types")
@@ -6,8 +7,6 @@ local Types = require("./Types")
 local Hoist = {}
 
 type Plan = RetrievalLibrary.Plan
-
-local LEVEL = Vector3.new(1, 0, 1)
 
 local function smooth(value: number): number
 	local x = math.clamp(value, 0, 1)
@@ -19,12 +18,12 @@ local function between(value: number, from: number, to: number): number
 end
 
 local function flat(vector: Vector3, fallback: Vector3): Vector3
-	local level = vector * LEVEL
+	local level = vector * Vector3.new(1, 0, 1)
 	return if level.Magnitude > 1e-3 then level.Unit else fallback
 end
 
 local function clear(stow: CFrame): number
-	return stow.Y + Config.Claw.Length * Config.Scale
+	return stow.Y + Config.Claw.Length * Carrier.Config.Scale
 end
 
 function Hoist.Heading(plan: Plan, still: CFrame): Vector3
@@ -33,7 +32,7 @@ function Hoist.Heading(plan: Plan, still: CFrame): Vector3
 end
 
 function Hoist.Reach(plan: Plan, stow: CFrame): number
-	return math.max(plan.Hover.Y + stow.Y - (plan.Ground.Y + Config.Claw.Hold * Config.Scale), 0)
+	return math.max(plan.Hover.Y + stow.Y - (plan.Ground.Y + Config.Claw.Hold * Carrier.Config.Scale), 0)
 end
 
 function Hoist.Out(plan: Plan, now: number, reach: number): number
@@ -67,7 +66,7 @@ function Hoist.Frame(heli: CFrame, stow: CFrame, out: number, reach: number, acc
 	local from = clear(stow)
 	local free = between(out, stow.Y, from)
 	local pin = between(out, reach - cable.Pin, reach)
-	local swing = -acceleration * LEVEL * (cable.Swing * out * free)
+	local swing = -acceleration * Vector3.new(1, 0, 1) * (cable.Swing * out * free)
 
 	if swing.Magnitude > cable.MaxSwing then
 		swing = swing.Unit * cable.MaxSwing

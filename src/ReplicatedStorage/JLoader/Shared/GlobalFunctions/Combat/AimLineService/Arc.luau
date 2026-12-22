@@ -45,11 +45,9 @@ local function unit(vector: Vector3): Vector3
 	return if vector.Magnitude > 0 then vector.Unit else Vector3.zAxis
 end
 
-function Arc.Bezier(origin: Vector3, velocity: Vector3, gravity: Vector3, t: number): (CFrame, CFrame, number, number)
-	local exit = Arc.VelocityAt(velocity, gravity, t)
-
+function Arc.Bezier(origin: Vector3, velocity: Vector3, finish: Vector3, exit: Vector3, t: number): (CFrame, CFrame, number, number)
 	return frame(origin, unit(velocity)),
-		frame(Arc.At(origin, velocity, gravity, t), unit(exit)),
+		frame(finish, unit(exit)),
 		velocity.Magnitude * t / 3,
 		exit.Magnitude * t / 3
 end

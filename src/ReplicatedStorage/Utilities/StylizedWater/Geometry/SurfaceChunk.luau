@@ -1,6 +1,7 @@
 --!native
 local AssetService = game:GetService("AssetService")
 
+local Sheet = require("./Sheet")
 local Types = require("../Types")
 
 local SurfaceChunk = {}
@@ -32,6 +33,9 @@ function SurfaceChunk.new(spec: Types.ChunkSpec): Types.Chunk
 	local mesh = assert(AssetService:CreateEditableMesh(), "EditableMesh memory budget exhausted")
 
 	local count = (quadsX + 1) * (quadsZ + 1)
+	local height = spec.Field:MaxHeight() + 0.5
+	local sink = spec.Sink or 0
+	local raise = if sink > height then (sink - height) / 2 else 0
 	local vertexIds, normalIds, uvIds = table.create(count), table.create(count), table.create(count)
 	local localX, localZ = table.create(count), table.create(count)
 	local fieldX, fieldZ = table.create(count), table.create(count)
@@ -53,7 +57,7 @@ function SurfaceChunk.new(spec: Types.ChunkSpec): Types.Chunk
 			table.insert(localZ, z)
 			table.insert(fieldX, fx)
 			table.insert(fieldZ, fz)
-			table.insert(vertexIds, mesh:AddVertex(Vector3.new(x, 0, z)))
+			table.insert(vertexIds, mesh:AddVertex(Vector3.new(x, raise, z)))
 			table.insert(normalIds, mesh:AddNormal(Vector3.yAxis))
 			table.insert(uvIds, mesh:AddUV(Vector2.zero))
 			if colors then
@@ -71,19 +75,20 @@ function SurfaceChunk.new(spec: Types.ChunkSpec): Types.Chunk
 			local b, c, d = a + 1, a + row, a + row + 1
 			addTriangle(mesh, vertexIds, normalIds, uvIds, colors, a, c, b)
 			addTriangle(mesh, vertexIds, normalIds, uvIds, colors, b, c, d)
+			if spec.Settings.Ceiling and not spec.Feather then
+				addTriangle(mesh, vertexIds, normalIds, uvIds, colors, a, b, c)
+				addTriangle(mesh, vertexIds, normalIds, uvIds, colors, b, d, c)
+			end
 		end
 	end
 
-	local height = spec.Field:MaxHeight() + 0.5
-	addBoundsMarker(mesh, -boundX, -boundZ, height)
-	addBoundsMarker(mesh, boundX, boundZ, height)
-	local sink = spec.Sink or 0
-	if sink > height then
-		mesh:AddTriangle(
-			mesh:AddVertex(Vector3.new(boundX, -sink, -boundZ)),
-			mesh:AddVertex(Vector3.new(boundX, -sink + 0.01, -boundZ)),
-			mesh:AddVertex(Vector3.new(boundX, -sink + 0.02, -boundZ))
-		)
+	addBoundsMarker(mesh, -boundX, -boundZ, height + raise)
+	addBoundsMarker(mesh, boundX, boundZ, height + raise)
+
+	if spec.Settings.Clear then
+		local fixed, ids = Sheet.Fix(mesh, { Vertices = vertexIds, Normals = normalIds, UVs = uvIds, Colors = colors or {} })
+		mesh, vertexIds, normalIds, uvIds = fixed, ids.Vertices, ids.Normals, ids.UVs
+		colors = if colors then ids.Colors else nil
 	end
 
 	local part = AssetService:CreateMeshPartAsync(Content.fromObject(mesh), {
@@ -98,7 +103,7 @@ function SurfaceChunk.new(spec: Types.ChunkSpec): Types.Chunk
 	part.CastShadow = false
 	part.Material = (Enum.Material :: any)[settings.Material] or Enum.Material.SmoothPlastic
 	part.Reflectance = settings.Reflectance
-	part.Transparency = settings.Transparency
+	part.Transparency = if settings.Clear then math.max(settings.Transparency, 0.02) else settings.Transparency
 	part.Size = part.MeshSize
 
 	local self = setmetatable({}, SurfaceChunk)
@@ -107,7 +112,8 @@ function SurfaceChunk.new(spec: Types.ChunkSpec): Types.Chunk
 	self.Field = spec.Field
 	self.Round = radii ~= nil
 	self.CenterX, self.CenterZ = centerX, centerZ
-	self.Lift = if sink > height then (height - sink) / 2 else 0
+	self.Raise = raise
+	self.Drop = -raise
 	self.OriginX, self.OriginZ = spec.OriginX, spec.OriginZ
 	self.QuadsX, self.QuadsZ = quadsX, quadsZ
 	self.StepX, self.StepZ = stepX, stepZ
@@ -274,6 +280,7 @@ function SurfaceChunk:Update(t: number, part: string?)
 		self:Warp(t)
 	end
 
+	local raise = self.Raise
 	local positions, normals, uvs = self.Positions, self.Normals, self.UVs
 	local localX, localZ, fieldX, fieldZ = self.LocalX, self.LocalZ, self.FieldX, self.FieldZ
 	local baseU, baseV, warpU, warpV = self.BaseU, self.BaseV, self.WarpU, self.WarpV
@@ -291,12 +298,12 @@ function SurfaceChunk:Update(t: number, part: string?)
 				local dx = (field:HeightAt(x + stepX, z, t) - height) * 2 * slopeX
 				local dz = (field:HeightAt(x, z + stepZ, t) - height) * 2 * slopeZ
 				local inverse = 1 / math.sqrt(dx * dx + 1 + dz * dz)
-				positions[k] = Vector3.new(localX[k], height, localZ[k])
+				positions[k] = Vector3.new(localX[k], height + raise, localZ[k])
 				normals[k] = Vector3.new(-dx * inverse, inverse, -dz * inverse)
 			else
 				local c = base + i
 				if shape then
-					positions[k] = Vector3.new(localX[k], heights[c], localZ[k])
+					positions[k] = Vector3.new(localX[k], heights[c] + raise, localZ[k])
 				end
 				if surface then
 					local dx = (heights[c + 1] - heights[c - 1]) * slopeX
@@ -347,7 +354,7 @@ function SurfaceChunk:Follow(source, plane: CFrame, focus: Vector3)
 	self.ShapeSeen, self.SurfaceSeen, self.ShadeFrame = source.ShapeVersion, source.SurfaceVersion, source.ShadeFrame
 	if moved then
 		self.CellX, self.CellZ = cx, cz
-		self.Part.CFrame = plane * CFrame.new(cx * self.StepX, 0.01 + self.Lift, cz * self.StepZ)
+		self.Part.CFrame = plane * CFrame.new(cx * self.StepX, 0.01 + self.Drop, cz * self.StepZ)
 	end
 	local size, repeats = source.QuadsX, source.Field.CausticRepeats
 	local startX, startZ = cx - self.QuadsX / 2, cz - self.QuadsZ / 2
@@ -355,6 +362,7 @@ function SurfaceChunk:Follow(source, plane: CFrame, focus: Vector3)
 	local positions, normals, uvs = self.Positions, self.Normals, self.UVs
 	local sourcePositions, sourceNormals, sourceUVs = source.Positions, source.Normals, source.UVs
 	local localX, localZ = self.LocalX, self.LocalZ
+	local raise = self.Raise - source.Raise
 	local shadeTime = (self.ShadeFrame or 0) / 24
 	local k = 0
 	for j = 0, self.QuadsZ do
@@ -366,7 +374,7 @@ function SurfaceChunk:Follow(source, plane: CFrame, focus: Vector3)
 			local x = startX + i
 			local index = row + x % size
 			if shape then
-				positions[k] = Vector3.new(localX[k], sourcePositions[index].Y, localZ[k])
+				positions[k] = Vector3.new(localX[k], sourcePositions[index].Y + raise, localZ[k])
 			end
 			if surface then
 				normals[k] = sourceNormals[index]

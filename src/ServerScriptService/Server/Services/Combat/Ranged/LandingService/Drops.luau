@@ -162,7 +162,7 @@ local function stick(shot: Shot, result: RaycastResult, direction: Vector3, dept
 end
 
 function Drops.Stick(shot: Shot, result: RaycastResult, at: number)
-	stick(shot, result, ProjectileService.VelocityAt(shot, at), shot.Depth)
+	stick(shot, result, ProjectileService.VelocityAt(shot, at), ProjectileService.DepthOf(shot, result))
 end
 
 function Drops.Pin(shot: Shot, result: RaycastResult, direction: Vector3): PVInstance?

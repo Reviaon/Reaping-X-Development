@@ -4,6 +4,7 @@
 	- **`Track`** follows the shot through the world (`Flight`), then leaves its drop where it hit (`Drops`)
 	- **Into water** it glides on, floats back up, and its drop lies on the surface where it comes up (`ProjectileService.Surfacing`, shared with every client's copy)
 	- **`Lodge`** is for a shot that hit a body: its drop falls beside them when they die, or after its `LodgeTime`
+	- **`Forget`** leaves nothing for a shot after all, taking back whatever it already left
 	- **`Pin`** sticks an impaling throw's drop into the wall its victim was carried into (`RangedService/Pin`); it stays until picked up, or falls after its `LodgeTime` when too high to reach
 	- **`Kept`** drops are never lost
 	  - Stuck too high to reach, they fall after their `LodgeTime`
@@ -92,6 +93,11 @@ function LandingService:Lodge(shot: Types.Shot, victim: Model)
 			task.delay(Config.DeathDelay, fall)
 		end)
 	end
+end
+
+function LandingService:Forget(shot: Types.Shot)
+	shot.Lodged = true
+	Drops.Remove(shot)
 end
 
 function LandingService:Pin(shot: Types.Shot, result: RaycastResult, direction: Vector3): PVInstance?

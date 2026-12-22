@@ -1,6 +1,7 @@
 local Assets = require("../Assets")
 local Workspace = game:GetService("Workspace")
 
+local Map = require("../Shore/Map")
 local CausticTexture = require("../Caustics/CausticTexture")
 local Surface = require("../Geometry/Surface")
 local SurfaceChunk = require("../Geometry/SurfaceChunk")
@@ -72,6 +73,12 @@ function WaterBody.new(owner: BasePart, settings: Types.Settings): Types.WaterBo
 	self.Settings = settings
 	self.Surface = Surface.FromPart(owner, settings.SurfaceOffset)
 	self.Shared = settings.Infinite or settings.Tiled
+	self.Map = if settings.Clear and settings.Tiled and not settings.Infinite then Map.Read(owner, self.Surface) else nil
+	self.Layers = {} :: { Types.Layer }
+	if not self.Map then
+		settings.Clear, settings.Ceiling = false, false
+		settings.GapOpacity, settings.LineOpacity = 1, 1
+	end
 	self.Plane = self.Surface.CFrame
 	if settings.Tiled and not settings.Infinite then
 		local surface = self.Surface
@@ -98,7 +105,7 @@ function WaterBody.new(owner: BasePart, settings: Types.Settings): Types.WaterBo
 	else
 		local ok, message = pcall(function()
 			if CausticTexture.CanAnimate(settings) then
-				if self.Shared and settings.CausticTexture == Assets.Surface and settings.Transparency == 0 then
+				if self.Shared and not settings.Clear and settings.CausticTexture == Assets.Surface and settings.Transparency == 0 then
 					self.NearWeb = true
 				else
 					self.Motion = CausticTexture.Acquire(settings)
@@ -159,6 +166,30 @@ function WaterBody:Mount()
 	self.Mounted = true
 	if self.NearWeb or (self.Shared and self.Settings.ShadeStrength > 0 and not self.FlatTexture) then
 		task.defer(WaterBody.BuildDetail, self)
+	end
+	if self.Map and not self.FlatTexture then
+		task.spawn(WaterBody.BuildLayers, self)
+	end
+end
+
+function WaterBody:BuildLayers()
+	for name, settings in self.Settings.Layers do
+		local module = script.Parent.Parent.Layers:FindFirstChild(name)
+		if not module then
+			warn(`[StylizedWater] {self.Owner:GetFullName()} asks for a layer named {name}, and there is none`)
+			continue
+		end
+		task.spawn(function()
+			local ok, layer = pcall((require(module) :: any).new, self, settings)
+			if not ok then
+				warn(`[StylizedWater] {name} left out for {self.Owner:GetFullName()}: {layer}`)
+			elseif not self.Mounted then
+				layer:Destroy()
+			else
+				layer:SetVeil(self.Veil)
+				table.insert(self.Layers, layer)
+			end
+		end)
 	end
 end
 
@@ -270,6 +301,7 @@ function WaterBody:BuildShared(texture: Content)
 		SizeZ = tile,
 		QuadsX = settings.Resolution,
 		QuadsZ = settings.Resolution,
+		Sink = if settings.Clear then settings.ClearSink else nil,
 	})
 	table.insert(self.Chunks, chunk)
 	self:Dress(chunk.Part, texture)
@@ -348,7 +380,7 @@ function WaterBody:PlaceTiles(focus: Vector3)
 		local x = (tileX + part:GetAttribute("TileX") + 0.5) * tile
 		local z = (tileZ + part:GetAttribute("TileZ") + 0.5) * tile
 		table.insert(parts, part)
-		table.insert(frames, plane * CFrame.new(x, 0, z))
+		table.insert(frames, plane * CFrame.new(x, self.Chunks[1].Drop, z))
 	end
 	Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 end
@@ -356,10 +388,18 @@ end
 function WaterBody:SetShown(shown: boolean)
 	self.Veil = if shown then 0 else self.Settings.HiddenVeil
 	local detail = self.Detail and self.Detail.Part
-	for _, instance in self.Folder:GetDescendants() do
-		if instance ~= detail and instance ~= self.DetailShade and (instance:IsA("BasePart") or instance:IsA("Decal")) then
+	for _, instance in self.Folder:GetChildren() do
+		if instance ~= detail and instance:IsA("BasePart") and (instance.Name == "WaterChunk" or instance.Name == "WaterPlane") then
 			instance.LocalTransparencyModifier = self.Veil
+			for _, face in instance:GetDescendants() do
+				if face:IsA("Decal") or face:IsA("BasePart") then
+					face.LocalTransparencyModifier = self.Veil
+				end
+			end
 		end
+	end
+	for _, layer in self.Layers do
+		layer:SetVeil(self.Veil)
 	end
 end
 
@@ -371,6 +411,9 @@ function WaterBody:Update(t: number, focus: Vector3, frame: number): boolean
 	local settings: Types.Settings = self.Settings
 	local last = self.Last or t
 	self.Last = t
+	for _, layer in self.Layers do
+		layer:Update(t, focus, t - last)
+	end
 	self.Clock = (self.Clock or t) + (t - last) * self.Field.Pace
 	local clock = self.Clock
 	if self.FlatTexture then
@@ -459,7 +502,7 @@ local function gridHeight(chunk: Types.Chunk, x: number, z: number): (number, nu
 	local positions = chunk.Positions
 	local ha, hb = positions[a].Y, positions[a + 1].Y
 	local hc, hd = positions[a + row].Y, positions[a + row + 1].Y
-	local height = if tx + tz <= 1 then ha + (hb - ha) * tx + (hc - ha) * tz else hd + (hc - hd) * (1 - tx) + (hb - hd) * (1 - tz)
+	local height = (if tx + tz <= 1 then ha + (hb - ha) * tx + (hc - ha) * tz else hd + (hc - hd) * (1 - tx) + (hb - hd) * (1 - tz)) - chunk.Raise
 	local slopeX = ((hb - ha) * (1 - tz) + (hd - hc) * tz) / stepX
 	local slopeZ = ((hc - ha) * (1 - tx) + (hd - hb) * tx) / stepZ
 	return height, slopeX, slopeZ
@@ -545,6 +588,10 @@ function WaterBody:Destroy()
 		self.Owner.Transparency = self.OwnerTransparency
 	end
 	self.Mounted = false
+	for _, layer in self.Layers do
+		layer:Destroy()
+	end
+	table.clear(self.Layers)
 end
 
 return WaterBody

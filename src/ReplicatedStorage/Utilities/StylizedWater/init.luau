@@ -18,6 +18,7 @@ StylizedWater.Sea = 0
 StylizedWater.Shown = true
 
 local connections: { RBXScriptConnection } = {}
+local surveys: { [BasePart]: RBXScriptConnection } = {}
 local pending: { [BasePart]: number } = {}
 local serial = 0
 local frame = 0
@@ -62,6 +63,42 @@ function StylizedWater.Create(part: BasePart, overrides: { [string]: any }?): Ty
 	StylizedWater.Bodies[part] = result
 	measure()
 	return result
+end
+
+function StylizedWater.Refresh(part: BasePart)
+	local old = StylizedWater.Bodies[part]
+	if pending[part] then
+		repeat
+			task.wait()
+		until not pending[part]
+		old = StylizedWater.Bodies[part]
+	end
+	if not old then
+		return
+	end
+	serial += 1
+	local request = serial
+	pending[part] = request
+	local ok, result = pcall(function()
+		return WaterBody.new(part, Settings.Resolve(part))
+	end)
+	if pending[part] ~= request or StylizedWater.Bodies[part] ~= old then
+		if ok then
+			result:Destroy()
+		end
+		return
+	end
+	pending[part] = nil
+	if not ok then
+		warn(`[StylizedWater] {part:GetFullName()}: {result}`)
+		return
+	end
+	old:Destroy()
+	result:Mount()
+	result:SetStorm(StylizedWater.Sea)
+	result:SetShown(StylizedWater.Shown)
+	StylizedWater.Bodies[part] = result
+	measure()
 end
 
 function StylizedWater.Remove(part: BasePart)
@@ -150,7 +187,17 @@ function StylizedWater.Start(tag: string?)
 	local function bind(instance: Instance)
 		if instance:IsA("BasePart") then
 			task.spawn(StylizedWater.Create, instance)
+			surveys[instance] = instance:GetAttributeChangedSignal(Config.ShoreAttribute):Connect(function()
+				StylizedWater.Refresh(instance)
+			end)
 		end
+	end
+	local function unbind(part: BasePart)
+		if surveys[part] then
+			surveys[part]:Disconnect()
+			surveys[part] = nil
+		end
+		StylizedWater.Remove(part)
 	end
 	for _, instance in CollectionService:GetTagged(tagName) do
 		bind(instance)
@@ -158,7 +205,7 @@ function StylizedWater.Start(tag: string?)
 	table.insert(connections, CollectionService:GetInstanceAddedSignal(tagName):Connect(bind))
 	table.insert(connections, CollectionService:GetInstanceRemovedSignal(tagName):Connect(function(instance)
 		if instance:IsA("BasePart") then
-			StylizedWater.Remove(instance)
+			unbind(instance)
 		end
 	end))
 	table.insert(connections, RunService.PreRender:Connect(StylizedWater.Step))
@@ -168,7 +215,11 @@ function StylizedWater.Stop()
 	for _, connection in connections do
 		connection:Disconnect()
 	end
+	for _, connection in surveys do
+		connection:Disconnect()
+	end
 	table.clear(connections)
+	table.clear(surveys)
 	table.clear(pending)
 	for part in StylizedWater.Bodies do
 		StylizedWater.Remove(part)

@@ -1,5 +1,6 @@
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Jloader = require("@game/ReplicatedStorage/JLoader")
 
 local Config = require("../Config")
 local Weapon = require("../Weapon")
@@ -11,41 +12,6 @@ local Cursor = require("../Aiming/Cursor")
 local Shot = {}
 
 local shotCounter = math.random(0, 2 ^ 24)
-local hitEffects = nil
-
-local function hits()
-	if not hitEffects then
-		local ok, module = pcall(require, ReplicatedStorage.Modules.Effects.Combat.Hit)
-
-		if ok then
-			hitEffects = module
-		end
-	end
-
-	return hitEffects
-end
-
-local function surfaceColor(result: RaycastResult): Color3?
-	local hit = result.Instance
-
-	if hit == workspace.Terrain then
-		local ok, color = pcall(workspace.Terrain.GetMaterialColor, workspace.Terrain, result.Material)
-		return if ok then color else nil
-	end
-
-	return if hit and hit:IsA("BasePart") then hit.Color else nil
-end
-
-local function spawnObstacle(projectile, result: RaycastResult)
-	Sounds.Impact(projectile, result)
-
-	local name = projectile.obstacle_effect
-	local module = typeof(name) == "string" and hits()
-
-	if module then
-		module.SpawnParticles(nil, name, result.Position, result.Normal, surfaceColor(result))
-	end
-end
 
 local function victimOf(instance: Instance?): Model?
 	local world = workspace:FindFirstChild("World")
@@ -137,13 +103,10 @@ function Shot.Fire(controller, state, projectile)
 	end
 
 	controller.ProjectileService.Fire(shot, {
-		onHit = function(result: RaycastResult, at: number)
+		onHit = function(result: RaycastResult, at: number, glanced: boolean)
 			local victim = victimOf(result.Instance)
 
-			if not victim then
-				spawnObstacle(projectile, result)
-				Cursor.Surface(aimed)
-			elseif relay then
+			if victim and relay and not glanced then
 				relay.ReportProjectileHit:Fire(id, victim, result.Position, at, result.Instance.Name)
 
 				if weaponId then
@@ -172,10 +135,8 @@ function Shot.Observe(controller, shooter, weaponId, origin, direction, firedAt,
 
 	controller.ProjectileService.Fire(shot, {
 		elapsed = math.clamp(workspace:GetServerTimeNow() - firedAt, 0, Config.MaxCatchUp),
-		onHit = function(result: RaycastResult)
-			if not victimOf(result.Instance) then
-				spawnObstacle(projectile, result)
-			end
+		onPass = function(nearness: number)
+			Jloader.GetHandler("CameraHandler"):Shake(Config.PassShake, nearness)
 		end,
 	})
 end

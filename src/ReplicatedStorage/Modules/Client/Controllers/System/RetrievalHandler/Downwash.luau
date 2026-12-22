@@ -9,7 +9,7 @@ local Types = require("./Types")
 
 local Downwash = {}
 
-local states: { [number]: Types.Downwash } = {}
+local states: { [number]: { [number]: Types.Downwash } } = {}
 local params: RaycastParams? = nil
 
 local function find(root: Instance, path: { string }): Instance?
@@ -84,6 +84,7 @@ local function build(): Types.Downwash?
 		Water = false,
 		Tint = nil,
 		CheckedAt = -math.huge,
+		LookedFrom = nil,
 		RippledAt = -math.huge,
 		On = false,
 	}
@@ -131,16 +132,16 @@ local function waterAbove(x: number, z: number, floor: number, ceiling: number):
 	return nil, nil
 end
 
-local function look(state: Types.Downwash, heli: Vector3)
+local function look(state: Types.Downwash, rotor: Vector3)
 	local settings = Config.Downwash
-	local hit = workspace:Raycast(heli, Vector3.yAxis * -settings.Depth, rays())
+	local hit = workspace:Raycast(rotor, Vector3.yAxis * -settings.Depth, rays())
 
 	if not hit then
 		state.Point = nil
 		return
 	end
 
-	local surface, part = waterAbove(hit.Position.X, hit.Position.Z, hit.Position.Y, heli.Y)
+	local surface, part = waterAbove(hit.Position.X, hit.Position.Z, hit.Position.Y, rotor.Y)
 
 	if surface and part then
 		state.Point = Vector3.new(hit.Position.X, surface, hit.Position.Z)
@@ -178,14 +179,13 @@ local function ripple(state: Types.Downwash, amount: number, now: number)
 	state.RippledAt = now
 
 	local centre = state.Point :: Vector3
-	local radius = Config.Wash.Radius
 
 	Ripples.Emit(water.Ring, centre, nil, { Scale = pick(water.RingScale) * amount })
 
 	for _ = 1, water.Crests do
 		local angle = math.random() * math.pi * 2
 		local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
-		local at = centre + out * radius * pick(water.Spread)
+		local at = centre + out * water.Reach * pick(water.Spread)
 
 		Ripples.Emit(water.Crest, at, out, {
 			Scale = pick(water.CrestScale) * amount,
@@ -194,27 +194,15 @@ local function ripple(state: Types.Downwash, amount: number, now: number)
 	end
 end
 
-function Downwash.Step(id: number, heli: Vector3, amount: number, now: number)
+local function step(state: Types.Downwash, rotor: Vector3, amount: number, now: number)
 	local settings = Config.Downwash
-	local state = states[id]
 
-	if amount < settings.Least then
-		if state and state.On then
-			switch(state, false, 0)
-		end
+	local from = state.LookedFrom
 
-		return
-	end
-
-	if not state then
-		state = build()
-		if not state then return end
-		states[id] = state
-	end
-
-	if now - state.CheckedAt >= settings.Check then
+	if not from or now - state.CheckedAt >= settings.Check or (rotor - from).Magnitude >= settings.Move then
 		state.CheckedAt = now
-		look(state, heli)
+		state.LookedFrom = rotor
+		look(state, rotor)
 	end
 
 	local point = state.Point
@@ -227,6 +215,8 @@ function Downwash.Step(id: number, heli: Vector3, amount: number, now: number)
 		return
 	end
 
+	point = Vector3.new(rotor.X, point.Y, rotor.Z)
+	state.Point = point
 	state.Model:PivotTo(CFrame.new(point + Vector3.yAxis * settings.Lift) * state.Turn)
 	switch(state, true, amount)
 
@@ -235,12 +225,41 @@ function Downwash.Step(id: number, heli: Vector3, amount: number, now: number)
 	end
 end
 
+function Downwash.Step(id: number, rotors: { Types.Joint }, amount: number, now: number)
+	local found = states[id]
+
+	if amount < Config.Downwash.Least then
+		for _, state in found or {} do
+			if state.On then
+				switch(state, false, 0)
+			end
+		end
+
+		return
+	end
+
+	found = found or {}
+	states[id] = found
+
+	for index, rotor in rotors do
+		local part = rotor.Motor.Part1
+		local state = found[index] or build()
+		if not part or not state then continue end
+
+		found[index] = state
+		step(state, part.Position, amount, now)
+	end
+end
+
 function Downwash.Clear(id: number)
-	local state = states[id]
-	if not state then return end
+	local found = states[id]
+	if not found then return end
 
 	states[id] = nil
-	state.Model:Destroy()
+
+	for _, state in found do
+		state.Model:Destroy()
+	end
 end
 
 return Downwash

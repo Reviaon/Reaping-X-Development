@@ -3,6 +3,7 @@ local GustTypes = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunction
 
 local Config = require("./Config")
 local Downwash = require("./Downwash")
+local Types = require("./Types")
 
 local Wash = {}
 
@@ -23,18 +24,19 @@ function Wash.Remove(id: number)
 	Downwash.Clear(id)
 end
 
-function Wash.Step(id: number, heli: Vector3, ground: number, eye: Vector3?)
+function Wash.Step(id: number, rig: Types.Rig, ground: number, eye: Vector3?)
 	local wash = Config.Wash
+	local heli = rig.Root.Position
 	local below = Vector3.new(heli.X, ground, heli.Z)
 	local amount = 1 - smooth((heli.Y - ground - wash.Full) / math.max(wash.None - wash.Full, 1e-3))
 
 	if amount <= 0 or not eye or (eye - below).Magnitude > wash.Reach then
 		Wash.Clear(id)
-		Downwash.Step(id, heli, 0, os.clock())
+		Downwash.Step(id, rig.Rotors, 0, os.clock())
 		return
 	end
 
-	Downwash.Step(id, heli, amount, os.clock())
+	Downwash.Step(id, rig.Rotors, amount, os.clock())
 
 	local gust = posted[id]
 

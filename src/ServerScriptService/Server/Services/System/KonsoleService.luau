@@ -51,6 +51,7 @@ KonsoleService.Settings = {
 	WeaponCase = "Weapon",
 
 	--@ `bordertest`: a shell this many studs round, with the caller `Inside` studs from its wall, facing it.
+	CarrierTest = { Target = "Dummy", Ahead = 9, Stand = 0.5, Settle = 3 }, --@ `carrier`: what dies for it, studs ahead of you, and the seconds it stands and lies before the carrier is sent
 	BorderTest = {
 		Radius = 40,
 		Inside = 12,
@@ -980,6 +981,52 @@ local function borderTestTarget(centre: Vector3, beside: Vector3)
 	clone.Parent = living
 end
 
+function Implementations.carrierServer(context)
+	local RetrievalService = Jloader.GetService("RetrievalService")
+	local settings = KonsoleService.Settings.CarrierTest
+	local player = context.entity
+	local character = player and player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+
+	if not root or not root:IsA("BasePart") then return context.err("no-character", "you need a character") end
+
+	if string.lower(argumentsOf(context)[1] or "") == "aggro" then
+		return if RetrievalService:Provoke(character)
+			then context.reply("the nearest carrier's turret is on you")
+			else context.err("no-carrier", "no carrier is flying; run 'carrier' first")
+	end
+
+	local living = livingFolder()
+	local template = NPCs:FindFirstChild(settings.Target)
+	if not living or not template then return context.err("no-target", `no {settings.Target} to send it for`) end
+
+	local body = template:Clone()
+
+	for _, part in body:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Anchored = false
+		end
+	end
+
+	body:PivotTo(root.CFrame * CFrame.new(0, 1, -settings.Ahead))
+	body:SetAttribute(SPAWNED_ATTRIBUTE, true)
+	body.Parent = living
+
+	task.wait(settings.Stand)
+
+	local humanoid = body:FindFirstChildOfClass("Humanoid")
+
+	if humanoid then
+		humanoid.Health = 0
+	end
+
+	task.wait(settings.Settle)
+
+	return if RetrievalService:Send(body)
+		then context.reply("a carrier is on its way for the body ahead of you; shoot it, or run 'carrier aggro', to set its turret on you")
+		else context.err("covered", "the body isn't under open sky; stand somewhere clear")
+end
+
 function Implementations.glassTestServer(context)
 	local GlassService = Jloader.GetService("GlassService")
 	local settings = KonsoleService.Settings.GlassTest
@@ -1201,6 +1248,21 @@ function Implementations.loadMatchServer(context)
 	end
 
 	return context.reply(("loading a match in %s: everyone to the platforms, %d tributes"):format(name, #game:GetService("Players"):GetPlayers()))
+end
+
+function Implementations.slainServer(context)
+	local words = argumentsOf(context)
+	local head = words[#words] ~= nil and string.lower(words[#words]) == "head"
+
+	if head then
+		table.remove(words)
+	end
+
+	local name = if #words > 0 then table.concat(words, " ") else context.entity.DisplayName
+
+	Jloader.GetService("KillService"):Announce(context.entity, { Name = name, Kind = "Player", Weapon = "Bow", Head = head, Distance = 180 })
+
+	return context.reply(`shown: killed {name}`)
 end
 
 function Implementations.openingServer(context)
@@ -1739,6 +1801,27 @@ function KonsoleService:Init()
 	})
 
 	Konsole.define({
+		name = "slain",
+		rank = settings.CommandRank,
+		aliases = { "killed", "killbanner" },
+		description = "Shows you the 'KILLED <name>' line without killing anybody (slain Jae).",
+		server = "slainServer",
+		args = {
+			{
+				name = "name",
+				type = "string",
+				required = false,
+			},
+			{
+				name = "head",
+				type = "string",
+				required = false,
+				suggestions = { "head" },
+			},
+		},
+	})
+
+	Konsole.define({
 		name = "opening",
 		rank = settings.CommandRank,
 		aliases = { "tributeroom", "openingscene" },
@@ -1865,6 +1948,22 @@ function KonsoleService:Init()
 				type = "string",
 				required = false,
 				suggestions = { "break", "shoot", "reset" },
+			},
+		},
+	})
+
+	Konsole.define({
+		name = "carrier",
+		rank = settings.CommandRank,
+		aliases = { "heli", "retrieval" },
+		description = "Drops a dead Dummy ahead of you and sends the retrieval carrier for it. 'aggro' sets the nearest carrier's turret on you, as if you had shot it.",
+		server = "carrierServer",
+		args = {
+			{
+				name = "action",
+				type = "string",
+				required = false,
+				suggestions = { "aggro" },
 			},
 		},
 	})

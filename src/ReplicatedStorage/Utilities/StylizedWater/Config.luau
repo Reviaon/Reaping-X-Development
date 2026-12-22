@@ -59,11 +59,18 @@ return {
 	RoughnessTexture = Assets.Roughness, --@ reflection sharpness
 	SurfaceTint = Color3.new(1, 1, 1), --@ multiplies the surface artwork
 	TintMask = false, --@ use Assets.Mask with DeepColor and LineColor
+	Clear = false, --@ see-through water over the surveyed bed; needs the part's `ShoreAttribute` (server `WaterService`), stays solid without it
+	GapOpacity = 1, --@ opacity between the caustic lines of clear water
+	LineOpacity = 1, --@ opacity of the lines themselves
+	Ceiling = false, --@ draw the surface from below as well, for divers
+	Layers = {} :: { [string]: any }, --@ what else clear water is made of: a `Layers` child by name and its settings
+	ShoreAttribute = "Shore", --@ attribute on the part holding what `Shore/Survey` measured
 	FlatSurface = false, --@ scroll a texture without dynamic meshes
 
 	TextureSize = 512, --@ px, procedural caustic resolution
 	Cells = 14, --@ caustic cells across one texture repeat
 	LineWidth = 0.045, --@ cell units, bright line width
+	LineSoftness = 1.06, --@ pixels each line's edge fades over in the animated web; more hides the pixels up close
 	GlowWidth = 0.105, --@ cell units, soft halo around lines
 	LineVariation = 1.04, --@ line width noise, 0 keeps lines even
 	Seed = 7, --@ noise and cell layout seed
@@ -76,6 +83,7 @@ return {
 	Material = "SmoothPlastic", --@ Enum.Material name of the surface
 	Reflectance = 0, --@ surface reflectance
 	Transparency = 0, --@ surface transparency
+	ClearSink = 900, --@ the same for clear tiles, which are wider; `DetailSink` and the depth sheets add to it
 	HiddenVeil = 0.995, --@ how see-through the water is while `StylizedWater.SetShown(false)`; just under 1 because Roblox only loads textures it draws, and at 1 the water comes back white until they load
 	DetailSink = 200, --@ studs the see-through near-camera layers' bounds reach under the water; Roblox draws see-through parts far to near by centre, so this keeps them behind ripples, splashes and foam on the surface instead of covering them when the camera is close
 

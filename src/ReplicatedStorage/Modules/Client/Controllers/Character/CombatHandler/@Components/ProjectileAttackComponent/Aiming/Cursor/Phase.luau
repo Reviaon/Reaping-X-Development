@@ -6,13 +6,6 @@ local Weapon = require("../../Weapon")
 
 local Phase = {}
 
-local function idleSheet(controller, state, style: Types.CursorStyle): string
-	if state.nocked or not style.Unnocked then return style.Idle end
-	if style.Empty and not AmmoService.CanDraw(controller.Character) then return style.Empty end
-
-	return style.Unnocked
-end
-
 local function progressOf(state): number
 	local length = state.phaseLength
 	if typeof(length) ~= "number" or length <= 0 then return 1 end
@@ -28,17 +21,19 @@ function Phase.StyleOf(controller): Types.CursorStyle?
 end
 
 function Phase.Resolve(controller, state): Types.SightView?
+	local character = controller.Character
 	local style = Phase.StyleOf(controller)
-	if not style or not controller.Character then return nil end
+	if not style or not character then return nil end
 
-	if state.phase == "Idle" then
-		return { Sheet = idleSheet(controller, state, style) }
-	end
-
-	local sheet = (style :: any)[state.phase] :: string?
-	if not sheet then return nil end
-
-	return { Sheet = sheet, Token = state.phaseStart, Progress = progressOf(state) }
+	return {
+		Sight = style.Sight,
+		Phase = state.phase,
+		Progress = if state.phase == "Idle" then 0 else progressOf(state),
+		Nocked = state.nocked,
+		Arrows = AmmoService.Count(character),
+		Capacity = AmmoService.Capacity(character),
+		Steady = controller.StatusService:CheckStatuses(character, Config.Steady),
+	}
 end
 
 return Phase

@@ -15,6 +15,7 @@ export type Shot = {
 	Direction: Vector3,
 	Speed: number,
 	Gravity: Vector3,
+	Drag: number?,
 	MaxRange: number,
 	Depth: number?,
 	Impale: number?,
@@ -23,6 +24,7 @@ export type Shot = {
 	Drop: Drop?,
 	Lodged: boolean?,
 	Taken: boolean?,
+	Consumed: boolean?,
 	Pinned: boolean?,
 }
 

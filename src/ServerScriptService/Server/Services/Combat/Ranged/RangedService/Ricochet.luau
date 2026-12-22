@@ -1,8 +1,11 @@
 --[[@
-	**Ricochet**: a thrown weapon that reaches the arena's border is turned back at the thrower's nearest threat
-	- **Find** follows the throw through the world (bodies aside); it ricochets only if the border comes before anything solid
-	- **Launch** runs at the moment it reaches the border. A throw that already hit someone is left alone. Otherwise a new leg starts just inside the shell, at the same speed, aimed (leading and arcing) at the living character inside the shell nearest the thrower within `Range`; with nobody, it glances off the shell like a mirror. The leg stops at the shell too
-	- **The leg is the server's:** it's sent to every client as a shot with no shooter, the server steps it against bodies itself and lands hits through `RangedService:Strike`, credited to the thrower, who can't be hit by their own weapon; the weapon's drop goes with the leg (`LandingService`)
+	**Ricochet**: a shot turned aside by the arena's border, the retrieval carrier's hull, or hard ground it met too flat to stick in
+	- **`Follow`** follows a shot through the world (bodies aside) to whichever it meets first. If it meets neither before something solid or water, its drop lands as usual (`LandingService`)
+	- **The border** (`Launch`) turns back thrown weapons only, once each: a new leg starts just inside the shell, at the same speed, aimed (leading and arcing) at the living character inside the shell nearest the thrower within `Range`; with nobody, it glances off the shell like a mirror. The leg is sent to every client as a shot with no shooter
+	- **The carrier** (`Glance`) bounces any shot off its hull and is told who shot it. Every client bounces its own copy the same way (`ProjectileService.Glance`), so nothing is sent
+	- **Hard ground** (`Skip`): one that grazes stone or metal skips along it (`ProjectileService.Skips`), again the same on every client
+	- **`Cancel`** calls off the legs of a shot that turns out to have hit someone before it turned
+	- **Every leg is the server's:** the server steps it against bodies itself and lands hits through `RangedService:Strike`, credited to the thrower, who can't be hit by their own shot; the drop goes with the leg. A shot that already hit someone is left alone
 ]]
 local RunService = game:GetService("RunService")
 
@@ -30,41 +33,26 @@ local function folder(name: string): Instance?
 	return root and root:FindFirstChild(name)
 end
 
-local function ignoring(extra: { Instance }): { Instance }
-	local list = table.clone(extra)
-
-	for _, name in { "Live", "Visuals" } do
-		local found = folder(name)
-
-		if found then
-			table.insert(list, found)
-		end
-	end
-
-	return list
-end
-
-function Ricochet.Find(shot, settings: Settings): (any?, number?)
-	local ignore: { Instance } = if shot.Shooter then { shot.Shooter } else {}
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = ignoring(ignore)
-	params.RespectCanCollide = true
-
+local function find(shot, borders: boolean, settings: Settings): (string?, any?, number)
+	local live = folder("Live")
+	local params = ProjectileService.Params(shot, if live then { live } else nil)
 	local lifetime = ProjectileService.Lifetime(shot)
 	local t = 0
 
 	while t < lifetime do
-		local crossing, crossed = ProjectileService.Border(shot, t, math.min(t + settings.Step, lifetime))
-		local a = ProjectileService.PathAt(shot, t)
+		local strike, struck = ProjectileService.Hull(shot, t, math.min(t + settings.Step, lifetime))
+		local crossing, crossed = ProjectileService.Border(shot, t, struck)
+		local result, at = ProjectileService.Cast(shot, t, crossed, params)
 
-		if workspace:Raycast(a, ProjectileService.PathAt(shot, crossed) - a, params) then return nil, nil end
-		if crossing then return crossing, crossed end
+		if ProjectileService.Entry(shot, t, at) then return nil, nil, at end
+		if result then return if ProjectileService.Skips(shot, result, at) then "Skip" else nil, result, at end
+		if crossing then return if borders then "Border" else nil, crossing, crossed end
+		if strike then return "Hull", strike, struck end
 
 		t += settings.Step
 	end
 
-	return nil, nil
+	return nil, nil, lifetime
 end
 
 local function living(model: Instance): boolean
@@ -96,14 +84,15 @@ local function nearestThreat(thrower: Model?, range: number): Model?
 	return nearest
 end
 
-local function aim(origin: Vector3, target: Model, speed: number, gravity: Vector3, lead: number): Vector3
+local function aim(leg, target: Model, lead: number): Vector3
+	local origin = leg.Origin
 	local root = (target :: any).HumanoidRootPart :: BasePart
 	local point = root.Position
 	local flight = 0
 
 	for _ = 1, 3 do
-		flight = (point - origin).Magnitude / speed
-		point = root.Position + root.AssemblyLinearVelocity * flight * lead - gravity * (0.5 * flight * flight)
+		flight = ProjectileService.Reach(leg, (point - origin).Magnitude)
+		point = root.Position + root.AssemblyLinearVelocity * flight * lead - ProjectileService.Sag(leg, flight)
 	end
 
 	return (point - origin).Unit
@@ -139,11 +128,17 @@ local function fly(service, leg, thrower: Model?, settings: Settings)
 	local connection: RBXScriptConnection? = nil
 
 	connection = RunService.Heartbeat:Connect(function()
+		if leg.Consumed then
+			if connection then connection:Disconnect() end
+			return
+		end
+
 		local now = math.min(workspace:GetServerTimeNow() - leg.FiredAt, lifetime)
-		local crossing, crossed = ProjectileService.Border(leg, last, now)
+		local strike, struck = ProjectileService.Hull(leg, last, now)
+		local crossing, crossed = ProjectileService.Border(leg, last, struck)
 		local result, at = ProjectileService.Cast(leg, last, crossed, params)
 
-		if crossing and not result then
+		if (crossing or strike) and not result then
 			if connection then connection:Disconnect() end
 			return
 		end
@@ -168,19 +163,18 @@ local function fly(service, leg, thrower: Model?, settings: Settings)
 	end)
 end
 
-function Ricochet.Launch(service, shot, drop, crossing, settings: Settings)
+local function launch(service, shot, drop, thrower: Model?, crossing, _: number, settings: Settings)
 	if shot.Consumed or shot.Lodged then return end
 
 	local projectile = CombatConfig:ResolveRanged(shot.Weapon)
 	if not projectile then return end
 
-	local thrower: Model? = shot.Shooter
 	local origin = crossing.Position + crossing.Inward * settings.Inset
 	local target = nearestThreat(thrower, settings.Range)
 	local leg = ProjectileService.NewShot(origin, crossing.Inward, projectile, nil, shot.Tier)
 
 	leg.Direction = if target
-		then aim(origin, target, leg.Speed, leg.Gravity, settings.Lead)
+		then aim(leg, target, settings.Lead)
 		else reflect(ProjectileService.VelocityAt(shot, workspace:GetServerTimeNow() - shot.FiredAt), crossing.Inward)
 	leg.FiredAt = workspace:GetServerTimeNow()
 	leg.Weapon = shot.Weapon
@@ -191,19 +185,71 @@ function Ricochet.Launch(service, shot, drop, crossing, settings: Settings)
 		warn(`[Ricochet] {shot.Weapon} turns at {origin} toward {if target then target.Name else "a glance off the shell"}, heading {leg.Direction}`)
 	end
 
+	shot.Leg = leg
+
 	service.Shot:FireAll(nil, shot.Weapon, origin, leg.Direction, leg.FiredAt, leg.Id, leg.Tier)
 	Jloader.GetService("GlassService"):Shot(leg)
 
-	if drop then
-		Jloader.GetService("LandingService"):Track(leg, drop)
-	end
-
+	Ricochet.Follow(service, leg, drop, thrower, settings)
 	fly(service, leg, thrower, settings)
 end
 
-function Ricochet.Schedule(service, shot, drop, crossing, crossedAt: number, settings: Settings)
-	local wait = math.max(shot.FiredAt + crossedAt - workspace:GetServerTimeNow(), 0)
-	task.delay(wait, Ricochet.Launch, service, shot, drop, crossing, settings)
+local function pass(service, shot, leg, drop, thrower: Model?, settings: Settings)
+	shot.Leg = leg
+
+	Jloader.GetService("GlassService"):Shot(leg)
+	Ricochet.Follow(service, leg, drop, thrower, settings)
+	fly(service, leg, thrower, settings)
+end
+
+local function skip(service, shot, drop, thrower: Model?, result, at: number, settings: Settings)
+	if shot.Consumed or shot.Lodged then return end
+
+	pass(service, shot, ProjectileService.Skip(shot, result, at), drop, thrower, settings)
+end
+
+local function glance(service, shot, drop, thrower: Model?, strike, at: number, settings: Settings)
+	if shot.Consumed or shot.Lodged then return end
+
+	if thrower then
+		Jloader.GetService("RetrievalService"):Struck(strike.Id, thrower)
+	end
+
+	pass(service, shot, ProjectileService.Glance(shot, strike, at), drop, thrower, settings)
+end
+
+local MEET = { Border = launch, Hull = glance, Skip = skip }
+
+function Ricochet.Cancel(shot)
+	local leg = shot.Leg
+
+	while leg do
+		leg.Consumed = true
+		Jloader.GetService("LandingService"):Forget(leg)
+		leg = leg.Leg
+	end
+end
+
+function Ricochet.Follow(service, shot, drop, thrower: Model?, settings: Settings)
+	shot.Drop = drop
+
+	local borders = settings.Enabled and drop ~= nil and shot.Thrown ~= nil and not shot.Ricochet
+	local kind, met, at = find(shot, borders, settings)
+
+	if kind and Jloader.GlobalFunctions.DebugService.IsEnabled() then
+		warn(`[Ricochet] {shot.Weapon} meets the {kind} at {met.Position} after {at} s`)
+	end
+
+	if not kind then
+		if drop then
+			Jloader.GetService("LandingService"):Track(shot, drop)
+		end
+
+		return
+	end
+
+	local wait = math.max(shot.FiredAt + at - workspace:GetServerTimeNow(), 0)
+	task.delay(wait, MEET[kind], service, shot, drop, thrower, met, at, settings)
 end
 
 return Ricochet

@@ -79,7 +79,11 @@ function Line:Draw(origin: Vector3, velocity: Vector3, gravity: Vector3, duratio
 		Render.Mark(self.parts, result)
 	end
 
-	Render.Place(self.parts, Arc.Bezier(origin, velocity, gravity, self.at))
+	local path = options.path
+	local finish = if path then path.At(self.at) else Arc.At(origin, velocity, gravity, self.at)
+	local exit = if path then path.VelocityAt(self.at) else Arc.VelocityAt(velocity, gravity, self.at)
+
+	Render.Place(self.parts, Arc.Bezier(origin, velocity, finish, exit, self.at))
 	Render.Fade(self.parts, alpha)
 
 	if not self.visible then

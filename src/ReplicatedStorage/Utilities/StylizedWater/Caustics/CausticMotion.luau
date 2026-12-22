@@ -14,17 +14,18 @@ local BLOCK = 2048 * STRIDE
 local floor, clamp = math.floor, math.clamp
 local read, write = buffer.readu32, buffer.writeu32
 
-local function pack(base: Color3, line: Color3, amount: number, mask: boolean, bloom: number): number
+local function pack(base: Color3, line: Color3, amount: number, mask: boolean, bloom: number, gap: number, full: number): number
 	if mask then
 		return 0xFFFFFF + floor(math.max(amount, bloom) * 255 + 0.5) * 0x1000000
 	end
 	local color = base:Lerp(line, amount)
-	return 0xFF000000 + floor(color.R * 255 + 0.5) + floor(color.G * 255 + 0.5) * 256 + floor(color.B * 255 + 0.5) * 65536
+	return floor((gap + (full - gap) * amount) * 255 + 0.5) * 0x1000000 + floor(color.R * 255 + 0.5) + floor(color.G * 255 + 0.5) * 256 + floor(color.B * 255 + 0.5) * 65536
 end
 
 function CausticMotion:Add(at: number, first: number, second: number, margin: number, base: Color3, line: Color3, strength: number, dust: number, bloom: number)
-	local lo = pack(base, line, dust, self.Mask, bloom)
-	local hi = pack(base, line, math.min(1, dust + strength), self.Mask, bloom)
+	local gap, full = self.Gap, self.Full
+	local lo = pack(base, line, dust, self.Mask, bloom, gap, full)
+	local hi = pack(base, line, math.min(1, dust + strength), self.Mask, bloom, gap, full)
 	if lo == hi then
 		return
 	end
@@ -42,7 +43,7 @@ function CausticMotion:Add(at: number, first: number, second: number, margin: nu
 	for level = 1, LEVELS - 1 do
 		local q = level / LEVELS
 		local amount = math.min(1, dust + strength * q * q * (3 - 2 * q))
-		write(data, i + 9 + level * 4, pack(base, line, amount, self.Mask, bloom))
+		write(data, i + 9 + level * 4, pack(base, line, amount, self.Mask, bloom, gap, full))
 	end
 	write(data, i + 9 + LEVELS * 4, hi)
 	self.Cursor = i + STRIDE
@@ -108,13 +109,15 @@ end
 function CausticMotion.new(s: Types.Settings)
 	local size = clamp(math.round(s.TextureSize), 64, 1024)
 	local amount = clamp(s.CausticBreakup, 0, 2) * s.LineWidth
-	local aa = math.max(0.004, 1.06 * s.Cells / size)
+	local aa = math.max(0.004, s.LineSoftness * s.Cells / size)
 	local self = setmetatable({
 		Size = Vector2.new(size, size),
 		Pixels = buffer.create(size * size * 4),
 		Blocks = {} :: {buffer},
 		Cursor = BLOCK,
 		Mask = s.TintMask,
+		Gap = s.GapOpacity,
+		Full = s.LineOpacity,
 		First = table.create(64, 0),
 		Second = table.create(64, 0),
 		Offsets = table.create(4096, 0),

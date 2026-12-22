@@ -83,7 +83,7 @@ own parts. Services are grouped by area:
 
 | Folder | Services |
 | --- | --- |
-| `Combat/` | `CombatService`, `BlockService`, `CorpseService`, `DummyService` |
+| `Combat/` | `CombatService`, `BlockService`, `CorpseService`, `DummyService`, `KillService` |
 | `Combat/Grapple/` | `PushService`, `TackleService`, `StruggleService` |
 | `Combat/Ranged/` | `RangedService`, `QuiverService`, `LandingService` |
 | `Mobs/` | `MobService`, `MobSpawnService`, `MorphService` |
@@ -682,35 +682,48 @@ The Spear, Trident and Dagger can be thrown. A thrown weapon leaves its owner's 
 
 ### Cursor and hit markers
 
-`Interface/CursorHandler` owns the mouse cursor for the whole game.
+`Interface/CursorHandler` owns the mouse cursor for the whole game (rebuilt 2026-12-22). It is drawn live from a few plain strokes, so there are no images, sheets or uploads.
 
-- **The dot:** whenever nothing presents a sight, the cursor shows the `Config.Rest` sheet, `dot` (Cursor_Dot, image 108889544818492; its decal id 86134953702831 doesn't load as an image). It is drawn in the same `Sight` frame as the weapon sheets, so it matches the reticle's own aim dot exactly. The image is that dot in the same 128 px cell. Roblox's native `MouseIcon` would draw the 128 px image at full size, so it isn't used. While the cursor shows, the OS mouse icon is kept off, and the template draws above every other UI (`DisplayOrder` 10000; the Konsole is 8241).
-- **Hit markers:** every hit the local player lands on someone plays `target_hit_overlay` on the cursor: on the dot, or on a weapon's sight while one shows.
-  - The signal is `Effects/Combat/Hit.Dealt`, fired by `Hit.Emit` when the local character is the attacker. Melee hits fire it as soon as this client draws them (predicted). Projectiles fire it only when the server lands the hit.
-  - A projectile's reported hit (`CursorHandler:Expect`) can carry a fixed screen point: a throw's marker stays where it was aimed, since the weapon is gone. Without one, the marker rides the cursor.
-  - **On the dot:** the dot and its marker are drawn at `RestScale` (1.3) of a weapon's sight frame. Within that, the marker is `RestFlash` (0.5) of the dot's frame: its ticks are spread for the bow's wider reticle and looked too far out around the dot. The bow's sight and its marker keep the template's size.
-  - World hits mark nothing (`SurfaceFlash = false`). Set it to `true` to play `surface_hit_overlay` on an own shot hitting the world.
-  - **Head shots** tint the marker `Headshot.Color` (red), held `Hold` (0.12 s), then eased back over `Fade` (0.25 s). The server flags the hit (`Info.Head`) when a shot or throw lands on the `Head` limb, and its damage is doubled (`RangedService.Settings.HeadMultiplier`, through `strike.Multiplier`). Measured: 10 body damage against 20 on the head, and the marker went 255,45,45, then 255,157,157 at 0.25 s, then white.
-- **Sights:** anything can show an animated sheet in place of the dot by calling `CursorHandler:Present({ Sheet, Token, Progress, OnDone })` every frame from a render step before `Config.Priority` (Camera + 4). Present nothing, and the dot is back.
-  - Loops restart only when the sheet changes. One-shots and progress sheets also restart when `Token` changes.
-  - The sheet library (Open Notch, 128 px cells) is `Config.Images` + `Config.Sheets`. Sights stay off until every required sheet has an id.
-- **Where it sits:** always at `UserInputService:GetMouseLocation()`. When the camera locks (ShiftLock, or a weapon that opts into `aim_lock`/`equip_lock`), that is the middle of the screen.
-  - The sight fades in over `Reveal` (0.12 s) when it appears, or when the camera locking or unlocking jumps it (`RevealJump` 24 px within `RevealWindow` 0.15 s). It never travels.
-- **Template:** `Storage.UIFolder.RangedCursorUI` (place-only), cloned once per client.
-  - `Sight` and `Contact` are square frames sized by screen height (`0.09`, about 97 px at 1080p).
-  - Every `ImageLabel` inside a frame shows the same frame of the sheet; stack more for opacity. Each label's own `ImageTransparency` is its resting opacity.
+- **The look** (Jae: hardcore survival, not stylized, nothing over the top): everything is made with `GlobalFunctions/Interface/Ink`, and matches the kill line.
+  - 2 px strokes and arcs with a thin dark edge, a dot, and Montserrat text. Every sight fits in about 40 px across.
+  - Two colours (`Ink.Palette`): `Bone` for everything, and `Blood` only for a head shot, a kill, or no arrows.
+  - No gold, glows, filling rings, bounce or big shapes. The first version had them and was too much; the second, two bare strokes, was too little. This one sits between.
+- **Everyday dot** (`Sights/Dot`): one small dot, the same size as in the bow's and throws' sights (`Core` in `Config`). A thin ring opens round it over a button, and tightens while pressed. Nothing shows for touch.
+- **Bow** (`Sights/Bow`): the dot between two small curved limbs, which close in and bend round it with the real draw. At full draw they stand still, close and at their brightest; nothing else appears (Jae had a bar under the dot removed).
+  - With nothing on the string the limbs are short and dim, and grow back as an arrow is loaded.
+  - Crouching brings the limbs in tighter.
+  - **Arrows left** (`Bow/Count`): a tiny arrow and a number beside the bow's sight, so the number explains itself. It shows for a moment when the count changes, stays up at 2 or fewer, and is red at 0.
+- **Throwables** (`Sights/Throw`): the bow's limbs without the arrows, closing in as the arm winds up.
+- **Both** are drawn by `Limbs` from `Draw` (how far drawn, whether loaded), and are thrown out for a moment as the shot goes. One rule for every weapon: closed in means ready.
+- **Every part must tell the player something** (Jae), and a first-time player should get it unaided. Show a state by moving what is already there.
+- **Hit marks** (`Marks`): four short hairline strokes on the diagonals (1 px with a half-pixel dark edge; Jae found 2 px too thick), on any hit the local player lands (`Effects/Combat/Hit.Dealt`). Melee marks at once; projectiles only when the server lands the hit.
+  - **Hit** is white and brief. **Head shot** is red and held. **Kill** is red, longer, and held longest. A lesser mark never cuts off a greater one.
+  - **`Headshot`** fades in small, thin and white under the cursor on a head shot, then fades out. The red mark carries it; the word stays quiet (Jae: big red capitals were "tacky & invasive"). When the hit kills, the kill line takes its place.
+  - A head shot's damage is still doubled (`RangedService.Settings.HeadMultiplier`).
+  - A throw's mark stays where it was aimed (`Expect`), since the weapon is gone.
+- **Sounds:** `Interface.Headshot` and `Interface.Kill` play if Sounds with those names are put in `Storage.Sounds.Interface`. Silent until then.
+- **A new sight** is a module in `Sights` plus its entry in `Config.Sights`; a drawn weapon's can reuse `Limbs`. Show it by calling `CursorHandler:Present({ Sight, Phase, Progress, ... })` every frame before `Config.Priority` (Camera + 4). Present nothing, and the dot is back.
+- **Where it sits:** always at `UserInputService:GetMouseLocation()`, never on the aim line. When the camera locks, that is the middle of the screen, and the sight fades in there instead of travelling.
+- **Unused now:** the place-only template `Storage.UIFolder.RangedCursorUI` and the Open Notch images.
+
+### Kills
+
+- **Who gets it** (`Services/Combat/KillService`, server): the last player to hit someone, if the death comes within `Credit` (10 s), whatever finished it.
+- **Who is told:** only the killer, by the `Slain` remote. Server code can listen to `KillService.Killed(killer, victim, notice)`; the notice also has the weapon, head shot and distance when that hit was the killing blow.
+- **The line** (`Interface/KillHandler`): one small `KILLED <name>` that hangs under the mouse and moves with it, red word and white name (Jae, 2026-12-22).
+  - A red block wipes across and leaves the words, over a hairline that runs on past the name. It holds 2.4 s, then fades.
+  - Up to three stack. An older one moves a line further from the mouse and dims.
+  - It stays on screen at the sides, and goes above the mouse when there is no room below. On touch it sits low in the middle.
+- **Which deaths are named:** players and Dummies (`KillService/Config.Named`). A mob only strikes the red cross on the cursor.
+- **Testing it:** `slain [name]` shows the line without killing anybody.
 
 #### The bow and throws' sight
 
-`ProjectileAttackComponent/Aiming/Cursor` presents the held weapon's sheet from the aim render step. It only reads the real weapon state and never times anything itself.
+`ProjectileAttackComponent/Aiming/Cursor` presents the held weapon's sight from the aim render step. It only reads the real weapon state and never times anything itself.
 
-- **Which sheet:** `Cursor/Config.Styles.<Style>` maps each phase to a sheet. A new style is a new entry there.
-  - **Bow (`Draw`):**
-    - Resting: `idle_ready` with an arrow nocked, `idle_unnocked` without one, `empty_quiver` when none is nocked and none can be drawn.
-    - `drawing` and `reloading` follow the phase's own progress (`phaseStart` / `phaseLength`, so tiers' draw speeds carry over).
-    - `full_draw` while holding.
-    - `released` once per shot (0.25 s), then whatever the bow is really doing.
-  - **Throws (`Throw`):** `idle_throw` at rest, then `drawing` and `full_draw` while aiming. After the throw, `released` plays, then the dot returns, since the weapon is gone.
+- **Which sight:** `Cursor/Config.Styles.<Style>` names it: `Draw` shows `Bow`, `Throw` shows `Throw`.
+- **Progress** follows the phase's own `phaseStart` / `phaseLength`, so tiers' draw speeds carry over.
+- **Release:** `CursorHandler:Kick(sight)` plays it once per shot. After a throw the dot returns, since the weapon is gone.
 - **Aiming:** the sight follows the cursor; no weapon forces ShiftLock. Both locks remain opt-in per weapon: `aim_lock` aims from the middle of the screen with ShiftLock's view once a draw or windup starts, and `equip_lock` keeps that view the whole time the weapon is in hand (camera hold `Config.EquipKey`).
 - **Facing:** while aiming, the held arrow is pointed straight down the aim line by its own `Tip` frame (position plus X axis, `Shot.Muzzle`), whatever angle the bow clips hold it at.
   - **Turn:** `Aim.Face` turns the archer by the angle that puts the aim point on the line along the arrow's axis.
@@ -719,6 +732,28 @@ The Spear, Trident and Dagger can be thrown. A thrown weapon leaves its owner's 
 - **Crouched sight** (Jae, 2026-12-20): a stance's `aim_line` replaces the weapon's while that stance holds. The bow's `IsCrouching` stance uses `Sight` (`AimLineService/Styles/Sight`): a straight line along the shot that fades out over `Length` 90 studs, with no landing marker. It shows exactly where the shot points but not how far it drops, so range is the archer's call; the arrow still flies its arc.
   - **Straight styles** (`Straight = true`) draw without gravity and trace a straight ray, ending early where it meets a surface. `Length` caps them in studs.
   - Measured while holding a draw: standing, the arc with its marker; pressing C, the straight line (start direction equal to the line's own, end fully faded) with no marker; letting go of C, the arc and marker again.
+
+### Projectiles in flight
+
+`ProjectileService` flies every shot (arrows, thrown weapons, whatever comes next). `Libraries/ProjectileLibrary` says how each one looks and what each surface does.
+
+- **Style** (Jae: hardcore survival, not stylized): a trail is disturbed air, an impact is bits of the very thing that was struck. No neon and no magic.
+- **Physics** (`ProjectileService/Path`):
+  - **Drag:** air takes `drag` of a shot's speed each second (Bow 0.16, spear and trident 0.14, Dagger 0.3), so long shots fall off and flick downward. It is worked out, not simulated, so the shot, the aim line, the landing and the server all agree.
+  - **Skipping:** a fast shot that meets stone or metal nearly flat glances along it (`Config.Skip`, and the surface's own `Skip` angle), up to twice, then falls sooner. A skipped arrow can still hit someone.
+    - The server follows the same skips (`RangedService/Ricochet`). Measured: hops of about 14 and 6 studs, then client and server 0.22 studs apart.
+  - **How deep it goes in** depends on the surface (`Depth`): shallow in stone and metal, deep in earth and sand.
+- **Movement** (`Visual/Motion`): a shot turns about its own balance point. Arrows kick off the string, straighten and spin. Daggers tumble end over end, and always arrive point first.
+- **Sticking:** the shaft shakes about the point it went in, and settles in about 0.2 s (`Quiver`). It ends exactly where the server's real drop will be, so the swap doesn't show.
+- **Trail** (`Visual/Trail`): a thin clean line with wide, faint air behind it, so a target can read where a shot came from. It thins out where the shot stopped.
+- **Impact** (`Visual/Impact`, `Visual/Chips`): chips in the surface's own material and colour that fall and bounce, dust, and a mark where that surface would keep one. A harder hit throws more.
+- **Passing sound** (`Visual/Whiz`): Jae's `Environment.Projectiles.ArrowWhiz` takes play when a shot passes near your own head, loudest as it passes.
+  - Each play gets a new pitch, kept away from the last one. Arrows are 0.86–1.22, spears and tridents lower, daggers higher.
+  - The two takes are not equally loud (about 17 times apart), so `Config.Whiz.Takes` evens them out. A new take goes in the same folder; give it a line there if it is much quieter.
+  - A close pass also nudges the camera (`ShakeLibrary` `ShotPass`).
+  - Your own shots never whiz at you, nor does one that hits something before it reaches you.
+- **A new projectile:** a module in `ProjectileLibrary/Looks` with the weapon's or model's name (or `look = "<Name>"` in its settings). Anything left out comes from `Default`.
+- **A new surface:** a module in `ProjectileLibrary/Surfaces`: the `Materials`, `Variants` or part `Names` it covers, its `Sound`, `Depth`, `Quiver`, `Skip`, `Chips` and `Puffs`. Anything unlisted counts as `Stone`.
 
 ### Where shots land
 
@@ -1243,27 +1278,71 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
   - **Respawn:** the camera goes straight back to `CameraHandler` (CameraType `Custom`) on the new body.
   - **Owning the camera:** `CameraHandler` stops its loop on death (`OnCharacterRemoved`); this runs after it every frame (`RenderPriority.Camera + 10`) and holds the camera `Scriptable` until the respawn.
   - **Measured:** 13 → 31.6 studs from the body by 3 s, then within 0.3 studs until the respawn at 6.1 s; blur 0 → 8; `Custom` straight after the respawn, blur cleared within 0.7 s.
-- **Retrieval helicopter** (server `World/RetrievalService`, client `System/RetrievalHandler`, plan type `CharacterLibrary/RetrievalLibrary`, model `ReplicatedStorage.Storage.Models.RetrievalHelicopter`, place-only): `Delay` (6 s) after a tribute dies, a helicopter comes for the body, lowers its stretcher, lifts the body aboard and flies off out of the arena.
+- **Retrieval helicopter** (server `World/RetrievalService`, client `System/RetrievalHandler`, shared `GlobalFunctions/World/Carrier`, plan type `CharacterLibrary/RetrievalLibrary`, model `ReplicatedStorage.Storage.Models.RetrievalHelicopter`, place-only): `Delay` (6 s) after a tribute dies, the carrier comes for the body, opens its hatch, lowers its claw, lifts the body into the bay, shuts the hatch and flies off out of the arena.
+  - **Model** (Jae's `FuturisticHeli`, 2026-12-21): flown at `Carrier.Config.Scale` (1.5; made at 1), the size at which the claw closes round a whole body. The old model is in `ServerStorage.Archive`.
+  - **Testing it:** `carrier` drops a dead Dummy ahead of you and sends the carrier; `carrier aggro` sets the nearest carrier's turret on you.
   - **Whether** (`Sky`, Jae: open sky, water too): a spherecast of `Shaft` (2.5 studs) straight up from the body must find no cover within `Height` (400). Grass, bushes and flowers (`WindGrass`, `WindFoliage`), `Water` and near-invisible parts don't count, so a body in a lake is collected. One under a canopy, overhang or roof is marked `CorpseIrretrievable` and left.
-  - **How high:** its skids hover at least `Hover` (30; lowered from 42 so its wash reaches the foliage, Jae) above the body and `Clearance` (14) over anything within `Rotor` (16 studs) under it, by a spherecast down. Deeper than `MaxCable` (150) and the body is left.
+  - **How high:** its belly hovers at least `Hover` (30, low enough for its wash to reach the foliage, Jae) above the body, and clear of what is under it by each of `Sky.Under` (hull: 15 over anything within 24 studs; wings: 7 within 46). Deeper than `MaxCable` (300) and the body is left. It hovers higher over tall trees than the old one, because it is much bigger.
   - **Out of the border and back through it** (`Route.Shell`, Jae: "the arena is an illusion"): it comes from the side of the arena's border nearest the body, within `Spread` (55°) of straight out from the arena's middle through the body (any side within `Middle`, 50 studs, of the middle), and leaves toward its own pick on the same rule.
-    - **Where it crosses:** the border's sphere (`Border.At`), at `Rise` (0.29) studs above the hover per stud of ground between them, kept between `Least` (90) and `Most` (320). It starts and finishes `Beyond` (45) studs outside, so it's seen passing all the way through.
-    - **Speed:** neither leg takes more than `Longest` (24 s) of cruising, so it flies faster from far across a big arena (Forest's border is 2,100 studs out). It comes through the border at `Path.Emerge` (0.5) of its average speed, picks up speed and slows into the hover; it lifts off from a standstill and goes back through at `Path.Vanish` (0.6). The old easing hit the border at about 190 studs/s; now 32.
-    - **Only what's inside is drawn** (`RetrievalHandler/Breach`): each part (and the lifted body's) fades through `LocalTransparencyModifier` over `Breach.Soft` (6 studs) across the shell, so it emerges and vanishes part by part. Parts are only worked out while it's within its own size of the shell.
+    - **Where it crosses:** the border's sphere (`Border.At`). On the way out that is `Rise` (0.29) studs above the hover per stud of ground between them, kept between `Least` (90) and `Most` (320); on the way in it is lower (`In`: 0.2, 80–190), or level with the highest ridge just inside. It starts and finishes `Beyond` (60) studs outside, so it's seen passing all the way through.
+    - **Room to come in fast:** a body within `Runway` (480 studs) of the border is reached from a side further round.
+    - **Speed out:** no more than `Longest` (24 s) of cruising. It lifts off from a standstill and goes back through at `Path.Vanish` (0.6) of its average speed. The way in has its own pace, below.
+    - **Only what's inside is drawn** (`RetrievalHandler/Breach`): each part (and the lifted body's) fades through `LocalTransparencyModifier` over `Breach.Soft` (14 studs) across the shell, so it emerges and vanishes part by part. Parts are only worked out while it's within its own size of the shell.
     - **The cells answer** (Jae: "a subtle visualization on the border's hexagons"): when it comes within `Breach.Lead` (0.6) of its half-length of the shell, it pulses the border (`Border.Pulse`, cause `Breach`, strength 0.6), drawn by `BorderHandler`'s `Breach` style below.
     - **Without a border** it falls back to the old points: `Approach` 520 out and `Cruise` 150 up, `Leave` 900 on and `Climb` 260 up.
-    - **Measured** (Forest, body 160 studs inside the border): it appeared 34 studs outside, crossed going about 32 studs/s, with 31 of its 33 visible parts drawn 13 studs inside, and a soft patch of cells round the crossing that faded with a faint ring drifting out. The same on the way out.
-  - **One plan per flight** (`Route`, `Dispatch`): the server sends points (`Spawn`, `Hover`, `Ground`, `Exit`) and server times for every phase: in, `Settle` (2.5 s), lower at `LowerSpeed` (9 studs/s), `Grab` (1.6 s), raise at `RaiseSpeed` (11), `Stow` (1.2), out. Every client flies it from `workspace:GetServerTimeNow()`, so all screens agree and nothing moves on the server.
-  - **The body** (`Pickup`): marked `CorpseRetrieving` when the flight is sent, so mobs stop eating it (`Feeding.Edible`). When the stretcher is down it is marked `CorpseGrabbed`, and `Grace` (0.5 s) later the server removes it (or respawns the player if it is still their body); `CorpseService` keeps no copy of a grabbed body. Each client copies it on the mark, hides the original, and lifts the copy onto the stretcher over `Body.Load` (0.9 s) exactly as it lay, its ragdoll pose held (Jae), its torso's middle `Body.Lay` (1.1) above the stretcher's, then carries it up.
-  - **Flight look** (`Flight`): never a straight line (Jae): it sweeps in on a curve to one side (`Path.In`, 16–30% of the approach, side seeded per flight) and crabs into the hover from a slight angle, decelerating; it leaves by lifting almost straight up first (`Path.Lift`) and curving away to one side (`Path.Out`) as it speeds up. Its nose follows where it is going once moving faster than `Tilt.Turn` (14 studs/s) and holds the hover heading under `Tilt.Still`, swinging round in between. Light turbulence (`Wobble.Bumps` 0.18 studs at `BumpRate` 0.9) runs throughout and the slow drift is `Wobble.Flight` (1.4) while flying. Measured: the approach swung 56 studs off the straight line; a hover that drifts and corrects (`math.noise`, seeded per flight), wandering `Arrive` (3 studs) as it stops, holding `Steady` (0.8) while the stretcher is down, `Loaded` (1.6) after; it leans with its own acceleration (`Tilt`: nose down speeding up, nose up flaring, banked into drift; measured about 5° nose down leaving). The rotors (`Spin`: main 28, tail 80 rad/s) turn from the moment it appears.
-  - **Never still over the body** (`Hold`, `Sway`, Jae: the pickup hover looked frozen): seeded gusts every 1.6–3.2 s (`Every`) push it 0.8–1.5 studs (`Push`) off its spot; it is furthest off about 1.6 s later, comes back, swings about a third past (`Overshoot`) and settles, with several overlapping at once. It leans into every correction through `Tilt` (about 7° at most, 2–3° typically), and the airframe rocks a little on its own (`Sway`: 1.2° pitch, 1.8° roll). Each gust is a closed-form curve over server time, so every client sees the same.
-  - **The stretcher stays put on the ground** (`Cable.Pin`): over its last 3 studs of cable it settles onto its spot and stays there while the helicopter moves above it; the cable leans instead of the body sliding.
-  - **Rotor wash** (`Wash`, Jae: foliage under it pushed outward, only for nearby players): each frame it posts a gust (`GlobalFunctions.Gusts`) on the ground under it, `Radius` 34 studs and `Height` 40 (canopy included), full at `Full` (34 studs above the body's ground) or lower and gone by `None` (70), with `Flicker` turbulence. It is posted only while the camera is within `Reach` (220 studs) of that ground, so far players spend nothing; the grass and `WindShake` only work it out within their own reach of the camera anyway. Measured: hovering 30.5 up, the 56 grass tufts under it leaned 15.6° on average, mostly outward (0.75), against 3.2° of ordinary wind nearby; a flower clump in a test gust went 0.6° → 13.4° and back.
-  - **Hover surface** (`Downwash`, Jae): his `HeliHoverSurface` (copied to `Storage.Particles.EnvironmentVFX`, place-only: an invisible part whose six emitters throw dust out in a ring and flash a flat shock) stands on whatever is under the helicopter while its wash reaches it (above `Least` 0.15 of full), every emitter's rate scaled by the wash. Every `Check` (0.25 s) one ray down from the helicopter finds the surface; the colour comes from the footprints' own floor probe (`FootstepHandler/Surface/Ground`: part colour times its texture's measured colour, terrain material colour, or an authored `FootstepColor`), and the particles take `Tint` (0.8) of it multiplied over their authored colour. Over a `Water` part (found by each lake's top plane between the bed the ray hit and the helicopter, since the water doesn't collide) it sits on the water, takes the water's colour, and lays the ripple sheets: an `Entry` ring every `Water.Every` (0.22 s) at 1.4–2.4× its size times the wash, and 3 `Wade` crests blown outward. Measured: on grass, 6/6 emitting, tinted the ground's brown; over the lake, on the surface (28.5 vs 28.3), tinted blue, and 17 sheets of 8.6–29 studs under it in 2 s.
-  - **Rumble** (`Rumble`, Jae): a subtle shake in the view of anyone near the nearest helicopter: the `HeliRumble` shape (`CameraLibrary/ShakeLibrary`, amplifier 0.01) knocked through `CameraHandler:Shake` every `Interval` (0.07 s), full within `Near` (40 studs) of the camera and gone by `Far` (160), each knock randomly weakened by up to `Jitter` (35%) so it churns. Measured: 0.033 studs of camera jitter a frame with it hovering 62 studs away, 0 without it.
-  - **Stretcher** (`Stretcher`): lowered on a `Beam` cable from its stowed spot under the cabin, eased in and out, trailing a little as the helicopter shifts (`Cable.Swing`).
-  - **Cost** (`Rig`): the model is rigged once (every part welded to one anchored root, each rotor on a `Motor6D` to its own hub, the stretcher its own welded assembly), then copied per flight. A frame is one root CFrame for the helicopter, one for the stretcher, two `Motor6D.Transform` turns and one `BulkMoveTo` for the lifted body; nothing collides or is queried. Flights past `Detail` (500 studs) from the camera update only every `Slow` (0.2 s). The idle loop's reach is capped at `Sound.RollOff` (700; it was authored at 10,000) and it fades in and out.
-  - **Measured** (Forest, one client): open-sky body at (-1672, 32, -5623): appeared 520 studs out at y 223, eased to a hover 42 over the body, stretcher to the ground, body copy laid on it and lifted, out and removed about 60 s after death; the server's body was gone and the player had respawned; nothing left in `Visuals`. Under a tree canopy the body was marked `CorpseIrretrievable` and no helicopter came.
+    - **Measured** (Forest, before the new way in): 31 of its 33 visible parts were drawn 13 studs inside, with a soft patch of cells round the crossing that faded with a faint ring drifting out. The same on the way out.
+  - **One plan per flight** (`Route`, `Dispatch`): the server sends points (`Spawn`, `Hover`, `Ground`, `Exit`, and the `Path` in with the `Floors` under it), the way the body lies (`Along`) and server times for every phase: in, `Settle` (3 s), `Open` (1.8), lower at `LowerSpeed` (6.5 studs/s), `Grab` (2), raise at `RaiseSpeed` (6.5), `Shut` (1.6), `Stow` (0.6), out. The claw never takes more than `LongestHaul` (10 s) either way. Everyone works its place out from `workspace:GetServerTimeNow()` (`Carrier.Pose`), so all screens and the server agree and nothing moves over the network.
+  - **The body** (`Pickup`): marked `CorpseRetrieving` when the flight is sent, so mobs stop eating it (`Feeding.Edible`). When the claw is down it is marked `CorpseGrabbed`, and `Grace` (0.5 s) later the server removes it (or respawns the player if it is still their body); `CorpseService` keeps no copy of a grabbed body. Each client copies it on the mark, hides the original, and eases the copy into the claw as the jaws shut (`Hoist.Grip`), exactly as it lay, its ragdoll pose held (Jae), its torso `Claw.Hold` (1.65 at scale 1) below the jaws' hinges, then carries it up into the bay.
+  - **The way in** (server `RunIn` lays it out, shared `Carrier/Approach` flies it, Jae: 100x better): it tears out of the border, dives over the ridge onto the treetops, skims them flat out, passes beside the body and hauls right round it into the hover.
+    - **Laid over what is really there:** a box as big as the carrier (`Footprint`) is dropped onto the map every `Spacing` (36 studs). It flies `Clear` (22 studs) above the highest thing under it, dives at most `Dive` (0.36) and climbs early for what is ahead.
+    - **The turn:** `Hook` (150–205°) round the body, from `Radius` 145 studs down to 58 as it slows. That keeps the best flying within about 200 studs of the players; the Forest's haze hides anything past about 500.
+    - **Which way:** it tries both sides and three sizes of turn (`Tries`), and takes the one that stays inside the border and lowest near the body.
+    - **Pace** (`Carrier.Config.Approach`): through the border at 87 studs/s, 140 flat out (`Speed`), then one 4.8 s flare (`Brake`). At most `Longest` (18 s) in all; it used to take up to 32.
+    - **Tail slides out:** its nose points `Nose` (0.75 s) ahead along its path, so it drifts round the last turn.
+    - **Stops like something heavy:** it swings `Carry` (5 studs) past the body and sinks `Drop` (2.2), then leans back over it.
+    - **Flown hard** (`Airflow`, `Voice`): vapour off the wing tips when it banks or flares, engines glowing while they drive it, the sound rising as it comes and dropping as it goes, and up to 2.3 times the camera rumble as it goes over (`Rumble.Rush`). The rotor wash follows it over the trees.
+  - **Engine sound** (`Voice`, Jae's loops in `Storage.Sounds.Environment.Carrier.Engine`, place-only): every Sound in that folder loops at once, flying and hovering, layered. Now `MotorSfx` and `ExhaustIdle`; they replace the old `HelicopterIdleSfx`.
+    - **Tune the instances:** `Volume`, `PlaybackSpeed`, roll-off and `SoundId` are read from them every frame, so an edit is heard on a carrier already flying. Added sounds and effects are picked up at the next playtest.
+    - **Over that** (`Config.Sound`): the fade in and out, the pitch bend as it comes and goes (`Bend`), and up to 50% louder when it pulls hard (`Strain`).
+    - **Measured** (Forest): 40 random bodies, one flight brushed a leaf and the rest touched nothing. A bank of 30° or more, 20–30° nose up flaring. Laying a route out took the server 33 ms at most, once a flight. Frames averaged 14 ms.
+    - **Beside a tall cliff** it has to drop steeply for the last stretch (6 of those 40, mostly out by the border).
+  - **The rest of its flight** (`Carrier/Flight`, `Carrier/Config`): it leaves by lifting almost straight up first (`Path.Lift`) and curving away to one side (`Path.Out`) as it speeds up. Its nose follows where it is going once moving faster than `Tilt.Turn` (14 studs/s) and holds the hover heading under `Tilt.Still`. Light turbulence (`Wobble.Bumps`) runs throughout. The hover drifts and corrects (seeded per flight): `Arrive` (3 studs) as it stops, `Steady` (1.2) while the claw is down, `Loaded` (1.6) after. The two `MainRotors` turn against each other (`Spin`, 28 rad/s) from the moment it appears.
+  - **Flies on two rotors** (`Rotors`, `Tilt`, Jae: it flew as if it had one): one rotor in each wing, `Rotors.Out` (15.7) from the middle and `Up` (8.8) above the hatch, at scale 1.
+    - **Forward:** nose down for as long as it flies forward, up to `Cruise` (9°) at `Speed` (100 studs/s), more diving (`Climb`) or pulling away, and nose up to brake. It leans toward `Max` (37°) without ever stopping dead at it.
+    - **Sideways:** it drops a wing to turn or slide.
+    - **Leans first:** the lean comes `Lead` (0.4 s) before the movement, and the path is read over `Smooth` (0.75 s) either side, so small bumps don't tip something this heavy.
+    - **Where it turns:** about the line between the rotors, so the belly swings under. Before, it leaned about its belly.
+    - **Measured** (six seeded flights, the way out): about 6.5° nose down on average, 14° at most pulling away, 6–12° of bank in the turns.
+  - **Never still over the body** (`Hold`, Jae: the pickup hover looked frozen): seeded gusts every 1.6–3.2 s (`Every`) push it 0.8–1.5 studs (`Push`) off its spot. It comes back, swings about a third past (`Overshoot`) and settles, with several overlapping at once.
+    - **Each rotor steadies its own wing** (`Hold.Wing`): a gust catches one wing more, throwing that rotor up or down (`Lift` 0.6–1.5 studs) and forward or back (`Twist` 0.3–0.9), the other the opposite way by `Other` (0.35). The wings level within about 2 s, then the lean brings the whole craft back over its spot.
+    - **Ride** (`Rotors.Ride` 1.1 studs): both rotors also rise and sink slowly on their own. Together that lifts it, apart it rocks the wings, and fore and aft it swings the nose.
+    - **Measured:** 5–7° of roll and 2–3° of pitch at most, so the wings do most of the work. Each gust is a closed-form curve over server time, so every client sees the same.
+  - **The claw stays put on the body** (`Cable.Pin`): over its last 3 studs of cable it settles onto its spot and stays there while the carrier moves above it; the cables lean instead of the body sliding.
+  - **Rotor wash** (`Wash`, Jae: foliage under it pushed outward, only for nearby players): each frame it posts a gust (`GlobalFunctions.Gusts`) on the ground under it, `Radius` 46 studs and `Height` 45 (canopy included), full at `Full` (38 studs above the body's ground) or lower and gone by `None` (110), with `Flicker` turbulence. It is posted only while the camera is within `Reach` (260 studs) of that ground, so far players spend nothing; the grass and `WindShake` only work it out within their own reach of the camera anyway. Measured with the old model: hovering 30.5 up, the 56 grass tufts under it leaned 15.6° on average, mostly outward (0.75), against 3.2° of ordinary wind nearby; a flower clump in a test gust went 0.6° → 13.4° and back.
+  - **Hover surface** (`Downwash`, Jae), one under each rotor: his `HeliHoverSurface` (copied to `Storage.Particles.EnvironmentVFX`, place-only: an invisible part whose six emitters throw dust out in a ring and flash a flat shock) stands on whatever is under that rotor while the wash reaches it (above `Least` 0.15 of full), every emitter's rate scaled by the wash. Every `Check` (0.25 s) one ray down from the rotor finds the surface, so one can be on water and the other on sand; the colour comes from the footprints' own floor probe (`FootstepHandler/Surface/Ground`: part colour times its texture's measured colour, terrain material colour, or an authored `FootstepColor`), and the particles take `Tint` (0.8) of it multiplied over their authored colour. Over a `Water` part (found by each lake's top plane between the bed the ray hit and the helicopter, since the water doesn't collide) it sits on the water, takes the water's colour, and lays the ripple sheets: an `Entry` ring every `Water.Every` (0.22 s) at 1.4–2.4× its size times the wash, and 2 `Wade` crests blown outward, per rotor. Measured with the old model's single one: on grass, 6/6 emitting, tinted the ground's brown; over the lake, on the surface (28.5 vs 28.3), tinted blue, and 17 sheets of 8.6–29 studs under it in 2 s.
+  - **Rumble** (`Rumble`, Jae): a subtle shake in the view of anyone near the nearest helicopter: the `HeliRumble` shape (`CameraLibrary/ShakeLibrary`, amplifier 0.01) knocked through `CameraHandler:Shake` every `Interval` (0.07 s), full within `Near` (40 studs) of the camera and gone by `Far` (200), each knock randomly weakened by up to `Jitter` (35%) so it churns. Measured: 0.033 studs of camera jitter a frame with it hovering 62 studs away, 0 without it.
+  - **Hatch, claw and cables** (`Hoist`, Jae):
+    - **Hatch:** each `PortDoor` swings down and out `Doors` (120°) on its own side once the carrier has settled over the body, and shuts once the claw is in.
+    - **Claw:** comes down on the body with its `GrabJaw`s opening to `Jaws.Open` (62°) once clear of the hatch, shuts them to `Fold` (5°) on the ground and goes back up. It turns with the winch on the way down to line up with the way the body lies.
+    - **Cables:** stretched every frame from the winch to the claw, so they always meet it.
+  - **Turret** (server `RetrievalService/Turret`, client `RetrievalHandler/Turret`, Jae): a defence against a living tribute who aggros the carrier.
+    - **A bad idea on purpose** (Jae): the carrier has no health and can't be shot down. Shooting it only brings the turret on you.
+    - **Aggro:** a tribute's arrow or thrown weapon hitting the hull (`Carrier.Config.Hull`, boxes checked along the shot by `ProjectileService.Hull`; nothing on the model is queried). It fights whoever hit it last and never forgets (`Memory` is endless). It stops only when they die, get past `Range` (260 studs), or the carrier leaves.
+    - **Fire** (Jae: nonstop): the guns swing round on `Traverse` (`Turn` 200°/s), then `Warn` (1 s) after turning on someone they fire a round every `Interval` (0.11 s) with no pauses, `Damage` (5) each. They keep firing into cover, which stops the rounds; rolls and dodges shrug them off.
+    - **Real rounds** (`Carrier.Config.Round`): 450 studs/s, 400 studs of reach. They lead a moving target by `Lead` (0.8), and the scatter narrows from `Spread.From` (7) to `Spread.To` (2) over `Spread.Over` (2.5 s), so the fire walks onto them. They break glass, and water stops them after `Dive` (5 studs).
+    - **Look** (every tunable in `RetrievalHandler/RoundLook`; `GlobalFunctions/Effects/Puffs` builds the emitters):
+      - **Round** (`Streak`): layered beams from a white-hot core to an ember glow, with a flare at the head and a small light. The tail runs on into the impact instead of vanishing.
+      - **Wake** (`Wake`): an afterglow and thin vapour hang along the path and fade.
+      - **Muzzle** (`Muzzle`): star flash, tongues of flame, blast ring, sparks and gun smoke.
+      - **Impact** (`Impact`): flash, shards of light along the surface, sparks, floating embers, soot and a scar that cools; dust in the surface's colour, or a splash.
+    - **Blood** (`Blood`, Jae): where a round strikes a tribute it spews from the wound, back the way it came and out the far side, tied to the limb. It's made of the game's own hit blood.
+    - **Shake** (`Turret.Shake`, Jae: short and aggressive): each round knocks the view of anyone near its path, full within 10 studs and gone by 90 (`ShakeLibrary` `TurretShot`). Measured: about 4.5 times the rotor rumble at its peaks.
+    - **Shots bounce off the hull** (`ProjectileService/Glance`, Jae: for now): arrows and thrown weapons ricochet with a dink and sparks. Server and clients work out the same bounce (`Config.Glance`: `Bounce` 0.45, `Slide` 0.8, `Stray` 10°).
+      - A bounced shot can still hit someone. The server alone lands it (`RangedService/Ricochet`), and it's picked up where it comes down.
+    - **Sounds** (Jae's, `Storage.Sounds.Environment.Carrier`, place-only): `TurretFiring`, `BulletWhiz` (within 14 studs of your own head), `BulletHit`, `BulletHitGround`, `ProjectileHitMetal` (metal surfaces and the hull's dink). Each is a folder of takes whose `Pitch` attribute is how far each play strays. `TurretFiring` is at volume 0.28 so impacts are heard over it.
+    - **Measured** (Forest, one client): first round 1.04 s after aggro and never more than 0.14 s between rounds. Standing still took 47 hits in 9 s, running back and forth 55 in 7 s. A solid roof stopped every round, and the fire was still on them when they came out. Under settled fire 100 health lasted 2.7 s. Frames averaged 15 ms while firing.
+  - **Cost** (`Rig`): the model is rigged once and copied per flight. Every part is welded to one anchored root at the hatch's mouth; doors, rotors, winch, turret and jaws turn on `Motor6D`s about their own pivots, and the claw is its own assembly. Pieces are found by name (`Config.Names`). Nothing collides or is queried. Flights past `Detail` (900 studs) from the camera update only every `Slow` (0.2 s).
+  - **Measured** (Forest, one client): the carrier came out of the border, hovered over the body, opened its hatch, lowered the claw, caged the body, took it up, shut the hatch and left; nothing stayed in `Visuals`. Frames averaged 25 ms on the approach and 31 ms with the turret firing. Under a tree canopy (old model) the body was marked `CorpseIrretrievable` and no helicopter came.
 - **Stealth in grass** (server `StealthService/Hide`, client `Character/StealthHandler`, attributes in `CharacterLibrary/StealthLibrary`): crouching in grass hides a tribute from the other players.
   - **Who is hidden** (server, every `Poll` 0.15 s): a player flagged `Sneaking` (crouching) whose feet stand inside a grass clump's footprint gets `Stealthed`. The footprint is `Grass.Share` (0.6) of the clump's half-width either way to go in and `Grass.Keep` (0.8) to stay, within `Height` (3 studs). The Forest's clumps are 7–10 studs across and about 4.5 apart, so counting clump centres near the feet (the first try) found 1 at best. The server decides, so a client can't claim it.
   - **Themselves:** clothing, head, hair and gear fade to `Self` (0.65); limbs with clothing welded over them (`Clothing.Container` pieces, the weld's `Part0`, unless the piece has `ShowLimb`), and their decals, go fully (`Covered` 1), so the bare limb doesn't show through the faded clothing (Jae). Those limbs don't fade: they vanish the moment stealth starts, and coming out the clothing fades back first and the limbs return only once it's solid (measured: arm held at 1 while the clothing went 0.41 → 0, then 0 the next frame). The eye-with-a-slash icon (`Icon.Image`, Jae's `rbxassetid://71453925326701`, 0.7 studs) shows above their root, not their head (which bobs with the crouch), always on top. Both fade over `Fade` (0.2 s).
@@ -1293,13 +1372,8 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
   - Tagging is all a new map needs; a new texture image takes `Default` until it's given its own entry in
     `Layers`.
   - **Playtest:** the two Forest layers moved (1.0, 0.4) and (-1.5, 1.0) studs in a second.
-  - **Layered lake surfaces** (place-only, Jae's recipe from his `WaterFall_Wall`): the Forest lakes are drawn by `Forest Arena.Main.WaterSurface`, not by the lake cylinders (still the `Water`-tagged swim volumes, hidden, old values in `WaterTestTransparency`). Each lake has three sheets of our own flat plane mesh (`rbxassetid://89103595338036`, uploaded to the group):
-    - **`Layer1`:** pale Glass (0.9, 0.96, 0.98), T 0.15, at the waterline, carrying the old caustic textures. It's tagged `WaterScroll`, so `Scroll` moves them (`Config.ScrollTag`).
-    - **`Layer2_ColorChange`:** Neon (0.03, 0.22, 0.37), T 0.3, 1.11 studs below. Its glow through the glass is the water's blue.
-    - **`Layer3_Reflection`:** invisible, 2.13 below.
-    - **Foam with no code:** anything that breaks the surface blocks the glow between the two sheets, so the pale glass shows as a rim. It's wider on gentle banks, a hairline on steep rock.
-    - **The sheets** are MeshParts because Glass on a plain Part darkened the rocks behind it. Each lake model streams `Atomic`, so its sheets arrive together. Collision, queries, touch and shadows are off.
-  - **Foam** (`WaterHandler/Foam/{init,Shape,Ring}`, UFG's ObjectFoam; **off**, `Config.Foam.Enabled = false`, since the layered surface makes the foam now): a pale line where anything solid
+  - **Layered lake surfaces** (retired 2026-12-22): both Forest lakes are `StylizedWater` now (see `WaterHandler/Stylized`). The old pale-glass-over-neon sheets are in `ServerStorage.Archive."Forest Arena Water"`; `Config.ScrollTag` still moves any sheet tagged `WaterScroll`.
+  - **Foam** (`WaterHandler/Foam/{init,Shape,Ring}`, UFG's ObjectFoam; **off**, `Config.Foam.Enabled = false`, since `StylizedWater/Layers/Foam` draws the lakes' foam now): a pale line where anything solid
     stands in the water (banks, rocks, trunks), swelling along its length.
     - **Surfaces:** a `Water` part's level top face counts if it's at least `MinSurface` across both ways.
       A cylinder standing upright counts as a round pool, so foam stops at its edge.
@@ -1700,8 +1774,8 @@ the part is the volume, its top face is the surface.
   over the root and the floor is out of standing reach. It ends when the shore lifts the body out.
   - **Body:** PlatformStanding (enabled only for the swim, since spawn disables it against flings), plus three
     constraints: `SwimVelocity`, `SwimFacing` and `SwimFloat`.
-  - **Surface:** the water is opaque, so the float sets how much of the swimmer shows (UFG's 1.3 hid all
-    but half the head). The float settles about 0.25 higher than it aims.
+  - **Surface:** the float was set for opaque water, when it alone decided how much of the swimmer showed (UFG's
+    1.3 hid all but half the head). The Forest lakes are see-through since 2026-12-22, so the body shows under it. The float settles about 0.25 higher than it aims.
     - **Treading:** aims at `FloatDepth` (0.6); the root sits 0.33 under, with the head and shoulders out.
     - **Swimming forward:** blends to `FloatStroke` (0) at the cruise pace, because the crawl clip lays the
       body flat. The root rides 0.27 over the water, with the head and back out.
@@ -1883,6 +1957,26 @@ the part is the volume, its top face is the surface.
     part whose top is the old waterline (28.33). Its `Preset` attribute is `LargeLake`. It sits in a
     Persistent model, so streaming never rebuilds the water.
     - The layered sheets it replaced are in `ServerStorage.Archive."Forest Arena Water"`.
+  - **Forest's small lake:** `StylizedLake_42` beside it (266 × 290, waterline 42.58), the same preset.
+  - **Clear water** (`Clear`, on in `LargeLake`): the same caustic web, now see-through between the lines.
+    - **Opacity:** `GapOpacity` is the water between the lines, `LineOpacity` the lines, `LineSoftness` their edge.
+    - **`Ceiling`:** draws the web from below too, so divers see it overhead.
+    - **Without a survey** the lake keeps the old solid look, so a missing or late survey never leaves a hole.
+  - **The survey** (`Services/World/WaterService`, server): when a map is built, it measures the floor under every
+    `StylizedWater` part and what stands in the water, on 4-stud cells at 3 ms a frame.
+    - **Handed over** as a compressed string in the part's `Shore` attribute (`StylizedWater/Shore`: `Survey` measures,
+      `Format` packs, `Map` reads, `Outline` traces the banks). The client swaps to clear water when it arrives.
+    - **Forest:** 3–6 s and 10 KB for the big lake, 0.4 s and 1.7 KB for the small one. Clear about 7 s before the
+      opening scene's riders surface.
+    - **Moved banks or rocks** need nothing: it's measured again each time the map is built.
+  - **Layers** (`StylizedWater/Layers/<Name>`, listed in the preset's `Layers`; leave one out to drop it):
+    - **`Depths`:** three tinted sheets, turquoise by the banks and deep blue further out.
+    - **`Foam`:** a white rim on banks, rocks and posts that laps in and out. The nearest `Slots` pieces move, on one
+      shared live mesh; the rest are baked still.
+    - **`Bed`:** sunlight wandering over the lake floor, fading with the sun.
+    - **`Glints`:** sparks of sun. A low sun gathers them into a warm road (`LowSun`).
+    - **A new layer** is a module there with `new(host, settings)`, plus its entry in the preset.
+  - **Gameplay:** swimmers and divers can be seen from the bank, best in shallow water. Raise `GapOpacity` to hide them more.
   - **Waves:** `LargeLake` uses WaveHeight 0.6, SwellHeight 0.75 and NormalStrength 2.6 (0.4 / 0.45 / 2.2
     read too flat in play). Calm crests peak at about 1.8 studs over the flat waterline. Rain and
     thunderstorms raise them through `WeatherHandler/Swell`.
@@ -1893,9 +1987,10 @@ the part is the volume, its top face is the surface.
   - **Hiding it** (`StylizedWater.SetShown(false)`): the water stays in place at `HiddenVeil` (0.995) transparency.
     Roblox only loads textures it draws, so taking the water away made it come back plain white, then blurred.
   - **Cost:** `LargeLake` lays fixed tiles that share one animated mesh, so a lake of any size costs one tile.
-    - Measured in Studio Play over the Forest lake: about 68 ms of client script per second (1.2 ms a frame
-      at 60 fps), down from 118 ms before tuning.
-    - The strand breakup is most of that. `CausticBreakup` 0 turns it off.
+    - Measured in Studio Play over the Forest lake with both lakes clear: about 1.8 ms of client script a frame at 68 fps
+      (1.2 ms before the clear water). `Foam` is about 0.2 of that, `Bed` 0.2, `Glints` 0.01.
+    - **To make it cheaper:** lower `TextureSize`, `CausticFPS` or `Foam.Slots`.
+    - The strand breakup is the largest share. `CausticBreakup` 0 turns it off.
   - **Needs** Experience Settings → Security → "Allow Mesh / Image APIs". Without it the lake falls back to
     a flat scrolling texture. The images are owned by Sizzorsx.
 - **Assets** (place only):
@@ -3116,7 +3211,7 @@ own screen.
 Every sound effect lives in `Libraries/SoundLibrary` or as a Sound instance under `Storage.Sounds`, and plays through `GlobalFunctions.SoundService` (`Effects/SoundService/`). Gameplay plays them from the places below, on every client, so nothing extra is networked.
 
 - **Studio sounds** (`Storage.Sounds`, place-only): authored Sound instances, played as clones, so every property and effect child is what the producer set in Studio.
-  - **Paths:** a Sound is its own path (`Environment.GrassInteractSfx`). A Folder with the `Variants` attribute (true) is one path whose Sound children are its takes (`Movement.FootstepsSfx.Grass.Walk` → `Walk1`–`Walk4`), picked like a library entry's ids.
+  - **Paths:** a Sound is its own path (`Environment.GrassInteractSfx`). A Folder with the `Variants` attribute (true) is one path whose Sound children are its takes (`Movement.FootstepsSfx.Grass.Walk` → `Walk1`–`Walk4`), picked like a library entry's ids. Sounds in one folder that share a name are takes of one path too (`Environment.Projectiles.ArrowWhiz`).
   - **Attributes:** `Pitch` (on the folder or a Sound) strays each play's pitch either way; `StartAt` starts a play that far in (a Sound's own wins over its folder's).
   - **Precedence:** a Studio path overrides the same library path. Play options still apply: `Volume` replaces, `Gain` multiplies the authored volume.
   - **Footsteps** moved here (12-10): `Storage.Sounds.Movement.FootstepsSfx.<Grass|Sand|Stone>.<Walk|Run>`, 20 Sounds carrying the old data (volume 0.5, roll-off 8–90, pitch 0.08, start offsets). The `Footsteps` library modules are gone. Measured: changing the template volume to 0.77 gave every played step 0.77.
@@ -3158,9 +3253,9 @@ Every sound effect lives in `Libraries/SoundLibrary` or as a Sound instance unde
     - A tier's `draw` multiplier speeds the clip and plays the draw and reload sounds at the same `PlaybackSpeed`, so they stay together.
     - **Cut short with the action:** a cancel (RMB, stun, unequip) fades out the draw and reload sounds (`SoundCancelFade`, 0.08 s). Loosing the string ends the draw creak too. Shot sounds always ring out.
       - Other archers: going Idle from Drawing/Holding, or from Reloading before its clip ends, counts as a cancel (`Observe`).
-    - Arrows landing on the world play `impact.path` + the kind the surface's material gives (`ProjectileAttackComponent/Config.Impact`). A weapon can list its own `impact.materials` and `fallback`.
+    - Shots landing on the world play their look's `Impact.Sound` + the struck surface's `Sound` (`ProjectileLibrary`; see "Projectiles in flight").
     - The archer plays these from `ProjectileAttackComponent/Shooting/Cycle`, others from `Observe` (phase changes under `SoundFreshness` old) and `Shot`.
-  - **Throws:** `throw.sounds.release` plays the weapon's own whiff as it leaves the hand, on every client. Hits on a body play its `Hit` 1, and hits on the world play the bow's impacts until thrown weapons have their own.
+  - **Throws:** `throw.sounds.release` plays the weapon's own whiff as it leaves the hand, on every client. Hits on a body play its `Hit` 1, and hits on the world play the bow's impacts, pitched to the weapon, until thrown weapons have their own.
   - **Clip-cued sounds** (push whiffs, tackle miss, face punch and slam, the chokehold, the wolf's bites, shake and mangle): `AnimationVisualsHandler/Config.Sounds`, keyed by clip like `Visuals`.
     - `Number` on a cue plays that numbered variant. The wolf's `M1s_M1 1–4` each play their own `Mobs.Wolf.Bite`, started so the sound's peak lands on the bite's contact frame at the combo's 1.2 speed.
     - `Mobs.Wolf.Shake` (2.23 s) plays over the grab scene's `M1s_Grab n throw` (2.27 s), the clip whose jaw swings side to side until the throw. A fourth bite that lands reaches it after the 1 s `Grab` hold, so it always follows the bite's 0.81 s sound. `InScene = true` keeps it silent when the clip plays outside a pair scene (the morph's `GrabThrow` shot).
@@ -3199,6 +3294,7 @@ ai [section|verb] [all]    morph <mob|off> [target]
 unmorph [target]           outfit <set|off> [target]
 pickup <kind> <item> [tier]      tributes [cannon]
 loadmatch [arena]          opening [all] [seconds] | opening stop
+carrier [aggro]            slain [name]
 ```
 
 `spawn Dummy Sword 2` drops two sword dummies; `arm` re-equips every NPC in `World.Live` (Melee

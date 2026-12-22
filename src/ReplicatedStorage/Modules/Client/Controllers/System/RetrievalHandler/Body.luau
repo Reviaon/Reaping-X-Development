@@ -1,6 +1,7 @@
 local CollectionService = game:GetService("CollectionService")
 
 local CorpseLibrary = require("@game/ReplicatedStorage/Libraries/CharacterLibrary/CorpseLibrary")
+local Carrier = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Carrier")
 
 local Config = require("./Config")
 local Types = require("./Types")
@@ -59,7 +60,7 @@ local function clean(copy: Model)
 	end
 end
 
-function Body.Take(corpse: Model, folder: Instance, stretcher: CFrame): Types.Lifted?
+function Body.Take(corpse: Model, folder: Instance, claw: CFrame): Types.Lifted?
 	local archivable = corpse.Archivable
 	corpse.Archivable = true
 
@@ -77,14 +78,14 @@ function Body.Take(corpse: Model, folder: Instance, stretcher: CFrame): Types.Li
 		return nil
 	end
 
-	local shift = (stretcher * CFrame.new(0, Config.Body.Lay, 0)).Position - torso.Position
+	local shift = (claw * CFrame.new(0, -Config.Claw.Hold * Carrier.Config.Scale, 0)).Position - torso.Position
 	local lifted: Types.Lifted = { Model = copy, Parts = {}, From = {}, Offset = {} }
 
 	for _, part in copy:GetDescendants() do
 		if part:IsA("BasePart") then
 			table.insert(lifted.Parts, part)
 			table.insert(lifted.From, part.CFrame)
-			table.insert(lifted.Offset, stretcher:ToObjectSpace(part.CFrame + shift))
+			table.insert(lifted.Offset, claw:ToObjectSpace(part.CFrame + shift))
 		end
 	end
 
@@ -94,13 +95,12 @@ function Body.Take(corpse: Model, folder: Instance, stretcher: CFrame): Types.Li
 	return lifted
 end
 
-function Body.Place(lifted: Types.Lifted, stretcher: CFrame, progress: number)
-	local eased = progress * progress * (3 - 2 * progress)
+function Body.Place(lifted: Types.Lifted, claw: CFrame, grip: number)
 	local frames = table.create(#lifted.Parts)
 
 	for index in lifted.Parts do
-		local final = stretcher * lifted.Offset[index]
-		frames[index] = if eased >= 1 then final else lifted.From[index]:Lerp(final, eased)
+		local final = claw * lifted.Offset[index]
+		frames[index] = if grip >= 1 then final else lifted.From[index]:Lerp(final, grip)
 	end
 
 	workspace:BulkMoveTo(lifted.Parts, frames, Enum.BulkMoveMode.FireCFrameChanged)

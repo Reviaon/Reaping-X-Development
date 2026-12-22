@@ -66,16 +66,4 @@ function Sounds.Release(character: Model?, projectile)
 	end
 end
 
-function Sounds.Impact(projectile, result: RaycastResult)
-	local sounds = projectile and projectile.sounds
-	local impact = typeof(sounds) == "table" and sounds.impact
-	if typeof(impact) ~= "table" or typeof(impact.path) ~= "string" then return end
-
-	local materials = if typeof(impact.materials) == "table" then impact.materials else Config.Impact.Materials
-	local kind = materials[result.Material] or impact.fallback or Config.Impact.Fallback
-	if typeof(kind) ~= "string" then return end
-
-	play(`{impact.path}.{kind}`, { Position = result.Position })
-end
-
 return Sounds

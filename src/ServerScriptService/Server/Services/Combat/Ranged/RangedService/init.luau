@@ -49,7 +49,7 @@ RangedService.Settings = {
 		Enabled = true,
 		Range = 250, --@ Studs from the thrower a threat is looked for; with nobody, it glances off the shell
 		Inset = 0.5, --@ Studs inside the shell the ricochet starts
-		Step = 1 / 30, --@ Seconds per step when following the throw to the border
+		Step = 1 / 30, --@ Seconds per step when following a shot to the border or the retrieval carrier's hull
 		Lead = 1, --@ Share of the target's movement aimed ahead of
 	},
 }
@@ -237,25 +237,7 @@ function RangedService:HandleShot(player: Player, weaponId, origin, direction, c
 	self.Fired:Fire(character, origin, shot.Direction)
 	Jloader.GetService("GlassService"):Shot(shot)
 
-	if not drop then return end
-
-	local ricochet = settings.Ricochet
-	local crossing, crossedAt = nil, nil
-
-	if ricochet.Enabled and shot.Thrown then
-		crossing, crossedAt = Ricochet.Find(shot, ricochet)
-	end
-
-	if shot.Thrown and GlobalFunctions.DebugService.IsEnabled() then
-		warn(if crossing then `[Ricochet] {shot.Weapon} reaches the border at {crossing.Position} after {crossedAt} s` else `[Ricochet] {shot.Weapon} never reaches the border`)
-	end
-
-	if crossing and crossedAt then
-		shot.Drop = drop
-		Ricochet.Schedule(self, shot, drop, crossing, crossedAt, ricochet)
-	else
-		getLandingService():Track(shot, drop)
-	end
+	Ricochet.Follow(self, shot, drop, character, settings.Ricochet)
 end
 
 local function limbOf(victim: Model, limbName, hitPosition: Vector3): BasePart?
@@ -427,6 +409,8 @@ function RangedService:Strike(shot, character: Model, victim: Model, hitPosition
 	})
 
 	if not accepted then return false end
+
+	Ricochet.Cancel(shot)
 
 	if shot.Id then
 		getLandingService():Lodge(shot, victim)

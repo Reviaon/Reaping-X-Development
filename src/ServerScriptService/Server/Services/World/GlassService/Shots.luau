@@ -29,7 +29,8 @@ function Shots.Follow(service, shot)
 	local t = 0
 
 	while t < Config.MaxFlight and ProjectileService.PathAt(shot, t).Y > floor do
-		local crossing, crossed = ProjectileService.Border(shot, t, t + Config.Step)
+		local strike, struck = ProjectileService.Hull(shot, t, t + Config.Step)
+		local crossing, crossed = ProjectileService.Border(shot, t, struck)
 		local result, stop = ProjectileService.Cast(shot, t, crossed, solid)
 		local a, b = ProjectileService.PathAt(shot, t), ProjectileService.PathAt(shot, stop)
 		local length = (b - a).Magnitude
@@ -53,7 +54,7 @@ function Shots.Follow(service, shot)
 			from = hit.Position
 		end
 
-		if result or crossing or #intact == 0 then return end
+		if result or crossing or strike or #intact == 0 then return end
 
 		t += Config.Step
 	end

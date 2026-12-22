@@ -333,6 +333,8 @@ end
 function CombatService:LandHit(attacker: Model, victim: Model, profile, weaponId: string, comboIndex: number, except: Player?, contact, unblockable: boolean?, strike: { Tier: string?, Damage: number?, Multiplier: number? }?)
 	if not self:ApplyKnockback(attacker, victim, profile, weaponId, comboIndex, nil, unblockable) then return false end
 
+	local struck = victim:FindFirstChildOfClass("Humanoid")
+	local alive = struck ~= nil and struck.Health > 0
 	local damage = self:ApplyDamage(attacker, victim, weaponId, comboIndex, strike)
 
 	local recovery = self.Settings.RecoveryStatus
@@ -344,7 +346,7 @@ function CombatService:LandHit(attacker: Model, victim: Model, profile, weaponId
 	Jloader.GetService("GetUpService"):Break(victim)
 
 	self:BroadcastHit(attacker, victim, weaponId, comboIndex, except, contact)
-	self.Provoked:Fire(attacker, victim, damage, contact)
+	self.Provoked:Fire(attacker, victim, damage, contact, { Weapon = weaponId, Alive = alive })
 
 	return true
 end

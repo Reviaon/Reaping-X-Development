@@ -29,8 +29,47 @@ export type Bodies = {
 	Radius: number,
 }
 
+export type Bounce = {
+	Bounce: number,
+	Slide: number,
+	Stray: number,
+	Least: number,
+	Inset: number,
+	Life: number,
+	Most: number,
+}
+
+export type Skip = Bounce & { Speed: number, Heavier: number }
+
+export type Sway = { Angle: number, Rate: number, Settle: number }
+
+export type Body = { Tip: CFrame, Rest: CFrame, Length: number }
+
+export type Motion = {
+	Body: Body,
+	Pivot: number,
+	Spin: number,
+	Roll: number,
+	Turns: number,
+	Over: number,
+	Eased: boolean,
+	Sway: Sway?,
+	Across: number,
+}
+
+export type Whiz = {
+	Every: number,
+	Far: number,
+	Apart: number,
+	Fresh: number,
+	Peak: number,
+	Takes: { [number]: { Peak: number, Gain: number } },
+}
+
+export type Strike = { Id: number, Share: number, Position: Vector3, Normal: Vector3, Velocity: Vector3 }
+
 export type Config = {
-	Defaults: { Speed: number, Gravity: number, Range: number },
+	Defaults: { Speed: number, Gravity: number, Range: number, Drag: number },
 	Stick: { Time: number, Depth: number },
 	Landed: { Tag: string, Shot: string },
 	PoolSize: number,
@@ -40,6 +79,12 @@ export type Config = {
 	MaxPasses: number,
 	Bodies: Bodies,
 	Water: Sink,
+	Glance: Bounce,
+	Skip: Skip,
+	Tumble: { Turns: number, Time: number },
+	Chips: { Most: number, Fall: number, Drag: number, Reach: number, Shrink: number },
+	Impact: { Full: number, Least: number, Range: number, Lift: number },
+	Whiz: Whiz,
 	Dodge: { From: string, Until: string },
 	Debug: { Lifetime: number, Color: Color3, HitColor: Color3 },
 }

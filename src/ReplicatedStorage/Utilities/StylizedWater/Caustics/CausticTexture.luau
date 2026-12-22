@@ -37,7 +37,7 @@ local function map(uri: string, live: boolean): Content?
 end
 
 local function keyOf(settings: Types.Settings): string
-	local shape = `{settings.TextureSize}|{settings.Cells}|{settings.LineWidth}|{settings.GlowWidth}|{settings.LineVariation}|{settings.Seed}|{settings.NoiseSize}|{settings.NoisePeriod}|{settings.NoiseOctaves}`
+	local shape = `{settings.TextureSize}|{settings.Cells}|{settings.LineWidth}|{settings.GlowWidth}|{settings.LineVariation}|{settings.Seed}|{settings.NoiseSize}|{settings.NoisePeriod}|{settings.NoiseOctaves}|{settings.GapOpacity}|{settings.LineOpacity}|{settings.LineSoftness}`
 	if settings.TintMask then
 		return `{shape}|mask`
 	end
@@ -88,7 +88,7 @@ function CausticTexture.Get(settings: Types.Settings): Content
 	if settings.TintMask then
 		return Content.fromUri(Assets.Mask)
 	end
-	if settings.CausticTexture ~= "" then
+	if settings.CausticTexture ~= "" and not (settings.Clear and settings.CausticTexture == Assets.Surface) then
 		return Content.fromUri(settings.CausticTexture)
 	end
 	local key = keyOf(settings)
@@ -133,6 +133,9 @@ function CausticTexture.Appearance(settings: Types.Settings, texture: Content): 
 	end
 	appearance.Name = "WaterMaterial"
 	appearance.Color = tint
+	if settings.Clear then
+		appearance.AlphaMode = Enum.AlphaMode.Transparency
+	end
 	return appearance
 end
 

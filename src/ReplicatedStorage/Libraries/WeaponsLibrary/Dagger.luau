@@ -52,5 +52,6 @@ return{
 		damage = 14,
 		speed = 150,
 		gravity = 0.35,
+		drag = 0.3, --@ Turning end over end, it slows sooner
 	},
 }

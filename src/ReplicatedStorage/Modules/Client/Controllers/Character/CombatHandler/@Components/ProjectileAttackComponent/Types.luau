@@ -26,26 +26,23 @@ export type Stance = {
 }
 
 export type CursorStyle = {
-	Idle: string,
-	Unnocked: string?,
-	Empty: string?,
-	Drawing: string?,
-	Holding: string?,
-	Firing: string?,
-	Reloading: string?,
-	Released: string?,
+	Sight: string,
 	FollowHits: boolean?,
 }
 
 export type SightConfig = {
 	Styles: { [string]: CursorStyle },
+	Steady: { [string]: boolean },
 }
 
 export type SightView = {
-	Sheet: string,
-	Token: any?,
-	Progress: number?,
-	OnDone: (() -> ())?,
+	Sight: string,
+	Phase: string,
+	Progress: number,
+	Nocked: boolean,
+	Arrows: number?,
+	Capacity: number?,
+	Steady: boolean,
 }
 
 return {}

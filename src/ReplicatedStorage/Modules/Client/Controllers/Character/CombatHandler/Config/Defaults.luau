@@ -49,6 +49,7 @@ return {
 		damage = 18, --@ Health taken before the tier's multiplier
 		speed = 130,
 		gravity = 0.45,
+		drag = 0.14, --@ Share of its speed the air takes each second
 		max_range = 250,
 		fire_interval = 0.6,
 		stick_depth = 1.2, --@ Studs the tip sinks into what it hits
@@ -56,10 +57,8 @@ return {
 
 		sounds = { --@ SoundLibrary paths
 			release = "Weapons.%s.Whiff",
-			impact = { path = "Weapons.Bow.Impact" }, --@ The arrow's, until thrown weapons have their own
 		},
 
-		obstacle_effect = "ProjectileHitObstacle",
 		aim_fov = -8,
 		pause_idle = true, --@ Pauses the weapon's idle for the whole throw; the throw clips leave the legs alone, so its legs would show through
 		aim_line = "Subtle",

@@ -89,11 +89,15 @@ local function Takes(Sounds: { Sound }, Owner: Instance): SoundTypes.Entry
 end
 
 local function Gather(Node: Instance, Prefix: string, Index: Index)
+	local Named: { [string]: { Sound } } = {}
+
 	for _, Child in Node:GetChildren() do
 		local Path = Join(Prefix, Child.Name)
 
 		if Child:IsA("Sound") then
-			Index[Path] = Takes({ Child }, Child)
+			local Same = Named[Path] or {}
+			Named[Path] = Same
+			table.insert(Same, Child)
 		elseif Child:IsA("Folder") and Child:GetAttribute(Config.Variants) == true then
 			local Sounds = {}
 
@@ -107,6 +111,10 @@ local function Gather(Node: Instance, Prefix: string, Index: Index)
 		elseif Child:IsA("Folder") then
 			Gather(Child, Path, Index)
 		end
+	end
+
+	for Path, Sounds in Named do
+		Index[Path] = Takes(Sounds, Sounds[1])
 	end
 end
 

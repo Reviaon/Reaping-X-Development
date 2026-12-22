@@ -34,7 +34,8 @@ Schema.Projectile = {
 	release_at = "number",
 	model = "string",
 	quiver = "string",
-	trail = "string",
+	look = "string",
+	drag = "number",
 	speed = "number",
 	gravity = "number",
 	max_range = "number",
@@ -42,7 +43,6 @@ Schema.Projectile = {
 	tiers = "table",
 	face_rate = "number",
 	markers = "table",
-	obstacle_effect = "string",
 	aim_fov = "number",
 	aim_lock = "boolean",
 	equip_lock = "boolean",
@@ -127,13 +127,6 @@ Schema.ProjectileSounds = {
 	quick = "string",
 	charged = "string",
 	release = "string",
-	impact = "table",
-}
-
-Schema.ProjectileImpact = {
-	path = "string",
-	fallback = "string",
-	materials = "table",
 }
 
 Schema.ProjectileNock = {
@@ -339,10 +332,6 @@ local function validateRanged(weapon: string, label: string, ranged, schema)
 	local sounds = ranged.sounds
 	if typeof(sounds) == "table" then
 		validateShape(weapon, `{label}sounds.`, sounds, Schema.ProjectileSounds)
-
-		if typeof(sounds.impact) == "table" then
-			validateShape(weapon, `{label}sounds.impact.`, sounds.impact, Schema.ProjectileImpact)
-		end
 	end
 
 	if typeof(ranged.nock) == "table" then

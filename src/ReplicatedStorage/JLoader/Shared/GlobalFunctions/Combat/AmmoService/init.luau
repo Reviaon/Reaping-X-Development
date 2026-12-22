@@ -16,6 +16,10 @@ function AmmoService.Count(character: Model?): number?
 	return number(character, Config.Attributes.Count)
 end
 
+function AmmoService.Capacity(character: Model?): number?
+	return number(character, Config.Attributes.Capacity)
+end
+
 function AmmoService.Drawn(character: Model?): number
 	return number(character, Config.Attributes.Drawn) or 0
 end
@@ -31,7 +35,7 @@ end
 
 function AmmoService.CanTake(character: Model?): boolean
 	local count = AmmoService.Count(character)
-	local capacity = number(character, Config.Attributes.Capacity)
+	local capacity = AmmoService.Capacity(character)
 
 	return count ~= nil and capacity ~= nil and count < capacity
 end

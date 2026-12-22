@@ -26,6 +26,14 @@ local function lineFor(state, style: string)
 
 	state.lineOptions = {
 		alpha = 1,
+		path = {
+			At = function(t: number): Vector3
+				return ProjectileService.PathAt(state.lineShot, t)
+			end,
+			VelocityAt = function(t: number): Vector3
+				return ProjectileService.VelocityAt(state.lineShot, t)
+			end,
+		},
 		prepare = function()
 			state.lineParams = ProjectileService.Params(state.lineShot)
 		end,

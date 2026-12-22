@@ -5,8 +5,6 @@ local Phase = require("@self/Phase")
 local Cursor = {}
 
 local cursorHandler = nil
-local releasing = nil
-local releaseCount = 0
 local shotPoint: Vector2? = nil
 
 local function handler()
@@ -23,15 +21,9 @@ local function handler()
 	return cursorHandler
 end
 
-local function finishRelease()
-	releasing = nil
-end
-
 function Cursor.Update(controller, state)
 	local cursor = handler()
-	if not cursor then return end
-
-	local view = releasing or Phase.Resolve(controller, state)
+	local view = cursor and Phase.Resolve(controller, state)
 
 	if view then
 		cursor:Present(view)
@@ -46,11 +38,7 @@ function Cursor.Loosed(controller, _state)
 	if not cursor or not style then return end
 
 	shotPoint = if style.FollowHits then nil else cursor:Point()
-
-	if not style.Released then return end
-
-	releaseCount += 1
-	releasing = { Sheet = style.Released, Token = releaseCount, OnDone = finishRelease }
+	cursor:Kick(style.Sight)
 end
 
 function Cursor.ShotPoint(): Vector2?
@@ -65,16 +53,7 @@ function Cursor.Reported(weaponId: string, point: Vector2?)
 	end
 end
 
-function Cursor.Surface(point: Vector2?)
-	local cursor = handler()
-
-	if cursor then
-		cursor:Flash("Surface", point)
-	end
-end
-
 function Cursor.Reset()
-	releasing = nil
 	shotPoint = nil
 
 	local cursor = handler()

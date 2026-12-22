@@ -46,10 +46,18 @@ export type Settings = {
 	RoughnessTexture: string,
 	SurfaceTint: Color3,
 	TintMask: boolean,
+	Clear: boolean,
+	GapOpacity: number,
+	LineOpacity: number,
+	Ceiling: boolean,
+	Layers: { [string]: any },
+	ShoreAttribute: string,
+	ClearSink: number,
 	FlatSurface: boolean,
 	TextureSize: number,
 	Cells: number,
 	LineWidth: number,
+	LineSoftness: number,
 	GlowWidth: number,
 	LineVariation: number,
 	Seed: number,
@@ -114,6 +122,153 @@ export type Field = {
 	Pace: number,
 }
 
+export type SurveySettings = {
+	Cell: number,
+	Above: number,
+	Reach: number,
+	Least: number,
+	Probe: number,
+	Hidden: number,
+	Skips: number,
+	Budget: number,
+}
+
+export type ShoreMap = {
+	CountX: number,
+	CountZ: number,
+	StepX: number,
+	StepZ: number,
+	HalfX: number,
+	HalfZ: number,
+	Cuts: { [number]: number },
+	Depth: (self: ShoreMap, x: number, z: number) -> number,
+	Distance: (self: ShoreMap, x: number, z: number) -> number,
+	Solid: (self: ShoreMap, x: number, z: number) -> boolean,
+}
+
+export type ShoreLine = {
+	Points: { Vector2 },
+	Closed: boolean,
+	Length: number,
+}
+
+export type MeshIds = {
+	Vertices: { number },
+	Normals: { number },
+	UVs: { number },
+	Colors: { number },
+}
+
+export type Layer = {
+	Update: (self: Layer, t: number, focus: Vector3, delta: number) -> (),
+	SetVeil: (self: Layer, veil: number) -> (),
+	Destroy: (self: Layer) -> (),
+}
+
+export type LayerHost = {
+	Settings: Settings,
+	Surface: Surface,
+	Field: Field,
+	Folder: Folder,
+	Map: ShoreMap?,
+	Over: (self: LayerHost, focus: Vector3) -> boolean,
+	HeightLocal: (self: LayerHost, x: number, z: number) -> (number, number, number),
+}
+
+export type DepthSheet = {
+	Depth: number,
+	Fall: number,
+	Full: number,
+	Near: Color3,
+	Deep: Color3,
+	NearOpacity: number,
+	DeepOpacity: number,
+}
+
+export type DepthSettings = {
+	Tile: number,
+	Step: number,
+	SinkShare: number,
+	Fade: number,
+	Sheets: { DepthSheet },
+}
+
+export type FoamSettings = {
+	Color: Color3,
+	TextureSize: number,
+	Spacing: number,
+	Least: number,
+	Rounding: number,
+	Rows: { number },
+	Skip: number,
+	Width: number,
+	Repeat: number,
+	Lift: number,
+	Drift: number,
+	Period: number,
+	Swell: number,
+	Wave: number,
+	Piece: number,
+	Slots: number,
+	PerFrame: number,
+	Near: number,
+	Rate: number,
+	Sort: number,
+}
+
+export type FoamPiece = {
+	Spots: { Vector2 },
+	Outs: { Vector2 },
+	Us: { number },
+	Low: Vector2,
+	High: Vector2,
+	Still: MeshPart?,
+	Slot: number?,
+}
+
+export type BedSettings = {
+	Color: Color3,
+	TextureSize: number,
+	Opacity: number,
+	Quads: number,
+	Step: number,
+	Ahead: number,
+	Height: number,
+	Lift: number,
+	Steep: number,
+	Sink: number,
+	Repeat: number,
+	Speed: number,
+	Wobble: number,
+	FullSun: number,
+}
+
+export type LowSun = {
+	Color: Color3,
+	Spread: number,
+	UnderSun: number,
+	Scale: number,
+}
+
+export type GlintSettings = {
+	Texture: string,
+	Color: Color3,
+	Brightness: number,
+	Points: number,
+	Rate: number,
+	Reach: NumberRange,
+	Height: number,
+	Size: NumberRange,
+	Grow: number,
+	Lifetime: NumberRange,
+	Lift: number,
+	Clearance: number,
+	UnderSun: number,
+	Spread: number,
+	LowSun: LowSun,
+	HighSun: number,
+}
+
 export type WebMotion = {
 	AA: number,
 	Growth: number,
@@ -137,6 +292,8 @@ export type ChunkSpec = {
 
 export type Chunk = {
 	Part: MeshPart,
+	Raise: number,
+	Drop: number,
 	CenterX: number,
 	CenterZ: number,
 	OriginX: number,

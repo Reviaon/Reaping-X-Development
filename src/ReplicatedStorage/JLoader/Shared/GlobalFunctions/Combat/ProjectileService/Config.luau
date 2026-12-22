@@ -5,11 +5,12 @@ return {
 		Speed = 180,
 		Gravity = 0.35,
 		Range = 400,
+		Drag = 0, --@ Share of its speed a shot loses a second, unless its settings give a `drag`; every shot's path, aim line and landing are worked out with it
 	},
 
 	Stick = {
 		Time = 10,
-		Depth = 0.8, --@ Studs the tip sinks in, unless the shot's settings give a `stick_depth`
+		Depth = 0.8, --@ Studs the tip sinks in, unless the shot's settings give a `stick_depth`; times the struck surface's own `Depth` (`ProjectileLibrary/Surfaces`)
 	},
 
 	Landed = { --@ On the real thing the server leaves where a shot lands, so each client drops its own copy
@@ -48,6 +49,57 @@ return {
 			Size = 0.3, --@ WaterSplash's spray, against a body's
 			Volume = 0.5, --@ Its sound, against a body's
 			Pitch = 1.4, --@ Its sound's speed, so it reads as something small
+		},
+	},
+
+	Glance = { --@ A shot that strikes the retrieval carrier's hull bounces off it (Jae); it can still hit someone after, and lands wherever the bounce takes it
+		Bounce = 0.45, --@ Share of its speed into the hull it comes back out with
+		Slide = 0.8, --@ Share of its speed along the hull it keeps
+		Stray = 10, --@ Most degrees it strays from a clean bounce, about each axis
+		Least = 14, --@ Fewest studs a second it leaves the hull at
+		Inset = 0.3, --@ Studs off the hull the bounce starts
+		Life = 7, --@ Seconds it can fly after
+		Most = 4, --@ Bounces before it falls clear of the hull instead
+	},
+
+	Skip = { --@ A shot meeting something hard at under that surface's `Skip` angle glances along it instead of sticking
+		Speed = 55, --@ Studs a second under which it just sticks
+		Most = 2, --@ Times one shot can
+		Bounce = 0.3, --@ As in `Glance`
+		Slide = 0.42,
+		Stray = 5,
+		Least = 9,
+		Inset = 0.15,
+		Life = 7,
+		Heavier = 2, --@ Times its gravity after: it no longer flies straight, so it comes down soon and stays easy to find
+	},
+
+	Tumble = { Turns = 2, Time = 0.5 }, --@ Full turns end over end a shot turned aside makes, and the seconds they take, before it flies point first again
+
+	Chips = { --@ Bits of a struck surface (`Visual/Chips`)
+		Most = 90, --@ Alive at once on a client
+		Fall = 85, --@ Studs a second squared they are pulled down
+		Drag = 1.2, --@ How quickly the air takes their speed
+		Reach = 30, --@ Studs under a struck wall the ground they land on is looked for
+		Shrink = 0.25, --@ Seconds at the end they shrink away
+	},
+
+	Impact = {
+		Full = 160, --@ Studs a second into the surface at which an impact is at its fullest
+		Least = 0.45, --@ Share of that a gentle one keeps
+		Range = 260, --@ Studs from the camera past which one is only heard
+		Lift = 0.9, --@ How far debris leans off the surface, against back along the shot's own bounce
+	},
+
+	Whiz = { --@ A shot passing the player's head (`ProjectileLibrary` looks give the sound, reach and pitch)
+		Every = 0.05, --@ Fewest seconds between two
+		Far = 0.35, --@ Share of its loudness one at the edge of its reach keeps
+		Apart = 0.2, --@ Share of the pitch range two in a row are kept apart by
+		Fresh = 0.7, --@ Chance the same take isn't used twice running
+		Peak = 0.25, --@ Seconds into a take not listed below that it is loudest
+		Takes = { --@ By sound id: where it is loudest, and how much louder to play it so every take sounds alike (measured with `Sound.PlaybackLoudness`: 186 against 11)
+			[9113167619] = { Peak = 0.29, Gain = 1.1 },
+			[9113166993] = { Peak = 0.25, Gain = 13 },
 		},
 	},
 
