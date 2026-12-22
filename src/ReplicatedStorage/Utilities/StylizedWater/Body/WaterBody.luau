@@ -352,6 +352,10 @@ function WaterBody:PlaceTiles(focus: Vector3)
 	Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
+function WaterBody:SetShown(shown: boolean)
+	self.Folder.Parent = if shown then Workspace else nil
+end
+
 function WaterBody:SetStorm(amount: number)
 	self.Field:SetStorm(amount)
 end

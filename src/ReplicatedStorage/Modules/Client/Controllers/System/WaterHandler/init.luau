@@ -22,4 +22,8 @@ function WaterHandler:Under(): boolean
 	return Underwater.Under()
 end
 
+function WaterHandler:HideSurface(key: any, hidden: boolean)
+	Stylized.Hide(key, hidden)
+end
+
 return WaterHandler

@@ -9,7 +9,7 @@ local Config = require("./Config")
 
 local Avatar = {}
 
-local function kept(child: Instance): boolean
+function Avatar.IsHair(child: Instance): boolean
 	if child:IsA("Accessory") and table.find(Config.KeepTypes, child.AccessoryType) then return true end
 
 	local handle = child:IsA("Accoutrement") and child:FindFirstChild("Handle")
@@ -24,7 +24,7 @@ end
 
 local function stripped(child: Instance): boolean
 	for _, class in Config.StripClasses do
-		if child:IsA(class) then return not kept(child) end
+		if child:IsA(class) then return not Avatar.IsHair(child) end
 	end
 
 	return false

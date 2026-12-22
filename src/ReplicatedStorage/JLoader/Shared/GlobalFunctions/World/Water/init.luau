@@ -2,6 +2,8 @@ local CollectionService = game:GetService("CollectionService")
 
 local StylizedWater = require("@game/ReplicatedStorage/Utilities/StylizedWater")
 
+local StatusService = require("../Character/StatusService")
+
 local Config = require("@self/Config")
 local Types = require("@self/Types")
 
@@ -136,6 +138,10 @@ end
 
 function Water.Submerged(point: Vector3): boolean
 	return Water.At(point, 0) ~= nil
+end
+
+function Water.Dry(character: Instance?): boolean
+	return character ~= nil and StatusService:CheckStatuses(character, Config.DryStatuses)
 end
 
 function Water.Is(instance: Instance): boolean

@@ -6,6 +6,7 @@ CameraHandler.Morphs = true
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
+local Players = game:GetService("Players")
 
 --@ Modules
 local GlobalFunctions = Jloader.GlobalFunctions
@@ -22,6 +23,11 @@ local Camera = Workspace.CurrentCamera
 local SHIFT_LOCK_OFFSET = Vector3.new(2, 0, 0)
 local SHIFT_LOCK_ON_SPAWN = true --@ Every spawn starts in this state; LeftControl still toggles it
 local MOUSE_OBJECT = nil
+
+local FIRST_PERSON_ZOOM = 0.6 --@ Camera distance at or under which the player had chosen first person themselves
+local OPEN_ZOOM = 12.5 --@ Distance gone back to when a wall had the camera squeezed in as the hold began (Roblox's own default zoom)
+local SQUEEZE_REACH = 1 --@ Studs behind the camera a wall may be and still count as squeezing it
+local FIRST_PERSON_RETURN = 1 --@ Seconds the camera has to pull back out of a held first person before it can be scrolled in again
 
 local TRANSITION_IN_SPEED = 60
 local TRANSITION_OUT_SPEED = 30
@@ -73,6 +79,9 @@ heldFov.Damper = 1
 
 local fovHolds = {}
 local lockHolds: { [any]: boolean? } = {}
+local viewHolds: { [any]: boolean? } = {}
+local viewBefore: { Mode: Enum.CameraMode, Distance: number }? = nil
+local viewReturn: { Thread: thread, Least: number, Distance: number }? = nil
 
 local kickToken = 0
 
@@ -124,7 +133,59 @@ local function applyLock()
 
 	UserInputService.MouseBehavior = locked and Enum.MouseBehavior.LockCenter or Enum.MouseBehavior.Default
 	CameraHandler.cameraOffsetSpring.Speed = locked and TRANSITION_IN_SPEED or TRANSITION_OUT_SPEED
-	CameraHandler.cameraOffsetSpring.Target = locked and SHIFT_LOCK_OFFSET or Vector3.zero
+	CameraHandler.cameraOffsetSpring.Target = locked and next(viewHolds) == nil and SHIFT_LOCK_OFFSET or Vector3.zero
+end
+
+local function endReturn()
+	local back = viewReturn
+	if not back then return end
+
+	viewReturn = nil
+	Players.LocalPlayer.CameraMinZoomDistance = back.Least
+
+	if coroutine.running() ~= back.Thread then
+		task.cancel(back.Thread)
+	end
+end
+
+local function zoomWanted(player: Player): number
+	local focus, at = Camera.Focus.Position, Camera.CFrame.Position
+	local offset = at - focus
+	local distance = offset.Magnitude
+	if distance <= FIRST_PERSON_ZOOM then return distance end
+
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { player.Character :: any }
+
+	local squeezed = workspace:Raycast(focus, offset.Unit * (distance + SQUEEZE_REACH), params) ~= nil
+
+	return if squeezed then math.max(distance, OPEN_ZOOM) else distance
+end
+
+local function applyView()
+	local player = Players.LocalPlayer
+	local held, before = next(viewHolds) ~= nil, viewBefore
+
+	if held and not before then
+		local returning = viewReturn
+		endReturn()
+
+		viewBefore = {
+			Mode = player.CameraMode,
+			Distance = if returning then returning.Distance else zoomWanted(player),
+		}
+		player.CameraMode = Enum.CameraMode.LockFirstPerson
+	elseif before and not held then
+		local least = player.CameraMinZoomDistance
+
+		viewBefore = nil
+		player.CameraMode = before.Mode
+		player.CameraMinZoomDistance = math.clamp(before.Distance, least, player.CameraMaxZoomDistance)
+		viewReturn = { Thread = task.delay(FIRST_PERSON_RETURN, endReturn), Least = least, Distance = before.Distance }
+	end
+
+	applyLock()
 end
 
 local originCache = nil
@@ -266,7 +327,8 @@ function CameraHandler:Cleanup(controller)
 
 	table.clear(fovHolds)
 	table.clear(lockHolds)
-	applyLock()
+	table.clear(viewHolds)
+	applyView()
 
 	for _, spring in { punchFov, punchRoll, sceneFov, swayRoll, kickFov, heldFov } do
 		spring.Target = 0
@@ -355,6 +417,13 @@ function CameraHandler:HoldLock(key: any, held: boolean)
 
 	lockHolds[key] = if held then true else nil
 	applyLock()
+end
+
+function CameraHandler:HoldFirstPerson(key: any, held: boolean)
+	if (viewHolds[key] == true) == held then return end
+
+	viewHolds[key] = if held then true else nil
+	applyView()
 end
 
 function CameraHandler:Kick(name: string)
@@ -448,7 +517,7 @@ function CameraHandler:ToggleShiftLock(state, controller)
 		RunService:BindToRenderStep("ShiftLockRotation", Enum.RenderPriority.Camera.Value + 1, function(dt)
 			if not (Character.Parent and HumanoidRootPart.Parent) then return end
 
-			if not controller.StatusService:CheckStatuses(Character, {NoRotate = true, IsRagdolled = true, InPairScene = true})
+			if not controller.StatusService:CheckStatuses(Character, {NoRotate = true, IsRagdolled = true, InPairScene = true, InOpening = true})
 				and not (controller.StatusService:CheckStatuses(Character, {IsSprinting = true}) 
 				and not controller.StatusService:CheckStatuses(Character, {IsAttacking = true})) then
 

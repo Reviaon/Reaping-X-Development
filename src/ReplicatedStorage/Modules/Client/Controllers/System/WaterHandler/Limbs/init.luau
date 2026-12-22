@@ -107,6 +107,7 @@ local function scan()
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 
 		if not character or not root or not root:IsA("BasePart") or not humanoid or humanoid.Health <= 0 then continue end
+		if Jloader.GlobalFunctions.Water.Dry(character) then continue end
 		if (root.Position - origin).Magnitude > reach then continue end
 
 		local surface = floating(root)

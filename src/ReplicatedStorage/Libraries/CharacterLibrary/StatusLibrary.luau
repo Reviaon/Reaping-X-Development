@@ -1,6 +1,6 @@
 return{
 	DefaultChecks = { "IsStunned", "IsSprinting", "IsDiving"},
-	HitImmune = { "IsRagdolled", "IFrames", "InPairScene", "IsCarrying" },
+	HitImmune = { "IsRagdolled", "IFrames", "InPairScene", "IsCarrying", "InOpening" },
 	MeleeImmune = { "IsRecovering" }, --@ Shield from melee only (getting up): shots, throws and grabs still land, and break it
 	--@ Status -> the HitImmune statuses it lifts while held: a chokehold leaves both bodies hittable
 	HitExposed = {
@@ -9,7 +9,7 @@ return{
 	},
 	HitYield = { "IsStunned", "GuardBroken", "IsGrappled", "IsChoked" },
 	HitGuard = { "IsGuarding" },
-	ActionLock = { "IsPushing", "IsSprintPushing", "IsTackling", "InPairScene", "IsCarrying", "IsGettingUp" },
+	ActionLock = { "IsPushing", "IsSprintPushing", "IsTackling", "InPairScene", "IsCarrying", "IsGettingUp", "InOpening" },
 	CombatLock = { "IsSwimming", "IsPlacing" }, --@ No attack, push, tackle, shot or block starts under these, and one under way is dropped; movement (sprint) still works
 
 	PropertyModes = { JumpPower = "Min" },
@@ -132,6 +132,13 @@ return{
 			JumpPower = 0,
 			AutoRotate = false,
 			Priority = 9;
+		};
+
+		InOpening = { --@ Held by OpeningService from being stood in a tribute room until let go at the top
+			WalkSpeed = 0,
+			JumpPower = 0,
+			AutoRotate = false,
+			Priority = 12;
 		};
 
 		IsGrappling = {

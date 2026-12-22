@@ -3,6 +3,7 @@ local Jloader = require("@game/ReplicatedStorage/JLoader")
 
 local Config = require("@self/Config")
 local Hold = require("@self/Hold")
+local Match = require("@self/Match")
 local Types = require("@self/Types")
 
 local TestService = Jloader.CreateService({ Name = script.Name })
@@ -38,14 +39,18 @@ function TestService:LoadMatch(name: string): (boolean, string?)
 	if problem then return false, problem end
 
 	for _, player in Players:GetPlayers() do
-		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 
-		if not humanoid or humanoid.Health <= 0 then
+		if not character or not humanoid or humanoid.Health <= 0 or not character:FindFirstChild("HumanoidRootPart") then
 			task.spawn(player.LoadCharacter, player)
 		end
 	end
 
+	Match.Expect(name, arena.Map)
+
 	if not EnvironmentService:SetArena(name) then
+		Match.Cancel()
 		return false, `{name} could not be started`
 	end
 
@@ -56,7 +61,6 @@ function TestService:LoadMatch(name: string): (boolean, string?)
 	end
 
 	Jloader.GetService("BorderService"):Establish(name)
-	Jloader.GetService("FeatureService"):Start(name)
 
 	return true, nil
 end
@@ -66,20 +70,34 @@ function TestService:Init()
 
 	local MapService = Jloader.GetService("MapService")
 
-	MapService.Anchored:Connect(function(_name: string, stands: { Types.Stand })
+	local function line(name: string, stands: { Types.Stand })
+		local lineup = MapService:Lineup(stands)
+
+		lineup:Fill(Players:GetPlayers())
+		Match.Gather(name, lineup)
+		Hold.Start(lineup)
+	end
+
+	MapService.Anchored:Connect(function(name: string, stands: { Types.Stand })
 		if self:Enabled() then
-			Hold.Start(MapService:Lineup(stands))
+			line(name, stands)
 		end
 	end)
 
-	MapService.Reused:Connect(function(_name: string, stands: { Types.Stand })
+	MapService.Reused:Connect(function(name: string, stands: { Types.Stand })
 		if self:Enabled() then
-			Hold.Start(MapService:Lineup(stands))
+			line(name, stands)
 			Hold.Open()
+			Match.Begin(name)
 		end
 	end)
 
-	MapService.Built:Connect(Hold.Open)
+	MapService.Built:Connect(function(name: string)
+		Hold.Open()
+		Match.Begin(name)
+	end)
+
+	Match.Follow()
 end
 
 return TestService

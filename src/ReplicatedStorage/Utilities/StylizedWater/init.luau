@@ -15,6 +15,7 @@ StylizedWater.Revision = 0
 StylizedWater.Rise = 0
 StylizedWater.Storm = 0
 StylizedWater.Sea = 0
+StylizedWater.Shown = true
 
 local connections: { RBXScriptConnection } = {}
 local pending: { [BasePart]: number } = {}
@@ -57,6 +58,7 @@ function StylizedWater.Create(part: BasePart, overrides: { [string]: any }?): Ty
 	end
 	result:Mount()
 	result:SetStorm(StylizedWater.Sea)
+	result:SetShown(StylizedWater.Shown)
 	StylizedWater.Bodies[part] = result
 	measure()
 	return result
@@ -108,6 +110,16 @@ end
 
 function StylizedWater.SetStorm(amount: number)
 	StylizedWater.Storm = math.clamp(amount, 0, 1)
+end
+
+function StylizedWater.SetShown(shown: boolean)
+	if StylizedWater.Shown == shown then
+		return
+	end
+	StylizedWater.Shown = shown
+	for _, body in StylizedWater.Bodies do
+		body:SetShown(shown)
+	end
 end
 
 function StylizedWater.SurfaceAt(point: Vector3): (number?, Vector3?)

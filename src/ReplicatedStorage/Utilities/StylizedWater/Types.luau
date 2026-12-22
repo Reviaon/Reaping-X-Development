@@ -158,6 +158,7 @@ export type WaterBody = {
 	SurfaceAt: (self: WaterBody, point: Vector3) -> (number?, Vector3?),
 	RestAt: (self: WaterBody, point: Vector3, reach: number) -> (number?, Vector3?),
 	SetStorm: (self: WaterBody, amount: number) -> (),
+	SetShown: (self: WaterBody, shown: boolean) -> (),
 	Destroy: (self: WaterBody) -> (),
 }
 

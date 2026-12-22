@@ -1,3 +1,4 @@
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Jloader = require("@game/ReplicatedStorage/JLoader")
@@ -10,7 +11,7 @@ local under = false
 
 local function below(): boolean
 	local camera = workspace.CurrentCamera
-	if not camera then return false end
+	if not camera or Jloader.GlobalFunctions.Water.Dry(Players.LocalPlayer.Character) then return false end
 
 	local _, _, depth = Jloader.GlobalFunctions.Water.At(camera.CFrame.Position, 0)
 

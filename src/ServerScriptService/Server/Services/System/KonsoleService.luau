@@ -1203,6 +1203,35 @@ function Implementations.loadMatchServer(context)
 	return context.reply(("loading a match in %s: everyone to the platforms, %d tributes"):format(name, #game:GetService("Players"):GetPlayers()))
 end
 
+function Implementations.openingServer(context)
+	local OpeningService = Jloader.GetService("OpeningService")
+	local players = { context.entity }
+	local rise: number? = nil
+
+	for _, token in argumentsOf(context) do
+		local word = string.lower(token)
+		local seconds = tonumber(word)
+
+		if word == "stop" then
+			return context.reply(if OpeningService:Stop() then "stopped; the rooms are back to how they were" else "no opening to stop")
+		elseif word == "all" then
+			players = Players:GetPlayers()
+		elseif seconds and seconds > 0 then
+			rise = seconds
+		else
+			return context.err("bad-argument", "opening [all] [rise seconds], or opening stop")
+		end
+	end
+
+	local seated, problem = OpeningService:Play(players, { Rise = rise })
+
+	if seated == 0 then
+		return context.err("no-opening", problem or "nobody could be placed")
+	end
+
+	return context.reply(("playing the opening for %d player(s)%s"):format(seated, if problem then "; " .. problem else ""))
+end
+
 function Implementations.weatherServer(context)
 	local EnvironmentService = Jloader.GetService("EnvironmentService")
 	local args = argumentsOf(context)
@@ -1705,6 +1734,27 @@ function KonsoleService:Init()
 				type = "string",
 				required = false,
 				suggestions = { "Forest", "Amphitheater", "City" },
+			},
+		},
+	})
+
+	Konsole.define({
+		name = "opening",
+		rank = settings.CommandRank,
+		aliases = { "tributeroom", "openingscene" },
+		description = "Plays the arena opening: stands you in a TributeRoom (the built arena's first, else the test one), closes the glass and lifts you to the top in first person. 'all' takes everyone (one per room), a number sets the rise's seconds; 'stop' resets the room and puts you back.",
+		server = "openingServer",
+		args = {
+			{
+				name = "action",
+				type = "string",
+				required = false,
+				suggestions = { "all", "stop" },
+			},
+			{
+				name = "seconds",
+				type = "string",
+				required = false,
 			},
 		},
 	})

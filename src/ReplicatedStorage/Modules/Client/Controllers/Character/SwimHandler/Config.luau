@@ -5,7 +5,7 @@ return {
 	ModeAttribute = "SwimMode", --@ "Surface" or "Diving", on the character
 	RotateStatus = "NoRotate", --@ Keeps ShiftLock's turning off while the constraint faces the body
 	SprintStatus = "IsSprinting", --@ Picks the fast pace
-	RefusedBy = { IsRagdolled = true, InPairScene = true }, --@ No swim starts under these, and one running stops when they arrive
+	RefusedBy = { IsRagdolled = true, InPairScene = true, InOpening = true }, --@ No swim starts under these, and one running stops when they arrive
 	JointOwnerAttribute = "RootJointOwner", --@ Claimed while the lean writes the root joint, so LeanComponent stands aside
 
 	EnterDepth = 0.5, --@ Studs of water over the root that start a swim (R6: head centre +1.5, feet -3)

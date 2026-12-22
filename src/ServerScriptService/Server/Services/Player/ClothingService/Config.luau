@@ -7,6 +7,7 @@
 	- **Layout:** each piece is worn exactly as authored, its own size at its offset from its limb model's `Centre`; nothing is rescaled
 	  - Author a set on an R6 rig with each `Centre` on its limb; it fits players exactly as it sits there
 	- **Hiding:** with `HideLimbs` on, limbs under a piece go transparent; a piece's `ShowLimbAttribute` keeps its limb visible
+	- **Hair:** a piece with `HideHairAttribute` (a full helmet) hides the wearer's hair while the set is on
 	- **Avatar:** with `StripAvatar` on, every `StripClasses` child of a player's body is removed on spawn and whenever one loads later
 	  - Hair stays: accessories of a `KeepTypes` type, or carrying a `KeepAttachments` attachment
 ]]
@@ -20,6 +21,7 @@ return {
 	HideLimbs = false, --@ Covered limbs go transparent while a set is worn
 	HiddenAttribute = "ClothingTransparency", --@ A hidden limb's original transparency, restored when the set comes off
 	ShowLimbAttribute = "ShowLimb", --@ Set true on a piece to leave its limb visible
+	HideHairAttribute = "HideHair", --@ Set true on a piece (a full helmet) to hide the wearer's hair while it's worn
 	Default = "Set2M", --@ Set a player wears until they choose one; nil wears none
 	OffWords = { off = true, none = true, remove = true },
 

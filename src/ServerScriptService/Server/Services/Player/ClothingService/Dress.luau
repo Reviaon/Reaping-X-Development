@@ -8,7 +8,9 @@
 	- **Covered limbs** stay visible unless `HideLimbs` is on; then they go fully transparent, decals and textures too
 	  - Each original transparency is kept on the object and restored when the set comes off
 	  - A piece with the `ShowLimb` attribute leaves its limb visible (a belt over a bare torso)
+	- **Hair** goes fully transparent under a set with a `HideHair` piece (a full helmet), hair that loads late too, and comes back with the set off
 ]]
+local Avatar = require("./Avatar")
 local Config = require("./Config")
 local Types = require("./Types")
 
@@ -35,6 +37,24 @@ local function hide(limb: BasePart)
 		surface:SetAttribute(Config.HiddenAttribute, surface.Transparency)
 		surface.Transparency = 1
 	end
+end
+
+local function hideHair(child: Instance)
+	if not Avatar.IsHair(child) then return end
+
+	for _, descendant in child:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			hide(descendant)
+		end
+	end
+end
+
+local function coversHair(set: Set): boolean
+	for _, placed in set.Pieces do
+		if placed.Source:GetAttribute(Config.HideHairAttribute) == true then return true end
+	end
+
+	return false
 end
 
 local function reveal(character: Model)
@@ -96,6 +116,18 @@ function Dress.Wear(character: Model, set: Set): number
 	end
 
 	container.Parent = character
+
+	if coversHair(set) then
+		for _, child in character:GetChildren() do
+			hideHair(child)
+		end
+
+		local late = character.ChildAdded:Connect(hideHair)
+
+		container.Destroying:Once(function()
+			late:Disconnect()
+		end)
+	end
 
 	return worn
 end

@@ -7,6 +7,11 @@ export type Config = {
 	Settle: number,
 }
 
+export type Match = {
+	Arena: string,
+	Map: string,
+}
+
 export type Lineup = MapTypes.Lineup
 export type Stand = MapTypes.Stand
 

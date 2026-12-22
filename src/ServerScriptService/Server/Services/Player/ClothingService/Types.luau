@@ -13,6 +13,7 @@ export type Config = {
 	HideLimbs: boolean,
 	HiddenAttribute: string,
 	ShowLimbAttribute: string,
+	HideHairAttribute: string,
 	Default: string?,
 	OffWords: { [string]: boolean },
 	Save: SaveConfig,

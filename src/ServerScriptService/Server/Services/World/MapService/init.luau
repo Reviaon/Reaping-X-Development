@@ -154,6 +154,16 @@ function MapService:Has(name: string): boolean
 	return current == name or pending == name
 end
 
+function MapService:Root(name: string): Instance?
+	for index = #builds, 1, -1 do
+		if builds[index].Name == name then
+			return builds[index].Root
+		end
+	end
+
+	return nil
+end
+
 function MapService:Stands(): { Types.Stand }
 	for _, build in builds do
 		if build.Name == current then

@@ -60,7 +60,7 @@ place file and are invisible to git. Know this before you go looking for somethi
 | `ReplicatedStorage.Storage` | Mapped `$className`-only. Rigs, weapon models, `Models.RigParts.Handle`, particles, animations and `UIFolder` all live here. |
 | `Workspace` | Not mapped at all. The map, `World.Live` (where characters are parented) and the NPC placements are place-only. |
 | `ServerStorage.Mobs` | Mob template models (e.g. `Wolf`). Mob spawn zones are Parts tagged `MobZone` in the Workspace. |
-| `ServerStorage.Clothing` | Clothing set models (`Set1F`, `Set1M`, `Set2F`, `Set2M`), one limb model with a `Centre` per limb, that `ClothingService` dresses players in. |
+| `ServerStorage.Clothing` | Clothing set models (`Set1F`, `Set1M`, `Set2F`, `Set2M`, `Invigilator`, `Peacekeeper`), one limb model with a `Centre` per limb, that `ClothingService` dresses players in. |
 
 Practical consequence: inspect the live place through Studio rather than reasoning from `src/`, and
 do not assume something is absent just because grep found nothing.
@@ -1410,7 +1410,7 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
     test mode, and refuses a map that isn't ready.
   - `map clear` removes the map.
   - `loadmatch <arena>` (`match`, `startmatch`) loads a match there; with no arena, the current one. It needs test mode (`TestService:LoadMatch`).
-    - **Respawns the dead,** then starts the arena the same way `map` does, or reuses its map if it's up. Either way every player is put on a platform and held there until the map is built.
+    - **Respawns the dead,** then starts the arena the same way `map` does, or reuses its map if it's up. Either way every player is put on a platform and held there until the map is built. Where the platforms hold a `TributeRoom` (the Forest), they wait in their room instead, and the opening scene plays once the map is built.
     - **Makes every player that arena's tribute** (`TributeService:Enter`), so its count starts full.
     - **Refuses** an unknown arena, an arena without a map, or a map that isn't ready.
   - `testmode on`, `off` or `toggle`.
@@ -1516,7 +1516,7 @@ Each arena's own map functionality (Jae, 2026-12-17: every arena has its own, so
   - **`EnvironmentLibrary/Arenas/<Arena>.Features`:** by name. Each has a `Kind`, the event it runs `On`, the `Path` to its instance under the map, and its kind's `Settings`.
   - **`World/FeatureService`** (server): runs them. Its `Kinds/<Kind>` modules are found by name, so a new behaviour (reusable, or one arena's own) is a new module with no change to the service.
   - **`System/FeatureHandler`** (client): starts each of its `Kinds/<Kind>` modules once, for kinds clients draw.
-- **Match start** (`FeatureService:Start(arena)`, called by `loadmatch`; the round system later): once the arena's map is fully built (when the tributes are let off their platforms), plus `Config.Delay` (0), every `On = "Start"` feature runs, then `Started` fires.
+- **Match start** (`FeatureService:Start(arena)`, called by `loadmatch`; the round system later): once the arena's map is fully built (when the tributes are let off their platforms, or out of the opening scene), plus `Config.Delay` (0), every `On = "Start"` feature runs, then `Started` fires.
   - A map reused from an earlier match is put back first by each kind.
   - `Fire(arena, event)` runs any other event's features (round phases, nightfall), for what comes next.
 - **`Gate`** (reusable): rises `Rise` studs over `Seconds`, eased, and fades out over the last `Fade` share of the rise.
@@ -1601,6 +1601,37 @@ A spherical shell of glowing hexagon cells round the arena (Jae, 2026-12-16). It
   - **`bordertest off`:** takes the shell and the test Dummy away.
   - **Measured:** the setup put the Dummy 11.7 studs from the caller; a 3 s shrink hit them three times (100 → 70) while knocking them in.
 - **Console:** `border` says where it is and how far inside you are; `border here <radius>` raises one round you; `border raise <radius>` resizes it in place; `border shrink <radius> [seconds]` closes it; `border off` takes it down. `debug on` prints each ricochet's turn.
+
+### Arena opening
+
+Each tribute stands in a `TributeRoom` below the arena. The glass closes round them and a piston lifts their platform up into it, all in first person.
+
+- **Who does what:**
+  - **`GlobalFunctions/World/Opening`:** the scene's config (part paths, times, ease) and its motion, worked out the same way by the server and every client.
+  - **`World/OpeningService`** (server): gives each player a room, holds them, runs the rooms together and lets everyone go.
+  - **`System/OpeningHandler`** (client): draws the rooms, stands every tribute on their platform and holds your camera in first person.
+- **A room** is any model named `TributeRoom` in Workspace. It needs:
+  - `RoomBody.GlassOpen` and `RoomBody.GlassClose`: the glass swings round the tube from one to the other.
+  - `Platform.Platform` and `Platform.PlatformEndPosition`: where the platform starts and stops.
+  - `RoomBody.Piston`: grows along its X axis by exactly the platform's rise.
+  - `PlacementExample` (optional): a rig marking where the tribute stands and faces. It's removed in play. Without it, they stand in the middle facing the closed glass.
+- **Order:** `Wait` 3 s, `Close` 1.8 s, `Seal` 1.2 s, `Rise` 14 s, `Arrive` 1 s, then released. `Wait` and `Arrive` are in `OpeningService/Config`, the rest in `Opening/Config`.
+- **Held** (`StatusLibrary.InOpening`): no walking, jumping, dodging, combat or placing, and nothing can hit them. Looking round is free; the view starts on the glass.
+- **First person** is `CameraHandler:HoldFirstPerson(key, held)`, which any scene can use. Letting go pulls the camera back out to where it was.
+- **In a match** (`loadmatch`, `TestService/Match`): each player gets the room of the platform the lineup gave them.
+  - They're gathered as soon as the platforms stand, and wait there while the rest of the map builds. The scene begins once it's built.
+  - Every room rises together, empty ones too.
+  - Match-start features run when the scene ends, or is stopped. An arena without rooms (the City) starts as before.
+- **A built map's platforms start up,** so the arena is whole when no scene plays (`map forest`).
+- **Forest rooms** (place-only): each of the 12 `Main.Platforms.Platform` models holds `SpawnPosition` and a `TributeRoom`. Keep the models' order and pivots; the first one lines the map up. The old rooms are in `ServerStorage.Archive`.
+- **No water in the scene** (`Water.Dry`, Jae): the Forest's tubes rise through its lake, so under `Water/Config.DryStatuses` there's no swim, splash, crest, spray or underwater view.
+- **Nothing in the tubes** (Jae):
+  - **Sand:** the Forest's seabed slab has a hole cut at each tube (radius 4.8, inside the tube's wall). The uncut slab is in `ServerStorage.Archive`.
+  - **Lake:** the drawn surface is hidden from a rider (`WaterHandler:HideSurface(key, hidden)`) until their eyes reach the rim, `Opening/Config.Rim` studs from the top. By then the platform covers it.
+- **Facing the Cornucopia** (Jae): each Forest room is turned so its closed glass is in line with it, so the body and the starting view face it. Looking round is free, but from `Face` (26) studs below the top the view turns back, and it's there by the rim.
+- **For the round system:** `OpeningService:Gather(players, { Root = map, At = platforms })` seats them and `Begin()` runs it; `Play` does both. Without `At`, players fill the rooms in `Order` attribute order (else by X, then Z). `Risen(players)` fires at the top, `Finished(players)` on release, and `Stopped` if it's cut short.
+- **Testing it:** `opening` plays it for you, `opening all` for everyone (one per room), `opening 5` with a 5 s rise. It uses the built arena's rooms first, else the one in Workspace. `opening stop` ends it: in an arena you're left on your raised platform, in the Workspace room you go back to where you were.
+- **Measured** (one client, 6 s rise, walk input held on): the feet stayed within 0.005 studs of the platform and the piston within 0.006 on every drawn frame, with no sideways drift. In the Forest (`loadmatch forest`, 14 s rise): no drift over the whole ride, all 12 platforms ended exactly at the top, and 348 frames with the camera inside the lake drew no water effect.
 
 ### Water and swimming
 
@@ -2297,7 +2328,7 @@ shaped tables.
 `Server/Services/Player/ClothingService` dresses players in 3D layered clothing: meshes welded over each R6 limb.
 
 - **A set is a Model in `ServerStorage.Clothing`.**
-  - It's worn by its name (`Set1F`, `Set1M`, `Set2F`, `Set2M`), or by its number in natural order.
+  - It's worn by its name (`Set1F`, `Set1M`, `Set2F`, `Set2M`, `Invigilator`, `Peacekeeper`), or by its number in natural order. Numbers shift when a set is added (`Invigilator` is now 1, `Set1F` is 3); names, which is what gets saved, don't.
   - It holds one Model per limb, named after its slot: `Torso`, `Head`, `LeftArm`, `RightArm`, `LeftLeg` or `RightLeg`, or the limb itself (`Left Arm`).
   - Each limb model has a `Centre` part, standing exactly where that limb goes and sized like it (1×2×1, 2×2×1 for the torso), plus its pieces.
   - Several pieces may share a limb. `Set1F` wears a shirt and a belt, both on `Torso`.
@@ -2320,6 +2351,9 @@ shaped tables.
   - The original value is kept in a `ClothingTransparency` attribute on that limb and restored when the set comes off or changes.
   - Set a `ShowLimb = true` attribute on a piece (say, a belt over a bare torso) to leave its limb visible.
   - Only the limb's transparency changes, so hitboxes and arrows still hit the body.
+- **Helmets hide hair.** Set a `HideHair = true` attribute on a piece (`Peacekeeper`'s `Helmet` has it).
+  - The wearer's hair goes transparent while the set is on, including hair that loads late, and comes back when it's off or changed.
+  - Leave it off headgear that hair should show around (goggles, a headband).
 - **Players' own avatars are stripped** (`Avatar`, `Config.StripAvatar`).
   - Every Accessory, Hat, Shirt, Pants and ShirtGraphic is removed on spawn, with or without a set. `Config.StripClasses` holds the list.
   - Hair stays: any accessory typed `Hair` (`Config.KeepTypes`), or older hair typed `Unknown` whose Handle has a `HairAttachment` (`Config.KeepAttachments`).
@@ -2331,7 +2365,7 @@ shaped tables.
   - It's re-applied on every respawn and after a morph turns back. Morph bodies are never dressed.
   - A saved set that's later removed from the folder warns and wears nothing.
 - **Console:** `outfit <number|name|off> [player]` (aliases `clothing`, `wear`, `dress`).
-  - Examples: `outfit 3`, `outfit set1m Sizzorsx`, `outfit off`.
+  - Examples: `outfit peacekeeper`, `outfit 3`, `outfit set1m Sizzorsx`, `outfit off`.
 
 ---
 
@@ -3117,7 +3151,7 @@ arm <weapon>               mob [name] [count]
 ai [section|verb] [all]    morph <mob|off> [target]
 unmorph [target]           outfit <set|off> [target]
 pickup <kind> <item> [tier]      tributes [cannon]
-loadmatch [arena]
+loadmatch [arena]          opening [all] [seconds] | opening stop
 ```
 
 `spawn Dummy Sword 2` drops two sword dummies; `arm` re-equips every NPC in `World.Live` (Melee

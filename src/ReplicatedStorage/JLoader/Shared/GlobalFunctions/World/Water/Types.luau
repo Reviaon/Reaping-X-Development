@@ -2,6 +2,7 @@ export type Axis = "X" | "Y" | "Z"
 
 export type Config = {
 	Tag: string,
+	DryStatuses: { [string]: boolean },
 	Tilt: number,
 }
 

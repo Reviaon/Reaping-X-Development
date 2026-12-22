@@ -145,7 +145,7 @@ local function tick()
 
 	local at = surface(character, root)
 
-	if at and walking(humanoid) then
+	if at and walking(humanoid) and not Jloader.GlobalFunctions.Water.Dry(character) then
 		local current = wear(root)
 		if not current then return end
 
@@ -160,7 +160,7 @@ local function crest(character: Instance, leg: BasePart)
 	local settings = Config.Wade
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local root = humanoid and humanoid.RootPart
-	if not root then return end
+	if not root or Jloader.GlobalFunctions.Water.Dry(character) then return end
 
 	local travel = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
 	if travel.Magnitude < settings.CrestSpeed then return end

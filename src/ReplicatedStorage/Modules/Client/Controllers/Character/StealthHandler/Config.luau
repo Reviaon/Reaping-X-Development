@@ -6,7 +6,7 @@ return {
 	Clothing = { --@ How a covered limb is recognised, matching `ClothingService`
 		Container = "Clothing", --@ Model inside the character holding the worn pieces, each welded to its limb (the weld's Part0)
 		ShowLimb = "ShowLimb", --@ A piece carrying this leaves its limb visible, so it doesn't count as covering it
-		Limbs = { "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }, --@ Body parts that can be hidden under clothing; the head never is
+		Limbs = { "Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }, --@ Body parts that can be hidden under clothing; the head only under headgear (a helmet)
 	},
 	Others = 1, --@ How see-through a hidden player is to everyone else; 1 is gone. The grass they move still sways, parts and rustles, since that reads their movement, not their body
 	Fade = 0.2, --@ Seconds a body or the icon takes to fade in or out

@@ -1,5 +1,7 @@
 local Players = game:GetService("Players")
 
+local Jloader = require("@game/ReplicatedStorage/JLoader")
+
 local Config = require("./Config")
 local Types = require("./Types")
 
@@ -22,7 +24,7 @@ end
 
 local function place(player: Player, character: Model)
 	local mine, from = starts, lineup
-	if not from then return end
+	if not from or Jloader.GetService("OpeningService"):Expects(player) then return end
 
 	local root = character:WaitForChild("HumanoidRootPart", 5)
 	if not root or not root:IsA("BasePart") then return end
@@ -64,7 +66,6 @@ function Hold.Start(next: Types.Lineup)
 	lineup = next
 	holding = true
 	starts += 1
-	next:Fill(Players:GetPlayers())
 
 	for _, player in Players:GetPlayers() do
 		follow(player)

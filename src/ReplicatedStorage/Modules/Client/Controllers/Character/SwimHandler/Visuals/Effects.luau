@@ -104,7 +104,7 @@ return function(SwimHandler)
 	function SwimHandler:_touch()
 		local settings = self.Settings
 		local character, root = self.Character, self.Root
-		if not character or not root then return end
+		if not character or not root or Jloader.GlobalFunctions.Water.Dry(character) then return end
 
 		local falling = -root.AssemblyLinearVelocity.Y
 		if falling < settings.SplashSpeed or self:_splashedLately() then return end

@@ -3,7 +3,7 @@ local Chrono = require("@game/ReplicatedStorage/Libraries/Chrono")
 local ChronoConfig = {
 	NpcType = "NPC",
 	PrimaryPart = "HumanoidRootPart",
-	PauseStatuses = { "IsRagdolled", "InPairScene", "BoneRagdolled" },
+	PauseStatuses = { "IsRagdolled", "InPairScene", "BoneRagdolled", "InOpening" },
 	LiveFolder = "World/Live",
 }
 
