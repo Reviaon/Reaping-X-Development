@@ -2,6 +2,8 @@ local Players = game:GetService("Players")
 
 local Jloader = require("@game/ReplicatedStorage/JLoader")
 
+local Fire = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Fire")
+
 local Config = require("../Config")
 local Weapon = require("../Weapon")
 local Aim = require("../Aiming/Aim")
@@ -97,6 +99,7 @@ function Shot.Fire(controller, state, projectile)
 
 	shot.Id = controller.ProjectileService.ShotId(Players.LocalPlayer, id)
 	state.lastShot = shot
+	controller.ProjectileService.Kindle(shot, Fire.IsLit(controller.Character))
 
 	if relay then
 		relay.ReportShot:Fire(weaponId, shot.Origin, shot.Direction, shot.FiredAt, id)
@@ -117,7 +120,7 @@ function Shot.Fire(controller, state, projectile)
 	})
 end
 
-function Shot.Observe(controller, shooter, weaponId, origin, direction, firedAt, id, tier)
+function Shot.Observe(controller, shooter, weaponId, origin, direction, firedAt, id, tier, litAt)
 	if shooter == controller.Character then return end
 	if typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3" or typeof(firedAt) ~= "number" then return end
 
@@ -132,6 +135,7 @@ function Shot.Observe(controller, shooter, weaponId, origin, direction, firedAt,
 
 	shot.FiredAt = firedAt
 	shot.Id = if typeof(id) == "string" then id else nil
+	shot.LitAt = if typeof(litAt) == "number" then litAt else nil
 
 	controller.ProjectileService.Fire(shot, {
 		elapsed = math.clamp(workspace:GetServerTimeNow() - firedAt, 0, Config.MaxCatchUp),

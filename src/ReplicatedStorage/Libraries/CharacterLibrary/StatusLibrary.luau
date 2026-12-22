@@ -149,6 +149,10 @@ return{
 			Priority = 9;
 		};
 
+		IsBurning = { --@ On fire: held by FireService while it hurts them; drawn by FireHandler. It slows nobody
+			Priority = 0;
+		};
+
 		IsChoking = { --@ Holding a chokehold (PushLibrary.Grab); hittable, see HitExposed
 			Priority = 9;
 		};

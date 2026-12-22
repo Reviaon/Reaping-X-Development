@@ -44,6 +44,7 @@ local function turned(shot, strike: Types.Strike, at: number, velocity: Vector3,
 	leg.Speed = leaving.Magnitude
 	leg.MaxRange = leg.Speed * settings.Life
 	leg.FiredAt = shot.FiredAt + at
+	leg.LitAt = if shot.LitAt and shot.LitAt <= at then 0 else nil
 	leg.Glances = (shot.Glances or 0) + 1
 	leg.Seed = seed + 1
 

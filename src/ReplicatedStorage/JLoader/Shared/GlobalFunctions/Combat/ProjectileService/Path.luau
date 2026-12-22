@@ -1,7 +1,7 @@
 --[[@
 	**Path**: where a shot is at any moment, worked out rather than simulated, so the server and every client agree with nothing sent
 	- **Drag** (`shot.Drag`, a share of its speed lost a second) slows it as it goes, so far shots fall steeper; without it, it flies a plain arc
-	- **`Reach`** is how long it takes to cover a distance; **`Sag`** is how far it has fallen by then. Together they lead a target
+	- **`Reach`** is how long it takes to cover a distance; **`Sag`** is how far it has fallen by then. **`Lead`** puts them together: the way to send it to meet a moving point
 ]]
 local Path = {}
 
@@ -35,6 +35,17 @@ end
 function Path.Sag(shot, t: number): Vector3
 	local _, fallen = eased(shot.Drag, t)
 	return shot.Gravity * fallen
+end
+
+function Path.Lead(shot, position: Vector3, velocity: Vector3): Vector3
+	local point = position
+
+	for _ = 1, 3 do
+		local flight = Path.Reach(shot, (point - shot.Origin).Magnitude)
+		point = position + velocity * flight - Path.Sag(shot, flight)
+	end
+
+	return (point - shot.Origin).Unit
 end
 
 return Path

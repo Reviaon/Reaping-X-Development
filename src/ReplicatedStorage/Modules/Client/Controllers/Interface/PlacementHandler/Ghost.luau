@@ -1,3 +1,5 @@
+local Fire = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Fire")
+
 local Config = require("./Config")
 
 local Ghost = {}
@@ -38,7 +40,7 @@ local function folder(): Instance
 end
 
 function Ghost.Make(template: Model): Model
-	local ghost = template:Clone()
+	local ghost = Fire.Strip(template:Clone())
 	ghost.Name = Config.Ghost.Name
 
 	local doomed: { Instance } = {}

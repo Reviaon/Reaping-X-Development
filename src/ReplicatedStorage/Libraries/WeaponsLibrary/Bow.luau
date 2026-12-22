@@ -31,6 +31,7 @@ return {
 
 		release_at = 0,
 		model = "Arrow",
+		flammable = true, --@ Its arrow can be lit at a fire (`World/Fire`), and then sets whoever it hits alight
 		quiver = "Quiver", --@ `Storage.Models.Quivers` model worn while this weapon is owned; its arrow slots are the ammo. Left out, arrows never run out
 		
 		speed = 250,

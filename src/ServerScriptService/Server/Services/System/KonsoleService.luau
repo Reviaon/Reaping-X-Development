@@ -62,6 +62,23 @@ KonsoleService.Settings = {
 		Pulses = 5, --@ How many `bordertest pulse` plays
 	},
 
+	--@ `archer`: a bow Dummy ahead of the caller, facing them.
+	ArcherTest = {
+		Target = "Dummy",
+		Ahead = 60, --@ Studs away it stands, or as far as there is a clear line
+		Least = 15, --@ Nearest worth standing at
+		Margin = 4, --@ Studs short of whatever cuts the line it stands
+		Apart = 6, --@ Studs between several
+		Stagger = 0.9, --@ Seconds between their first draws, so their arrows don't all pass at once
+		Most = 5,
+	},
+
+	--@ `fire`: a burning campfire ahead of the caller.
+	FireTest = {
+		Placeable = "Campfire",
+		Ahead = 6, --@ Studs away it is put down
+	},
+
 	--@ `glass`: breaks the nearest unbroken pane in front of the caller.
 	GlassTest = {
 		Reach = 80, --@ Studs looked for a pane
@@ -1027,6 +1044,130 @@ function Implementations.carrierServer(context)
 		else context.err("covered", "the body isn't under open sky; stand somewhere clear")
 end
 
+function Implementations.archerServer(context)
+	local ArcherService = Jloader.GetService("ArcherService")
+	local settings = KonsoleService.Settings.ArcherTest
+	local tokens = argumentsOf(context)
+	local word = string.lower(tokens[1] or "")
+	local character = context.entity and context.entity.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+
+	if word == "off" then
+		ArcherService:Dismiss()
+		return context.reply("every archer is gone")
+	end
+
+	local mode = if word == "hit" then "Hit" elseif word == "fire" then "Fire" else "Miss"
+	local count = math.clamp(math.floor(tonumber(tokens[1]) or tonumber(tokens[2]) or 1), 1, settings.Most)
+
+	if word ~= "" and word ~= "hit" and word ~= "miss" and word ~= "fire" and not tonumber(word) then
+		return context.err("bad-argument", ("'%s' is not miss, hit, fire, off or a count"):format(word))
+	end
+
+	local living = livingFolder()
+	local template = NPCs:FindFirstChild(settings.Target)
+
+	if not root or not root:IsA("BasePart") then return context.err("no-character", "you need a character to shoot past") end
+	if not living or not template then return context.err("no-target", `no {settings.Target} to hand a bow to`) end
+
+	local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	look = if look.Magnitude > 1e-3 then look.Unit else Vector3.zAxis
+
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { living }
+	params.RespectCanCollide = true
+
+	local eye = root.Position + Vector3.yAxis * 1.5
+	local wall = workspace:Raycast(eye, look * (settings.Ahead + settings.Margin), params)
+	local distance = if wall then wall.Distance - settings.Margin else settings.Ahead
+
+	if distance < settings.Least then return context.err("no-room", "something is in the way; face somewhere open") end
+
+	local right = look:Cross(Vector3.yAxis)
+	local placed = 0
+
+	for index = 1, count do
+		local spot = root.Position + look * distance + right * ((index - 1) - (count - 1) / 2) * settings.Apart
+		local ground = workspace:Raycast(spot + Vector3.yAxis * 1.5, Vector3.yAxis * -200, params)
+		if not ground then continue end
+
+		local clone = template:Clone()
+
+		for _, part in clone:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.Anchored = false
+			end
+		end
+
+		local stand = ground.Position + Vector3.yAxis * 3
+		clone:PivotTo(CFrame.lookAt(stand, stand - look))
+		clone:SetAttribute(SPAWNED_ATTRIBUTE, true)
+		clone:SetAttribute(ArcherService.Config.Attribute, mode)
+		clone.Parent = living
+
+		task.delay((index - 1) * settings.Stagger, function()
+			ArcherService:Post(clone, mode)
+		end)
+
+		placed += 1
+	end
+
+	if placed == 0 then return context.err("no-ground", "there is no ground there to stand on") end
+
+	return context.reply(("%d archer%s %d studs ahead, shooting %s; 'archer off' clears them"):format(
+		placed, if placed == 1 then "" else "s", distance, if mode == "Hit" then "at you" elseif mode == "Fire" then "burning arrows at you" else "past your head (no damage)"))
+end
+
+function Implementations.fireServer(context)
+	local FireService = Jloader.GetService("FireService")
+	local settings = KonsoleService.Settings.FireTest
+	local word = string.lower(argumentsOf(context)[1] or "camp")
+	local player = context.entity
+	local character = player and player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+
+	if not root or not root:IsA("BasePart") then return context.err("no-character", "you need a character for that") end
+
+	if word == "me" then
+		local where = string.lower(argumentsOf(context)[2] or "right arm")
+		local lit = false
+
+		for _, piece in Jloader.GlobalFunctions.Fire.Parts.All(character) do
+			local name = string.lower(piece.Name)
+
+			if where == "all" or name == where or string.gsub(name, " ", "") == where then
+				lit = FireService:Ignite(character, piece.Name) or lit
+			end
+		end
+
+		return if lit then context.reply(("your %s is on fire; dive to beat it down, or get into water"):format(if where == "all" then "whole body" else where)) else context.err("refused", "you can't burn there right now")
+	elseif word == "arrow" then
+		return if FireService:Light(character, true) then context.reply("your arrow is lit") else context.err("no-arrow", "hold a bow with an arrow on the string")
+	elseif word == "off" then
+		FireService:Douse(character)
+		return context.reply("you are out")
+	elseif word ~= "camp" then
+		return context.err("bad-argument", ("'%s' is not camp, me, arrow or off"):format(word))
+	end
+
+	local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z).Unit
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { livingFolder() :: Instance }
+	params.RespectCanCollide = true
+
+	local ground = workspace:Raycast(root.Position + look * settings.Ahead + Vector3.yAxis * 1.5, Vector3.yAxis * -50, params)
+	if not ground then return context.err("no-ground", "there is no ground there for a campfire") end
+
+	local PlacementRules = Jloader.GlobalFunctions.PlacementRules
+	local template = PlacementRules.Template(settings.Placeable)
+	if not template then return context.err("no-model", `Storage.Models.Placeables has no {settings.Placeable}`) end
+
+	local pivot = PlacementRules.Pivot(CFrame.new(ground.Position), PlacementRules.Footprint(template))
+	Jloader.GetService("PlacementService"):Put(settings.Placeable, pivot)
+
+	return context.reply("a campfire is burning ahead of you; bring a bow to it and light the arrow")
+end
+
 function Implementations.glassTestServer(context)
 	local GlassService = Jloader.GetService("GlassService")
 	local settings = KonsoleService.Settings.GlassTest
@@ -1964,6 +2105,49 @@ function KonsoleService:Init()
 				type = "string",
 				required = false,
 				suggestions = { "aggro" },
+			},
+		},
+	})
+
+	Konsole.define({
+		name = "archer",
+		rank = settings.CommandRank,
+		aliases = { "bowdummy", "whiz" },
+		description = "Puts a bow Dummy ahead of you that keeps shooting past your head, near and far, without hurting you. 'hit' shoots at you, 'fire' shoots burning arrows at you, a number brings several, 'off' clears them.",
+		server = "archerServer",
+		args = {
+			{
+				name = "mode",
+				type = "string",
+				required = false,
+				suggestions = { "miss", "hit", "fire", "off" },
+			},
+			{
+				name = "count",
+				type = "string",
+				required = false,
+			},
+		},
+	})
+
+	Konsole.define({
+		name = "fire",
+		rank = settings.CommandRank,
+		aliases = { "burn", "campfire" },
+		description = "Puts a burning campfire ahead of you to light arrows at. 'me' sets your arm on fire, or the part named after it ('fire me head', 'fire me all'), 'arrow' lights the arrow on your string, 'off' puts you out.",
+		server = "fireServer",
+		args = {
+			{
+				name = "what",
+				type = "string",
+				required = false,
+				suggestions = { "camp", "me", "arrow", "off" },
+			},
+			{
+				name = "part",
+				type = "string",
+				required = false,
+				suggestions = { "head", "torso", "leftarm", "rightarm", "leftleg", "rightleg", "all" },
 			},
 		},
 	})

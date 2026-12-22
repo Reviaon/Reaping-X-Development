@@ -4,6 +4,7 @@
 	- **The border** (`Launch`) turns back thrown weapons only, once each: a new leg starts just inside the shell, at the same speed, aimed (leading and arcing) at the living character inside the shell nearest the thrower within `Range`; with nobody, it glances off the shell like a mirror. The leg is sent to every client as a shot with no shooter
 	- **The carrier** (`Glance`) bounces any shot off its hull and is told who shot it. Every client bounces its own copy the same way (`ProjectileService.Glance`), so nothing is sent
 	- **Hard ground** (`Skip`): one that grazes stone or metal skips along it (`ProjectileService.Skips`), again the same on every client
+	- **`Fly`** steps a shot the server owns against bodies and lands what it hits
 	- **`Cancel`** calls off the legs of a shot that turns out to have hit someone before it turned
 	- **Every leg is the server's:** the server steps it against bodies itself and lands hits through `RangedService:Strike`, credited to the thrower, who can't be hit by their own shot; the drop goes with the leg. A shot that already hit someone is left alone
 ]]
@@ -85,17 +86,8 @@ local function nearestThreat(thrower: Model?, range: number): Model?
 end
 
 local function aim(leg, target: Model, lead: number): Vector3
-	local origin = leg.Origin
 	local root = (target :: any).HumanoidRootPart :: BasePart
-	local point = root.Position
-	local flight = 0
-
-	for _ = 1, 3 do
-		flight = ProjectileService.Reach(leg, (point - origin).Magnitude)
-		point = root.Position + root.AssemblyLinearVelocity * flight * lead - ProjectileService.Sag(leg, flight)
-	end
-
-	return (point - origin).Unit
+	return ProjectileService.Lead(leg, root.Position, root.AssemblyLinearVelocity * lead)
 end
 
 local function reflect(velocity: Vector3, inward: Vector3): Vector3
@@ -217,6 +209,8 @@ local function glance(service, shot, drop, thrower: Model?, strike, at: number, 
 
 	pass(service, shot, ProjectileService.Glance(shot, strike, at), drop, thrower, settings)
 end
+
+Ricochet.Fly = fly
 
 local MEET = { Border = launch, Hull = glance, Skip = skip }
 

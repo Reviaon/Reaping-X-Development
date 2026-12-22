@@ -13,6 +13,7 @@ local RangedService = Jloader.CreateService({
 })
 
 local CombatConfig = require("@game/ReplicatedStorage/Modules/Client/Controllers/Character/CombatHandler/Config")
+local Fire = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Fire")
 local CorpseLibrary = require("@game/ReplicatedStorage/Libraries/CharacterLibrary/CorpseLibrary")
 local Spend = require("@self/Spend")
 local Pin = require("@self/Pin")
@@ -230,14 +231,36 @@ function RangedService:HandleShot(player: Player, weaponId, origin, direction, c
 	shot.Weapon = weaponId
 	shot.Id = if drop then GlobalFunctions.ProjectileService.ShotId(player, localId) else nil
 
+	GlobalFunctions.ProjectileService.Kindle(shot, Jloader.GetService("FireService"):Loosed(character))
+
 	shots[player][localId] = shot
 	lastShot[player] = now
 
-	self.Shot:FireExcept(player, character, weaponId, origin, shot.Direction, shot.FiredAt, shot.Id, shot.Tier)
+	self.Shot:FireExcept(player, character, weaponId, origin, shot.Direction, shot.FiredAt, shot.Id, shot.Tier, shot.LitAt)
 	self.Fired:Fire(character, origin, shot.Direction)
 	Jloader.GetService("GlassService"):Shot(shot)
 
 	Ricochet.Follow(self, shot, drop, character, settings.Ricochet)
+end
+
+function RangedService:Loose(archer: Model, origin: Vector3, direction: Vector3, harmless: boolean?)
+	local weaponId = archer:GetAttribute("EquippedWeapon")
+	local projectile = projectileOf(archer, weaponId)
+	if not projectile then return nil end
+
+	local shot = GlobalFunctions.ProjectileService.NewShot(origin, direction, projectile, archer)
+	shot.Weapon = weaponId
+	GlobalFunctions.ProjectileService.Kindle(shot, Fire.IsLit(archer))
+
+	self.Shot:FireAll(archer, weaponId, origin, shot.Direction, shot.FiredAt, nil, shot.Tier, shot.LitAt)
+	Jloader.GetService("GlassService"):Shot(shot)
+
+	if not harmless then
+		Ricochet.Follow(self, shot, nil, archer, self.Settings.Ricochet)
+		Ricochet.Fly(self, shot, archer, self.Settings.Ricochet)
+	end
+
+	return shot
 end
 
 local function limbOf(victim: Model, limbName, hitPosition: Vector3): BasePart?
@@ -411,6 +434,10 @@ function RangedService:Strike(shot, character: Model, victim: Model, hitPosition
 	if not accepted then return false end
 
 	Ricochet.Cancel(shot)
+
+	if GlobalFunctions.ProjectileService.Burning(shot, flightTime) then
+		Jloader.GetService("FireService"):Ignite(victim, if limb then limb.Name else hitPosition)
+	end
 
 	if shot.Id then
 		getLandingService():Lodge(shot, victim)

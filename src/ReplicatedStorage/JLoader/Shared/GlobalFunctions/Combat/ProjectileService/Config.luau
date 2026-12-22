@@ -19,7 +19,7 @@ return {
 	},
 
 	PoolSize = 12,
-	Tip = "Tip", --@ Attachment on a projectile at its point, X axis forward; without one, the middle of its +X face
+	Tip = "Tip", --@ Attachment on a projectile at its point, X axis forward, brought back to its edge if it was scaled down since; without one, the middle of its +X face
 	TipRotation = CFrame.Angles(0, math.rad(90), 0),
 
 	PassThrough = { HumanoidRootPart = true },
@@ -91,6 +91,13 @@ return {
 		Lift = 0.9, --@ How far debris leans off the surface, against back along the shot's own bounce
 	},
 
+	Burn = { --@ A lit arrow (`World/Fire`)
+		Back = 0.14, --@ Studs behind the point the flame sits, on the head and not past it
+		Step = 1 / 30, --@ Seconds of flight per check for a fire it passes through
+		Settle = 4, --@ Seconds one stuck in the world keeps burning
+		Lodge = 0.6, --@ Seconds one stuck in a body does, by when that part of them has caught
+		Sound = "Environment.Fire.Out", --@ SoundLibrary path as one goes into water; silent until the sound exists
+	},
 	Whiz = { --@ A shot passing the player's head (`ProjectileLibrary` looks give the sound, reach and pitch)
 		Every = 0.05, --@ Fewest seconds between two
 		Far = 0.35, --@ Share of its loudness one at the edge of its reach keeps

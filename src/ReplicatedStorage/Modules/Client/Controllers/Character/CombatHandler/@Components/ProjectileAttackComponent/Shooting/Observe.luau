@@ -1,6 +1,7 @@
 local Config = require("../Config")
 local Weapon = require("../Weapon")
 local Aim = require("../Aiming/Aim")
+local Ember = require("../Arrow/Ember")
 local Nock = require("../Arrow/Nock")
 local Quiver = require("../Arrow/Quiver")
 local Sounds = require("./Sounds")
@@ -59,6 +60,7 @@ function Observe.Step(controller, dt: number)
 
 			if view then
 				Quiver.Return(view)
+				Ember.Drop(view)
 			end
 
 			if view and view.armSettings and (view.armPitch or 0) ~= 0 then

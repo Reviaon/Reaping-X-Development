@@ -4,11 +4,13 @@ local RunService = game:GetService("RunService")
 local Border = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Border")
 local Carrier = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Carrier")
 local Glass = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Glass")
+local Kindle = require("@self/Kindle")
 local DebugService = require("../Debug/DebugService")
 local Config = require("@self/Config")
 local Glance = require("@self/Glance")
 local Path = require("@self/Path")
 local Ray = require("@self/Ray")
+local Burn = require("@self/Visual/Burn")
 local Impact = require("@self/Visual/Impact")
 local Motion = require("@self/Visual/Motion")
 local Pool = require("@self/Visual/Pool")
@@ -86,15 +88,19 @@ function ProjectileService.NewShot(origin: Vector3, direction: Vector3, projecti
 		Impale = if typeof(projectile.impale) == "table" then projectile.impale.depth else nil,
 		Look = projectile.look or projectile.thrown or projectile.model,
 		Drag = pick(tier, projectile, "drag", Config.Defaults.Drag),
+		Flammable = projectile.flammable == true,
 		Shooter = shooter,
 		FiredAt = workspace:GetServerTimeNow(),
 	}
 end
 
+ProjectileService.Kindle = Kindle.Set
+ProjectileService.Burning = Kindle.Burning
 ProjectileService.PathAt = Path.At
 ProjectileService.VelocityAt = Path.VelocityAt
 ProjectileService.Reach = Path.Reach
 ProjectileService.Sag = Path.Sag
+ProjectileService.Lead = Path.Lead
 
 function ProjectileService.Lifetime(shot): number
 	return shot.MaxRange / shot.Speed
@@ -205,11 +211,19 @@ end
 
 local function tipOf(part: BasePart): CFrame
 	local tip = part:FindFirstChild(Config.Tip)
-	return if tip and tip:IsA("Attachment") then tip.CFrame else CFrame.new(part.Size.X / 2, 0, 0)
+	if not tip or not tip:IsA("Attachment") then return CFrame.new(part.Size.X / 2, 0, 0) end
+
+	local half = part.Size / 2
+
+	return tip.CFrame.Rotation + tip.CFrame.Position:Max(-half):Min(half)
 end
 
 function ProjectileService.Tip(part: BasePart): CFrame
 	return part.CFrame * tipOf(part)
+end
+
+function ProjectileService.Head(part: BasePart): CFrame
+	return Burn.Seat(tipOf(part))
 end
 
 function ProjectileService.Place(part: BasePart, position: Vector3, direction: Vector3): CFrame
@@ -268,6 +282,7 @@ function ProjectileService.Fire(shot, callbacks)
 	local started = os.clock() - (if typeof(callbacks.elapsed) == "number" then math.max(callbacks.elapsed, 0) else 0)
 	local watch = Whiz.Watch(shot, look)
 	local motion: Types.Motion? = nil
+	local flame: Burn.Flame? = nil
 	local last = 0
 	local connection: RBXScriptConnection
 
@@ -283,6 +298,10 @@ function ProjectileService.Fire(shot, callbacks)
 	local function place(t: number)
 		if part and motion then
 			part.CFrame = Motion.Frame(motion, t, orient(ProjectileService.PathAt(shot, t), ProjectileService.VelocityAt(shot, t)))
+
+			if not flame and Kindle.Burning(shot, t) then
+				flame = Burn.Begin(part, tipOf(part), shot.LitAt > 0)
+			end
 		end
 	end
 
@@ -291,6 +310,13 @@ function ProjectileService.Fire(shot, callbacks)
 
 		if part then
 			Trail.End(part)
+		end
+	end
+
+	local function doused()
+		if flame then
+			Burn.End(flame)
+			flame = nil
 		end
 	end
 
@@ -309,6 +335,16 @@ function ProjectileService.Fire(shot, callbacks)
 
 		local velocity = ProjectileService.VelocityAt(shot, at)
 		local owner = Ray.Owner(result.Instance)
+
+		if flame and owner then
+			Burn.Lodge(flame)
+			flame = nil
+		elseif flame then
+			Burn.Settle(flame, result.Position)
+			flame = nil
+		end
+
+		doused()
 
 		if not owner then
 			Impact.Strike(look, result, velocity)
@@ -354,6 +390,7 @@ function ProjectileService.Fire(shot, callbacks)
 			stop()
 			debugSegment(ProjectileService.PathAt(shot, last), crossing.Position, Config.Debug.HitColor)
 			Border.Pulse(crossing.Position, "Projectile")
+			doused()
 
 			if part then
 				Pool.GiveBack(pool, part)
@@ -375,6 +412,12 @@ function ProjectileService.Fire(shot, callbacks)
 			local velocity = ProjectileService.VelocityAt(shot, entered)
 
 			Sink.Splash(entry.Position, velocity)
+
+			if flame then
+				Burn.Hiss(entry.Position)
+			end
+
+			doused()
 
 			if part then
 				Sink.Run(pool, part, entry.Position, velocity, params, shot.Id, ProjectileService.Place)
@@ -418,6 +461,7 @@ function ProjectileService.Fire(shot, callbacks)
 
 		if now >= lifetime then
 			stop()
+			doused()
 
 			if part then
 				Pool.GiveBack(pool, part)

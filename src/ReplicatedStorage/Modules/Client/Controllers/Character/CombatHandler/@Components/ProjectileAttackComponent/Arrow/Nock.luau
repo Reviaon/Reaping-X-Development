@@ -1,4 +1,5 @@
 local Config = require("../Config")
+local Ember = require("./Ember")
 
 local Nock = {}
 
@@ -107,6 +108,7 @@ function Nock.Update(Character: Model, state, projectile)
 
 	state.shown = visible
 	arrow.LocalTransparencyModifier = if visible then 0 else 1
+	Ember.Update(Character, state, arrow)
 
 	local animated = motor ~= nil and host == piece
 
@@ -147,6 +149,8 @@ function Nock.Reset(state)
 	if state.motor and state.motor.Parent then
 		state.motor.Enabled = true
 	end
+
+	Ember.Drop(state)
 
 	state.piece = nil
 	state.weld = nil

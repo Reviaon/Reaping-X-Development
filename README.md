@@ -752,8 +752,49 @@ The Spear, Trident and Dagger can be thrown. A thrown weapon leaves its owner's 
   - The two takes are not equally loud (about 17 times apart), so `Config.Whiz.Takes` evens them out. A new take goes in the same folder; give it a line there if it is much quieter.
   - A close pass also nudges the camera (`ShakeLibrary` `ShotPass`).
   - Your own shots never whiz at you, nor does one that hits something before it reaches you.
+- **Hearing it alone** (`archer`, `Services/Combat/Ranged/ArcherService`): a bow Dummy 60 studs ahead of you that shoots every 3.1 s.
+  - **Plain `archer`** sends real arrows past your head without hurting you. The passes take turns: each side, overhead, near (3 studs) and far (11).
+  - **`archer hit`** shoots at you, with damage. **`archer 3`** brings three. **`archer off`** clears them (`clearnpcs` too).
+  - It follows you, leads your movement, and holds at full draw while something solid is in the way.
+  - Passes and modes are data in `ArcherService/Config`. Any NPC can be made an archer with `ArcherService:Post(model, mode)`.
+  - **`RangedService:Loose(archer, origin, direction, harmless?)`** is how anything on the server shoots a held weapon; clients see it as a player's shot.
+  - Measured: 10 of 10 shots whizzed, both takes, pitch 0.89–1.19.
 - **A new projectile:** a module in `ProjectileLibrary/Looks` with the weapon's or model's name (or `look = "<Name>"` in its settings). Anything left out comes from `Default`.
 - **A new surface:** a module in `ProjectileLibrary/Surfaces`: the `Materials`, `Variants` or part `Names` it covers, its `Sound`, `Depth`, `Quiver`, `Skip`, `Chips` and `Puffs`. Anything unlisted counts as `Stone`.
+
+### Fire
+
+Arrows can be lit at a fire, and set alight whoever they hit. One status, `IsBurning`, says somebody is on fire.
+
+- **What counts as a fire** (`World/Fire`): any Part or Attachment tagged `Fire`. The placed campfire's flame and the City's 11 `Fiyah` barrels carry it. Tag a torch's wick and it works too, with no code.
+  - A campfire that is still being carried, lying as a pickup or shown as a ghost has its fire taken off (`Fire.Strip`).
+- **Lighting an arrow:** three ways, all with a `flammable` weapon (the Bow):
+  - **The prompt:** within 8 studs of a fire with an unlit arrow on the string, hold E (0.35 s).
+  - **Dipping it:** while drawing or at full draw, hold the tip in the flame for 0.2 s (`Arrow/Ember`). Just standing by a fire doesn't light it.
+  - **Shooting through a fire:** the arrow catches on the way past (`ProjectileService/Kindle`).
+- **A lit arrow** burns on the string for 20 s, and its flame sinks over the last 5. Loosing it, putting the bow away or water ends it. It breaks grass stealth.
+- **On fire** (`Services/Combat/FireService`): the part that was hit burns, not the whole body.
+  - **By part** (`World/Fire/Parts`): a player or NPC burns by limb, a mob by the bone nearest the hit.
+  - **It spreads once,** after 2 s, to the part beside it: a limb to the torso, the torso up to the head or an arm. Both go out together, so one arrow never burns more than two parts.
+  - **Damage:** 1.25 every 0.5 s, and 0.5 more for each other part burning. One arrow left alone comes to 15.5 over 5 s (Config).
+  - The same part hit again starts over; a different part burns as well.
+  - **Putting it out:** waist-deep water at once, or diving: each dive beats 1.75 s off every part, so three clear a fresh one.
+  - It breaks grass stealth. A death while burning goes to whoever hit them last (`KillService`).
+  - `FireService:Ignite(victim, at?, seconds?)` sets anyone alight from any server code. `at` is a part's name or a point.
+- **Standing in a fire** (`FireService/Contact`): whatever is in the flames for 0.3 s catches, usually the feet first. Players, NPCs and mobs all burn.
+  - Beside it is safe. Hit immunity skips the check, so a roll is meant to pass through unburnt.
+  - Optional `FireTouch` on the tagged instance sets how far out it burns; 0 never burns anyone.
+- **How it looks** (`Effects/Flames`, `Libraries/FireLibrary`): the same flames as Jae's campfire, cut to the part that burns.
+  - **The flame is the timer:** it grows as a part catches and sinks as its time runs out, so a dive shows. Put out, the part smokes for 2.5 s.
+  - **Cost:** 4 emitters a part and one light a body. About 36 particles a second for an arm and 245 for a whole body, against about 410 for the `OnFire` rig.
+  - Flames are built once from settings, pooled, and follow the limb or bone. Nothing is copied onto the character. At most 30 parts burn at once on screen, within 260 studs.
+  - A new kind of fire is a new module in `FireLibrary`.
+- **The arrow's flame** stands on the head and is locked to it, so a moving bow can't leave it behind.
+  - **In flight:** a short hot streak, embers, and thin smoke that hangs 0.9 s along the path back to the archer.
+  - Stuck in the world it burns 4 s, then smokes; in water it goes out.
+  - An arrow's `Tip` past the end of its part is brought back to the end. The bows' arrows were scaled down to 3.8 studs and their `Tip` was left 0.43 past the point.
+- **Sounds** (`SoundLibrary/Environment/Fire`): `Ignite`, `Light`, `Burn`, `Hearth` and `Out`, all from Roblox's Pro Sound Effects library. The nearest 3 fires within 60 studs crackle.
+- **Trying it** (`fire`): a burning campfire ahead of you. `fire arrow` lights your arrow, `fire me` sets your arm alight, `fire me head` or `fire me all` picks the part, `fire off` puts you out, and `archer fire` shoots burning arrows at you.
 
 ### Where shots land
 
@@ -974,7 +1015,7 @@ return {
 } :: Types.Entry
 ```
 
-- **Not built yet:** placing VFX and sounds (Jae will add them, likely on touchdown in `Landing`), bandages, water bottles and other support items, picking a placed thing back up, clearing `World.Placed` between matches, and what campfires and tents do once down.
+- **Not built yet:** placing VFX and sounds (Jae will add them, likely on touchdown in `Landing`), bandages, water bottles and other support items, picking a placed thing back up, clearing `World.Placed` between matches, and what tents do once down. A placed campfire burns, and lights arrows (see "Fire").
 
 ---
 
@@ -3295,6 +3336,8 @@ unmorph [target]           outfit <set|off> [target]
 pickup <kind> <item> [tier]      tributes [cannon]
 loadmatch [arena]          opening [all] [seconds] | opening stop
 carrier [aggro]            slain [name]
+archer [miss|hit|fire|off] [count]
+fire [camp|me|arrow|off]
 ```
 
 `spawn Dummy Sword 2` drops two sword dummies; `arm` re-equips every NPC in `World.Live` (Melee

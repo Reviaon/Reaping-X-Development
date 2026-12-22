@@ -7,6 +7,9 @@ return {
 	RigPart = "RigPart", --@ Attribute the server puts on a held weapon's parts
 	NockWeld = "@NockWeld",
 	Grip = "Grip", --@ Attachment on an arrow whose frame the nock points and clips place; without one, the arrow's own centre
+	Dip = 0.2, --@ Seconds a nocked arrow's tip is held in a fire before it catches
+	Gutter = { Time = 5, Least = 0.35 }, --@ Seconds from the end a lit arrow's flame starts to sink, and how low it gets
+	LitSound = "Environment.Fire.Light", --@ SoundLibrary path as an arrow on the string catches
 	NockSettle = 1, --@ Seconds idle before the server's word on whether an arrow is on the string replaces this client's
 	QuiverCommit = 1, --@ Most seconds a reloaded arrow stays out of the quiver while the server confirms it
 	MuzzleSkin = 0.1, --@ Studs short of whatever the arrow's tip is already through that the shot starts

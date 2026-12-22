@@ -16,6 +16,7 @@ local Weapon = require("@self/Weapon")
 local Cycle = require("@self/Shooting/Cycle")
 local Aim = require("@self/Aiming/Aim")
 local Hand = require("@self/Arrow/Hand")
+local Ember = require("@self/Arrow/Ember")
 local Nock = require("@self/Arrow/Nock")
 local Quiver = require("@self/Arrow/Quiver")
 local Shot = require("@self/Shooting/Shot")
@@ -77,7 +78,9 @@ local function step(controller, dt: number)
 	if projectile and controller.Character then
 		Nock.Update(controller.Character, state, projectile)
 		Quiver.Update(controller.Character, state)
+		Ember.Dip(controller.Character, state, projectile, dt)
 	else
+		Ember.Drop(state)
 		Quiver.Return(state)
 	end
 

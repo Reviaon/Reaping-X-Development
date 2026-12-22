@@ -84,6 +84,7 @@ export type Config = {
 	Tumble: { Turns: number, Time: number },
 	Chips: { Most: number, Fall: number, Drag: number, Reach: number, Shrink: number },
 	Impact: { Full: number, Least: number, Range: number, Lift: number },
+	Burn: { Back: number, Step: number, Settle: number, Lodge: number, Sound: string },
 	Whiz: Whiz,
 	Dodge: { From: string, Until: string },
 	Debug: { Lifetime: number, Color: Color3, HitColor: Color3 },

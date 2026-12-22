@@ -1,8 +1,10 @@
 --[[@
 	**Placeable**: anything in `Libraries/PlaceableLibrary` (tents, campfires), lying as the model it puts down
 	- Taking it puts its Tool in the backpack; holding that Tool shows where it would go, and clicking puts it there (`PlacementService`)
+	- A fire lies unlit until it is put down
 ]]
 local Jloader = require("@game/ReplicatedStorage/JLoader")
+local Fire = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Fire")
 local PlacementRules = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/PlacementRules")
 
 local Types = require("../Types")
@@ -27,7 +29,7 @@ function Placeable.Make(item: string): Types.Made?
 	if not spec or not template then return nil end
 
 	return {
-		Instance = template:Clone(),
+		Instance = Fire.Strip(template:Clone()),
 		Label = spec.Label,
 
 		Give = function(player: Player): boolean

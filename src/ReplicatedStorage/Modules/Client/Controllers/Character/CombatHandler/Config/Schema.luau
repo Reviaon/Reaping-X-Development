@@ -56,6 +56,7 @@ Schema.Projectile = {
 	hit_radius = "number",
 	impale = "table",
 	stances = "table",
+	flammable = "boolean",
 }
 
 Schema.Throw = table.clone(Schema.Projectile)

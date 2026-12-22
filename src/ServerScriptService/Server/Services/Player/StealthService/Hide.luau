@@ -19,6 +19,10 @@ end
 function Hide.Check(character: Model): boolean
 	if character:GetAttribute(Config.Attribute) ~= true then return false end
 
+	for _, name in Config.Betrayed do
+		if character:GetAttribute(name) == true then return false end
+	end
+
 	local feet = feetOf(character)
 	if not feet then return false end
 

@@ -53,6 +53,9 @@ DummyService.Settings = {
 
 	--@ Models carrying this attribute belong to MobService and get no dummy brain.
 	MobAttribute = "Mob",
+
+	--@ Models carrying this attribute are run by ArcherService instead.
+	ArcherAttribute = "Archer",
 }
 
 local SWING = "DummySwing"
@@ -590,6 +593,12 @@ local function heartbeat()
 		if not character:IsA("Model") then continue end
 		if Players:GetPlayerFromCharacter(character) then continue end
 		if character:GetAttribute(DummyService.Settings.MobAttribute) ~= nil then continue end
+
+		if character:GetAttribute(DummyService.Settings.ArcherAttribute) ~= nil then
+			removeBrain(character)
+			continue
+		end
+
 		if not GlobalFunctions.ServerController:GetProfile(character) then continue end
 
 		local brain = Brains[character] or createBrain(character)

@@ -6,7 +6,7 @@ local CombatService = Jloader.CreateService({
 	Name = script.Name,
 	Signals = {
 		Remote = { "ReportHit", "Knockback", "ReportRoot", "ReportLunge", "ReportDive", "ReportSwing", "Launch", "KnockbackCancel" },
-		Basic = { "Provoked", "Swung" },
+		Basic = { "Provoked", "Swung", "Dived" },
 	},
 })
 
@@ -441,6 +441,8 @@ function CombatService:HandleDiveReport(player: Player)
 	if DiveConfig.IFrames > 0 then
 		StatusService:ApplyStatus(character, settings.IFrameStatus, true, DiveConfig.IFrames)
 	end
+
+	self.Dived:Fire(character)
 end
 
 function CombatService:HandleSwingReport(player: Player, weaponId, comboIndex)
