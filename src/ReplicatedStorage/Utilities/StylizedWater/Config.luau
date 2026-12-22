@@ -76,6 +76,7 @@ return {
 	Material = "SmoothPlastic", --@ Enum.Material name of the surface
 	Reflectance = 0, --@ surface reflectance
 	Transparency = 0, --@ surface transparency
+	HiddenVeil = 0.995, --@ how see-through the water is while `StylizedWater.SetShown(false)`; just under 1 because Roblox only loads textures it draws, and at 1 the water comes back white until they load
 	DetailSink = 200, --@ studs the see-through near-camera layers' bounds reach under the water; Roblox draws see-through parts far to near by centre, so this keeps them behind ripples, splashes and foam on the surface instead of covering them when the camera is close
 
 	UpdateRate = 30, --@ most wave mesh updates per second; each takes three frames, so it also caps at a third of the frame rate

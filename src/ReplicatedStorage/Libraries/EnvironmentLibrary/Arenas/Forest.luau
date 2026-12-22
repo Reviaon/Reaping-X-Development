@@ -3,6 +3,7 @@ local RABBITS = {
 	Most = 12, --@ Groups in the whole arena
 	Range = NumberRange.new(70, 180), --@ Studs from a player a group is let go, out of their sight
 	Every = 2, --@ Seconds between groups let go
+	Apart = 100, --@ Studs it's let go from every other kind of mob and their homes; between two kinds the larger `Apart` counts
 	Cover = { --@ Let go hidden in cover, with home out in the open, so they hop out of it
 		Tags = { WindGrass = 3, WindFoliage = 1 }, --@ CollectionService tags on the map that count as cover, by weight
 		Share = 0.8, --@ Share of groups let go in cover; the rest anywhere
@@ -17,6 +18,7 @@ local FROGS = {
 	Most = 6, --@ Groups in the whole arena
 	Range = NumberRange.new(70, 180), --@ Studs from a player a group is let go, out of their sight
 	Every = 6, --@ Seconds between groups let go
+	Apart = 100, --@ Studs it's let go from every other kind of mob
 	Cover = { --@ Let go by water first, else in grass or bushes; home is where they're let go
 		Tags = { Water = 4, WindGrass = 1, WindFoliage = 1 }, --@ CollectionService tags they're let go near, by weight; with no water in reach they go to grass
 		Share = 0.85, --@ Share of groups let go near these; the rest anywhere
@@ -29,6 +31,7 @@ local SNAKES = {
 	Most = 10, --@ Snakes in the whole arena
 	Range = NumberRange.new(60, 180), --@ Studs from a player one is let go, out of their sight
 	Every = 5, --@ Seconds between snakes let go
+	Apart = 100, --@ Studs it's let go from every other kind of mob
 	Cover = { --@ Let go lying in the grass, throughout it; home is where they're let go, so they keep to it
 		Tags = { WindGrass = 1 }, --@ CollectionService tags they're let go in
 		Share = 1, --@ Share let go in the grass; the rest anywhere
@@ -41,6 +44,7 @@ local WOLVES = {
 	Most = 4, --@ Packs in the whole arena
 	Range = NumberRange.new(120, 220), --@ Further out, so a pack finds you rather than appearing on you
 	Every = 20, --@ Seconds between packs let go
+	Apart = 130, --@ Studs it's let go from every other kind of mob
 }
 
 local WOLVES_BY_DAY = {
@@ -48,6 +52,7 @@ local WOLVES_BY_DAY = {
 	Most = 2, --@ Packs in the whole arena; fewer than at night
 	Range = NumberRange.new(120, 220), --@ Further out, so a pack finds you rather than appearing on you
 	Every = 45, --@ Seconds between packs let go
+	Apart = 130, --@ Studs it's let go from every other kind of mob
 }
 
 return {

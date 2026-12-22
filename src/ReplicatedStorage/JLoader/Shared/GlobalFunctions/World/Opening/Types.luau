@@ -18,6 +18,15 @@ export type Rest = {
 	Stand: CFrame,
 }
 
+export type Reveal = {
+	Delay: number,
+	Time: number,
+	Tilt: number,
+	Fov: number,
+	Lift: number,
+	Free: number,
+}
+
 export type Config = {
 	Room: string,
 	Tag: string,
@@ -40,6 +49,7 @@ export type Config = {
 	},
 	Rim: number,
 	Face: number,
+	Reveal: Reveal,
 	Settle: number,
 }
 

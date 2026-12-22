@@ -7,7 +7,7 @@ local CollisionService = Jloader.CreateService({ Name = script.Name })
 
 CollisionService.Settings = {
 	--@ Every group this game adds. A group not named here is not registered.
-	Groups = { "Players", "Mobs", "Dropped" },
+	Groups = { "Players", "Mobs", "Dropped", "Swinging" },
 
 	--@ Pairs that pass through each other. Anything not listed collides as usual.
 	Apart = {
@@ -16,6 +16,8 @@ CollisionService.Settings = {
 		{ "Mobs", "Mobs" },
 		{ "Dropped", "Players" }, --@ Things lying in the world (a dead tribute's backpack) never knock bodies or corpses about, nor get kicked by them
 		{ "Dropped", "Mobs" },
+		{ "Swinging", "Players" }, --@ A door in mid-swing passes through bodies rather than throwing or trapping them
+		{ "Swinging", "Mobs" },
 	},
 
 	PlayerGroup = "Players",

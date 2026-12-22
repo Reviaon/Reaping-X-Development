@@ -4,6 +4,7 @@
 	- **Riders:** every tribute in a room is stood on its platform in the same step, just before the camera moves, so the view never shakes against the platform
 	- **You:** walking input is dropped and the camera held in first person while you're in one, starting off facing the way the room does
 		- The view turns back that way over the last studs before the rim, so everyone comes up facing the middle of the arena
+		- At the top the camera pulls slowly back out of your eyes (`Opening/Config.Reveal`)
 		- The drawn lake is hidden from you until your eyes reach the rim
 ]]
 local RunService = game:GetService("RunService")

@@ -87,7 +87,7 @@ own parts. Services are grouped by area:
 | `Combat/Grapple/` | `PushService`, `TackleService`, `StruggleService` |
 | `Combat/Ranged/` | `RangedService`, `QuiverService`, `LandingService` |
 | `Mobs/` | `MobService`, `MobSpawnService`, `MorphService` |
-| `World/` | `EnvironmentService`, `MapService`, `PickupService`, `CollisionService` |
+| `World/` | `EnvironmentService`, `MapService`, `PickupService`, `DoorService`, `CollisionService` |
 | `Player/` | `GameService`, `DataService`, `ClothingService`, `SheatheService`, `StealthService`, `BackpackService`, `AnimationPreloadService` |
 | `System/` | `ChronoService`, `EffectService`, `KonsoleService`, `TestService` |
 
@@ -986,6 +986,11 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
     - **Spread across the zones** (`EnvironmentService:ZoneOf(point)` names the clock zone): each try samples 8 spots and
       takes the one in the zone with the fewest groups of that mob, then the zone it used longest ago. Spots still come
       from near the players, so this spreads groups between the zones round each player.
+    - **Kept apart** (`Apart`; `MobSpawnService/Spacing`): a group is let go at least this many studs from every living
+      mob of another kind and from their homes. Between two kinds the larger `Apart` counts. Without `Apart` it's 0.
+      - The Forest uses 100, and 130 for wolves. Groups of the same kind are only spread by zone.
+      - With nowhere far enough, it waits `RetryDelay` and tries again (`ai zones`: "too close to other mobs").
+      - A rabbit's home in the open keeps the same distance. Mobs can still wander or chase closer afterwards.
 - **Presets** (place-only): `ReplicatedStorage.Storage.Lighting.<Set>.<Time>`. Each is a folder of three:
   - `Lighting`: value objects named after Lighting's properties.
   - `InLighting`: effects matched by name to Lighting's children. Missing ones are cloned in.
@@ -1508,6 +1513,41 @@ Glass panes in the arenas shatter into pieces (Jae, 2026-12-17). Shards are rect
   - **Body:** pushed into it at 18 studs/s it held; at 50 studs/s it broke.
 - **Still to come:** VFX, and melee breaking glass.
 
+### Doors
+
+Doors swing open and shut, so players don't have to run through the glass and be heard (Jae, 2026-12-21).
+
+- **Using one:** a prompt on the door itself, moving with it, "Open" or "Close" (`DoorService/Config.Prompt`, reach 8 studs, no hold).
+  - **Double doors:** each leaf is its own door with its own prompt, so a player works the one nearest them (Jae; they used to open together).
+  - **Direction:** it swings away from whoever opens it. With under `Least` (60°) of room that way it opens toward them, if there's more room there.
+  - **Afterwards:** it stays as it's left. A reused map has its doors shut again.
+  - **Who:** living tributes in reach who aren't stunned or morphed.
+  - **Silent:** doors have no sound yet, and don't break glass.
+- **Which doors** (`Libraries/DoorLibrary`): each module is a kind of door. When a map is built, `DoorService` turns every model that fits one into a door.
+  - **`GlassDoor`:** the City's glass doors, 303 leaves, 59 pairs of them double doors. All of them have room to open 90° at least one way.
+  - **Adding a kind:** a module with `Model`, `Has`, `Hinge` (`Toward` or `Away` a child), `Handle`, `Angle` and `Seconds`, plus an optional `Label`.
+  - **Not doors:** the Forest's 10 `Door` models stand ajar in ruined houses with open walls. The Amphitheater has none.
+- **The swing** (`GlobalFunctions/World/Doors`): the server writes a plan of server times as attributes, and every client draws it (`System/DoorHandler`).
+  - The door starts `Lead` (0.12 s) after the prompt, so the hand gets there first, and takes 0.8 s. `Shove` (0.7) throws it into motion early and eases it to rest.
+  - The server's own copy moves as the swing ends. Moving it at the start could flash the door open for a frame.
+  - **Collision group `Swinging`:** a leaf passes through players and mobs as it swings, and is solid again once nobody is standing in it.
+- **Hands on the door** (`Character/DoorPushHandler`; Jae: the swipe, mirrored, pushed out toward the door, then more dynamic):
+  - **Which hand:** the one on the side of the door's handle.
+  - **The reach** (`Arm`): the `HandSwipe` clip's, out to the side and then forward by 0.17 s, mirrored for the left arm.
+  - **Push**, when the door goes away from the player: the hand goes with the handle and lets go once it's out of reach.
+  - **Pull**, when the door ends up nearer the player: the hand reaches for it and is drawn in across the chest, as the swipe is.
+  - **The body** (`Body`): the shoulder winds back, then drives in behind a push or draws back with a pull, with a lean. The torso also turns up to 40° toward a handle beside or behind the player.
+  - **Legs stay planted:** the hips are turned back by as much as the torso turns.
+  - **No clip:** the joints are posed after the animations (`Held` keeps what the clips wanted), so it aims at the real handle and plays over any weapon idle.
+  - **Limits:** an arm reaches 45° across the body and 110° out to its side. `Bearing` follows a handle round behind the player without flipping sides.
+  - **Gives way** to anything at `Action4`: attacks, rolls, recovery and pair scenes. The body is left alone while the swim has the root joint.
+  - **Others see it** through `DoorService.Pushed`. The player opening the door starts at once.
+- **Replaced:** the first version kept the arm pointed at the handle for 0.6 s whatever the door did. Shutting a far door looked like pointing at it (Jae: awkward).
+- **Measured in play** (City, one client): opening from in front; shutting from in front, through the doorway, beyond the door and with it behind the player.
+  - The nearest leaf's prompt shows at every spot along a double door.
+  - The torso turns at most 7° between frames, and the arms, legs and torso go back to rest.
+- **Not checked:** a second player's view, standing in the doorway as it shuts, and shooting a door mid-swing.
+
 ### Arena features
 
 Each arena's own map functionality (Jae, 2026-12-17: every arena has its own, some reusable). Listed per arena, run on match events.
@@ -1615,9 +1655,14 @@ Each tribute stands in a `TributeRoom` below the arena. The glass closes round t
   - `Platform.Platform` and `Platform.PlatformEndPosition`: where the platform starts and stops.
   - `RoomBody.Piston`: grows along its X axis by exactly the platform's rise.
   - `PlacementExample` (optional): a rig marking where the tribute stands and faces. It's removed in play. Without it, they stand in the middle facing the closed glass.
-- **Order:** `Wait` 3 s, `Close` 1.8 s, `Seal` 1.2 s, `Rise` 14 s, `Arrive` 1 s, then released. `Wait` and `Arrive` are in `OpeningService/Config`, the rest in `Opening/Config`.
+- **Order:** `Wait` 3 s, `Close` 1.8 s, `Seal` 1.2 s, `Rise` 14 s, then the reveal. `Wait` is in `OpeningService/Config`, the rest in `Opening/Config`.
+- **Reveal** (Jae: slower and more cinematic; `Opening/Config.Reveal`): the pull-back from first person at the top.
+  - `Delay` 0.8 s in first person on the Cornucopia, then a `Time` 6 s shot: the camera lifts `Lift` (2.4) studs over the head, glides back to the player's own zoom and comes to rest slowly.
+  - On the way it leans down `Tilt` (9°) and widens by `Fov` (8°), which is gone again by the end.
+  - Players are let go `Free` (5.6) s after reaching the top, as the shot settles.
+  - **Measured:** 5.7 studs a second at its fastest. The lift keeps the camera from passing through the head, bow and quiver.
 - **Held** (`StatusLibrary.InOpening`): no walking, jumping, dodging, combat or placing, and nothing can hit them. Looking round is free; the view starts on the glass.
-- **First person** is `CameraHandler:HoldFirstPerson(key, held)`, which any scene can use. Letting go pulls the camera back out to where it was.
+- **First person** is `CameraHandler:HoldFirstPerson(key, held)`, which any scene can use. Letting go pulls the camera back out to where it was over 1 s, or by the shot passed as a third argument (`{ Time, Tilt?, Fov?, Lift? }`). ShiftLock's shoulder offset comes in along with it.
 - **In a match** (`loadmatch`, `TestService/Match`): each player gets the room of the platform the lineup gave them.
   - They're gathered as soon as the platforms stand, and wait there while the rest of the map builds. The scene begins once it's built.
   - Every room rises together, empty ones too.
@@ -1627,8 +1672,8 @@ Each tribute stands in a `TributeRoom` below the arena. The glass closes round t
 - **No water in the scene** (`Water.Dry`, Jae): the Forest's tubes rise through its lake, so under `Water/Config.DryStatuses` there's no swim, splash, crest, spray or underwater view.
 - **Nothing in the tubes** (Jae):
   - **Sand:** the Forest's seabed slab has a hole cut at each tube (radius 4.8, inside the tube's wall). The uncut slab is in `ServerStorage.Archive`.
-  - **Lake:** the drawn surface is hidden from a rider (`WaterHandler:HideSurface(key, hidden)`) until their eyes reach the rim, `Opening/Config.Rim` studs from the top. By then the platform covers it.
-- **Facing the Cornucopia** (Jae): each Forest room is turned so its closed glass is in line with it, so the body and the starting view face it. Looking round is free, but from `Face` (26) studs below the top the view turns back, and it's there by the rim.
+  - **Lake:** the drawn surface is hidden from a rider (`WaterHandler:HideSurface(key, hidden)`) until their eyes reach the rim, `Opening/Config.Rim` studs from the top. By then the platform covers it. It stays drawn at 0.5% meanwhile, so its textures are loaded when it appears (see `HiddenVeil`).
+- **Facing the Cornucopia** (Jae): each Forest room is turned so its closed glass is in line with it, so the body and the starting view face it. Looking round is free, but from `Face` (26) studs below the top the view turns back, and it's there by the rim. It stays there until the reveal starts.
 - **For the round system:** `OpeningService:Gather(players, { Root = map, At = platforms })` seats them and `Begin()` runs it; `Play` does both. Without `At`, players fill the rooms in `Order` attribute order (else by X, then Z). `Risen(players)` fires at the top, `Finished(players)` on release, and `Stopped` if it's cut short.
 - **Testing it:** `opening` plays it for you, `opening all` for everyone (one per room), `opening 5` with a 5 s rise. It uses the built arena's rooms first, else the one in Workspace. `opening stop` ends it: in an arena you're left on your raised platform, in the Workspace room you go back to where you were.
 - **Measured** (one client, 6 s rise, walk input held on): the feet stayed within 0.005 studs of the platform and the piston within 0.006 on every drawn frame, with no sideways drift. In the Forest (`loadmatch forest`, 14 s rise): no drift over the whole ride, all 12 platforms ended exactly at the top, and 348 frames with the camera inside the lake drew no water effect.
@@ -1845,6 +1890,8 @@ the part is the volume, its top face is the surface.
     surface's height and normal for anything else that should float on it.
   - **A new lake:** add a part fitted to the open water with its edges under the banks, tag it
     `StylizedWater`, and set `Preset`. Any `StylizedWater.Config` key can be set as an attribute.
+  - **Hiding it** (`StylizedWater.SetShown(false)`): the water stays in place at `HiddenVeil` (0.995) transparency.
+    Roblox only loads textures it draws, so taking the water away made it come back plain white, then blurred.
   - **Cost:** `LargeLake` lays fixed tiles that share one animated mesh, so a lake of any size costs one tile.
     - Measured in Studio Play over the Forest lake: about 68 ms of client script per second (1.2 ms a frame
       at 60 fps), down from 118 ms before tuning.

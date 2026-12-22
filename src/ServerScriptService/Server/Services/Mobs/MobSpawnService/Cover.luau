@@ -129,7 +129,7 @@ function Cover.Spot(population: EnvironmentTypes.Population, origin: Vector3, se
 	return Vector3.new(spot.X, origin.Y + settings.ArenaRayHeight, spot.Z)
 end
 
-function Cover.Home(anchor: Vector3, cover: EnvironmentTypes.Cover, settings): Vector3
+function Cover.Home(anchor: Vector3, cover: EnvironmentTypes.Cover, settings, allowed: (Vector3) -> boolean): Vector3
 	local out, open = cover.Out, cover.Open
 	if not out or not open then return anchor end
 
@@ -140,7 +140,7 @@ function Cover.Home(anchor: Vector3, cover: EnvironmentTypes.Cover, settings): V
 		local distance = random:NextNumber(out.Min, out.Max)
 		local spot = anchor + Vector3.new(math.cos(angle) * distance, 0, math.sin(angle) * distance)
 
-		if habitat(spot) and not Anchors.Any(list, spot, open) then
+		if habitat(spot) and allowed(spot) and not Anchors.Any(list, spot, open) then
 			local ground = Placement.Ground(spot + Vector3.new(0, settings.ArenaRayHeight / 4, 0), settings.ArenaRayHeight, settings)
 
 			if ground then return ground end

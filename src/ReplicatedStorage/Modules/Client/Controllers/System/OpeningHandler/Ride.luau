@@ -29,12 +29,12 @@ end
 
 local function turnBack(entry: Types.Entry, left: number)
 	local camera = workspace.CurrentCamera
-	local from, before = math.min(leftBefore, Opening.Config.Face), leftBefore
+	local from, rim = math.min(leftBefore, Opening.Config.Face), Opening.Config.Rim
 	leftBefore = left
 
-	if not camera or not entry.Rest or left >= from or before <= Opening.Config.Rim then return end
+	if not camera or not entry.Rest or (left >= from and left > rim) then return end
 
-	local share = math.clamp((from - left) / (from - Opening.Config.Rim), 0, 1)
+	local share = if left <= rim then 1 else (from - left) / (from - rim)
 	local pitch, yaw = camera.CFrame:ToOrientation()
 	local wantedPitch, wantedYaw = entry.Rest.Stand:ToOrientation()
 	local turn = (wantedYaw - yaw + math.pi) % (math.pi * 2) - math.pi
@@ -69,16 +69,20 @@ function Ride.Step(entries: Types.Entries, now: number)
 	local entry = mine and entries[mine]
 	local left = if entry and entry.Rest then Opening.Left(entry.Rest, entry.Plan, now) else 0
 
+	local reveal = Opening.Config.Reveal
+	local plan = entry and entry.Plan
+	local revealed = plan ~= nil and plan.Start > 0 and now >= plan.Start + Opening.Length(plan) + reveal.Delay
+
 	if entry and mine ~= aboard then
 		face(entry)
 		leftBefore = left
-	elseif entry then
+	elseif entry and not revealed then
 		turnBack(entry, left)
 	end
 
 	aboard = mine
 	Jloader.GetHandler("WaterHandler"):HideSurface(Opening.Config.Status, entry ~= nil and left > Opening.Config.Rim)
-	Jloader.GetHandler("CameraHandler"):HoldFirstPerson(Opening.Config.Status, mine ~= nil)
+	Jloader.GetHandler("CameraHandler"):HoldFirstPerson(Opening.Config.Status, mine ~= nil and not revealed, if revealed then reveal else nil)
 end
 
 return Ride

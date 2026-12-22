@@ -91,6 +91,7 @@ function WaterBody.new(owner: BasePart, settings: Types.Settings): Types.WaterBo
 	self.Folder = Instance.new("Folder")
 	self.Folder.Name = `StylizedWater_{owner.Name}`
 	self.OwnerTransparency = owner.Transparency
+	self.Veil = 0
 
 	if settings.FlatSurface then
 		self:BuildFlat()
@@ -353,7 +354,13 @@ function WaterBody:PlaceTiles(focus: Vector3)
 end
 
 function WaterBody:SetShown(shown: boolean)
-	self.Folder.Parent = if shown then Workspace else nil
+	self.Veil = if shown then 0 else self.Settings.HiddenVeil
+	local detail = self.Detail and self.Detail.Part
+	for _, instance in self.Folder:GetDescendants() do
+		if instance ~= detail and instance ~= self.DetailShade and (instance:IsA("BasePart") or instance:IsA("Decal")) then
+			instance.LocalTransparencyModifier = self.Veil
+		end
+	end
 end
 
 function WaterBody:SetStorm(amount: number)
@@ -394,6 +401,7 @@ function WaterBody:Update(t: number, focus: Vector3, frame: number): boolean
 			local part = self.Detail.Part
 			local altitude = math.abs(focus.Y - self.Surface.CFrame.Position.Y)
 			local fade = if self:Over(focus) then math.clamp(2 * altitude / part.Size.X - 1, 0, 1) else 1
+			fade = math.max(fade, self.Veil)
 			if part.LocalTransparencyModifier ~= fade then
 				part.LocalTransparencyModifier = fade
 				if self.DetailShade then

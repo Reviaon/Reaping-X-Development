@@ -17,6 +17,13 @@ local ClientController = GlobalFunctions.ClientController
 local ShakeLibrary = require("@game/ReplicatedStorage/Libraries/CameraLibrary/ShakeLibrary")
 local DynamicLibrary = require("@game/ReplicatedStorage/Libraries/CameraLibrary/DynamicLibrary")
 
+type PullBack = {
+	Time: number, --@ Seconds from the eyes to the player's own zoom
+	Tilt: number?, --@ Degrees the view leans down over the shot, which lifts the camera as it goes back
+	Fov: number?, --@ Degrees the view widens by in the middle of the shot
+	Lift: number?, --@ Studs the camera rises over the head before it goes back, so it never passes through the head or worn gear; gone again by the end
+}
+
 --@ Constants
 local Camera = Workspace.CurrentCamera
 
@@ -27,7 +34,10 @@ local MOUSE_OBJECT = nil
 local FIRST_PERSON_ZOOM = 0.6 --@ Camera distance at or under which the player had chosen first person themselves
 local OPEN_ZOOM = 12.5 --@ Distance gone back to when a wall had the camera squeezed in as the hold began (Roblox's own default zoom)
 local SQUEEZE_REACH = 1 --@ Studs behind the camera a wall may be and still count as squeezing it
-local FIRST_PERSON_RETURN = 1 --@ Seconds the camera has to pull back out of a held first person before it can be scrolled in again
+local FIRST_PERSON_RETURN: PullBack = { Time = 1 } --@ How the camera pulls back out of a held first person when the scene letting go names no shot of its own
+local PULL_START = 2.2 --@ How gently a pull-back sets off; 1 starts at full pace
+local PULL_LIFTED = 0.2 --@ Share of a pull-back by which its `Lift` is fully up
+local PULL_SETTLE = 2.6 --@ How long it takes to come to rest; higher spends more of the shot gliding to a stop
 
 local TRANSITION_IN_SPEED = 60
 local TRANSITION_OUT_SPEED = 30
@@ -81,7 +91,16 @@ local fovHolds = {}
 local lockHolds: { [any]: boolean? } = {}
 local viewHolds: { [any]: boolean? } = {}
 local viewBefore: { Mode: Enum.CameraMode, Distance: number }? = nil
-local viewReturn: { Thread: thread, Least: number, Distance: number }? = nil
+local viewReturn: {
+	Shot: PullBack,
+	Elapsed: number,
+	Share: number,
+	Fov: number,
+	Lift: number,
+	Least: number,
+	Most: number,
+	Distance: number,
+}? = nil
 
 local kickToken = 0
 
@@ -128,23 +147,65 @@ function CameraHandler:Init()
 	InputHandler.BindInput(inputActions, inputConnections, ClientController);
 end
 
+local function lockOffset(): Vector3
+	if next(viewHolds) ~= nil or not (shiftLockEnabled or next(lockHolds) ~= nil) then return Vector3.zero end
+
+	return SHIFT_LOCK_OFFSET * (if viewReturn then viewReturn.Share else 1)
+end
+
 local function applyLock()
 	local locked = shiftLockEnabled or next(lockHolds) ~= nil
 
 	UserInputService.MouseBehavior = locked and Enum.MouseBehavior.LockCenter or Enum.MouseBehavior.Default
 	CameraHandler.cameraOffsetSpring.Speed = locked and TRANSITION_IN_SPEED or TRANSITION_OUT_SPEED
-	CameraHandler.cameraOffsetSpring.Target = locked and next(viewHolds) == nil and SHIFT_LOCK_OFFSET or Vector3.zero
+	CameraHandler.cameraOffsetSpring.Target = lockOffset()
 end
 
 local function endReturn()
 	local back = viewReturn
 	if not back then return end
 
-	viewReturn = nil
-	Players.LocalPlayer.CameraMinZoomDistance = back.Least
+	local player = Players.LocalPlayer
 
-	if coroutine.running() ~= back.Thread then
-		task.cancel(back.Thread)
+	viewReturn = nil
+	player.CameraMaxZoomDistance = back.Most
+	player.CameraMinZoomDistance = back.Least
+	CameraHandler.cameraOffsetSpring.Target = lockOffset()
+end
+
+local function smooth(value: number): number
+	local share = math.clamp(value, 0, 1)
+
+	return share * share * (3 - 2 * share)
+end
+
+local function stepReturn(deltaTime: number)
+	local back = viewReturn
+	if not back then return end
+
+	if back.Elapsed >= back.Shot.Time then
+		endReturn()
+		return
+	end
+
+	back.Elapsed = math.min(back.Elapsed + deltaTime, back.Shot.Time)
+
+	local player = Players.LocalPlayer
+	local progress = back.Elapsed / back.Shot.Time
+	local share = 1 - (1 - progress ^ PULL_START) ^ PULL_SETTLE
+	local distance = back.Least + (back.Distance - back.Least) * share
+	local lean = math.rad(back.Shot.Tilt or 0) * (share - back.Share)
+
+	back.Share = share
+	back.Fov = (back.Shot.Fov or 0) * math.sin(math.pi * progress) ^ 2
+	back.Lift = (back.Shot.Lift or 0) * smooth(progress / PULL_LIFTED) * (1 - smooth((progress - PULL_LIFTED) / (1 - PULL_LIFTED)))
+
+	player.CameraMaxZoomDistance = distance
+	player.CameraMinZoomDistance = distance
+	CameraHandler.cameraOffsetSpring.Target = lockOffset()
+
+	if lean ~= 0 then
+		Camera.CFrame *= CFrame.Angles(-lean, 0, 0)
 	end
 end
 
@@ -163,7 +224,7 @@ local function zoomWanted(player: Player): number
 	return if squeezed then math.max(distance, OPEN_ZOOM) else distance
 end
 
-local function applyView()
+local function applyView(shot: PullBack?)
 	local player = Players.LocalPlayer
 	local held, before = next(viewHolds) ~= nil, viewBefore
 
@@ -181,8 +242,16 @@ local function applyView()
 
 		viewBefore = nil
 		player.CameraMode = before.Mode
-		player.CameraMinZoomDistance = math.clamp(before.Distance, least, player.CameraMaxZoomDistance)
-		viewReturn = { Thread = task.delay(FIRST_PERSON_RETURN, endReturn), Least = least, Distance = before.Distance }
+		viewReturn = {
+			Shot = shot or FIRST_PERSON_RETURN,
+			Elapsed = 0,
+			Share = 0,
+			Fov = 0,
+			Lift = 0,
+			Least = least,
+			Most = player.CameraMaxZoomDistance,
+			Distance = math.clamp(before.Distance, least, player.CameraMaxZoomDistance),
+		}
 	end
 
 	applyLock()
@@ -305,6 +374,7 @@ function CameraHandler:InitCharacter(controller)
 	end))
 
 	_trove:BindToRenderStep("CameraOriginUpdate", Enum.RenderPriority.Camera.Value - 1, function(DeltaTime: number)
+		stepReturn(DeltaTime)
 		CameraHandler:UpdateOrigin(DeltaTime, controller)
 	end)
 
@@ -419,11 +489,12 @@ function CameraHandler:HoldLock(key: any, held: boolean)
 	applyLock()
 end
 
-function CameraHandler:HoldFirstPerson(key: any, held: boolean)
+--@ Letting go pulls the camera back out to the player's own zoom; `shot` makes that a slower, staged move.
+function CameraHandler:HoldFirstPerson(key: any, held: boolean, shot: PullBack?)
 	if (viewHolds[key] == true) == held then return end
 
 	viewHolds[key] = if held then true else nil
-	applyView()
+	applyView(shot)
 end
 
 function CameraHandler:Kick(name: string)
@@ -667,9 +738,10 @@ function CameraHandler:UpdateCamera(DeltaTime, controller)
 	Camera.CFrame = Camera.CFrame
 		* CFrame.new(totalOffset)
 		* CFrame.Angles(0, 0, math.rad(punchRoll.Position + swayRoll.Position))
-		+ Vector3.new(0, USE_DYNAMIC_INFLUENCE and SUBJECT_HEIGHT_OFFSET or 0, 0)
+		+ Vector3.new(0, (USE_DYNAMIC_INFLUENCE and SUBJECT_HEIGHT_OFFSET or 0) + (if viewReturn then viewReturn.Lift else 0), 0)
 
 	Camera.FieldOfView = DynamicLibrary.BaseFov + sceneFov.Position + punchFov.Position + kickFov.Position + heldFov.Position
+		+ (if viewReturn then viewReturn.Fov else 0)
 end
 
 return CameraHandler

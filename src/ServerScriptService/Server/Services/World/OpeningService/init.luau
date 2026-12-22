@@ -125,7 +125,7 @@ local function sequence(mine: Types.Scene)
 
 	OpeningService.Risen:Fire(aboard(mine))
 
-	task.wait(Config.Arrive)
+	task.wait(Opening.Config.Reveal.Free)
 	if scene ~= mine then return end
 
 	local players = aboard(mine)

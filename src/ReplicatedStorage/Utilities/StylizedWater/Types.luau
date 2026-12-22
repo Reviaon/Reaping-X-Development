@@ -61,6 +61,7 @@ export type Settings = {
 	Reflectance: number,
 	Transparency: number,
 	DetailSink: number,
+	HiddenVeil: number,
 	UpdateRate: number,
 	NearDistance: number,
 	FarDistance: number,

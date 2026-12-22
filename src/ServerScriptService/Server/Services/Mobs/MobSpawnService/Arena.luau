@@ -8,9 +8,11 @@ local Perception = require("../MobService/Senses/Perception")
 local Cover = require("./Cover")
 local Placement = require("./Placement")
 local Population = require("./Population")
+local Spacing = require("./Spacing")
+local Types = require("./Types")
 
-type Group = { Name: string, Anchor: Vector3, Zone: string, Mobs: { [any]: any }, LastKillAt: number? }
-type Wanted = { [string]: EnvironmentTypes.Population }
+type Group = Types.Group
+type Wanted = Types.Wanted
 
 local Arena = {}
 
@@ -84,13 +86,19 @@ local function crowd(name: string, zone: string): number
 	return total
 end
 
-local function spread(name: string, base: () -> Vector3?): Vector3?
+local function spread(name: string, base: () -> Vector3?, allowed: (Vector3) -> boolean): (Vector3?, string?)
 	local used = zoneUsed[name] or {}
 	local best, bestCrowd, bestUsed = nil, math.huge, math.huge
+	local crowded = false
 
 	for _ = 1, CANDIDATES do
 		local spot = base()
 		if not spot then continue end
+
+		if not allowed(spot) then
+			crowded = true
+			continue
+		end
 
 		local zone = zoneOf(spot)
 		local around, last = crowd(name, zone), used[zone] or 0
@@ -100,7 +108,7 @@ local function spread(name: string, base: () -> Vector3?): Vector3?
 		end
 	end
 
-	return best
+	return best, if crowded then "too close to other mobs" else nil
 end
 
 local function retire(MobService, group: Group, settings)
@@ -124,12 +132,13 @@ local function anywhere(population: EnvironmentTypes.Population, origin: Vector3
 	return if environment():InHabitat(spot) then spot else nil
 end
 
-local function letGo(MobService, name: string, kind, population: EnvironmentTypes.Population, origin: Vector3, room: number, settings, body): (number, string)
+local function letGo(MobService, name: string, kind, wanted: Wanted, origin: Vector3, room: number, settings, body): (number, string)
+	local population = wanted[name]
 	local spawning = kind.Config.spawn or {}
 	local size = spawning.group or { 1, 1 }
 	local least = size[1]
-	local wanted = math.min(random:NextInteger(least, size[2] or least), room)
-	if wanted < least then return 0, `waiting for room: needs {least}, {room} free` end
+	local amount = math.min(random:NextInteger(least, size[2] or least), room)
+	if amount < least then return 0, `waiting for room: needs {least}, {room} free` end
 
 	local cover = population.Cover
 	local hidden = cover ~= nil and random:NextNumber() < cover.Share
@@ -138,14 +147,20 @@ local function letGo(MobService, name: string, kind, population: EnvironmentType
 		return if hidden then Cover.Spot(population, origin, settings) else anywhere(population, origin, settings)
 	end
 
-	local function pick(): Vector3?
-		return spread(name, base)
+	local others = Spacing.Others(name, wanted, groups, MobService:GetMobs())
+
+	local function allowed(spot: Vector3): boolean
+		return Spacing.Clear(spot, others)
 	end
 
-	local group, why = Placement.Group(pick, settings.ArenaRayHeight + settings.GroundProbe, body, wanted, spawning.spread or 0, settings)
+	local function pick(): (Vector3?, string?)
+		return spread(name, base, allowed)
+	end
+
+	local group, why = Placement.Group(pick, settings.ArenaRayHeight + settings.GroundProbe, body, amount, spawning.spread or 0, settings)
 	if not group or #group.Points < least then return 0, `no spot ({why or `room for only {group and #group.Points or 0}`})` end
 
-	local home = if hidden and cover then Cover.Home(group.Anchor, cover, settings) else group.Anchor
+	local home = if hidden and cover then Cover.Home(group.Anchor, cover, settings, allowed) else group.Anchor
 	local zone = zoneOf(group.Anchor)
 	local made: Group = { Name = name, Anchor = home, Zone = zone, Mobs = {}, LastKillAt = nil }
 	groups[made] = true
@@ -182,7 +197,7 @@ local function fill(MobService, wanted: Wanted, room: number, now: number, setti
 		for _, origin in players do
 			if count(mobName, origin, population.Range.Max + population.Range.Min) >= population.Near then continue end
 
-			local made, note = letGo(MobService, mobName, kind, population, origin, room - spawned, settings, bodyOf(kind))
+			local made, note = letGo(MobService, mobName, kind, wanted, origin, room - spawned, settings, bodyOf(kind))
 
 			spawnAt[mobName] = now + (if made > 0 then population.Every else settings.RetryDelay)
 

@@ -213,6 +213,7 @@ export type Population = {
 	Most: number,
 	Range: NumberRange,
 	Every: number,
+	Apart: number?,
 	Cover: Cover?,
 }
 

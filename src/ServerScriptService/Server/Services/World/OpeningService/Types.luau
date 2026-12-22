@@ -46,7 +46,6 @@ export type Config = {
 	StreamTimeout: number,
 	SeatTimeout: number,
 	Wait: number,
-	Arrive: number,
 }
 
 return {}

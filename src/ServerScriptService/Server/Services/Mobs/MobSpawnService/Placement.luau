@@ -121,14 +121,14 @@ function Placement.Ground(from: Vector3, depth: number, settings): Vector3?
 	return (ground(from, depth, queries(settings), settings))
 end
 
-function Placement.Group(pick: () -> Vector3?, depth: number, body, count: number, spread: number, settings)
+function Placement.Group(pick: () -> (Vector3?, string?), depth: number, body, count: number, spread: number, settings)
 	local query = queries(settings)
 	local reason = "no attempts"
 
 	for _ = 1, settings.SpawnAttempts do
 		local yaw = random:NextNumber(0, math.pi * 2)
-		local start = pick()
-		local anchor, why = nil, "outside the habitat"
+		local start, refused = pick()
+		local anchor, why = nil, refused or "outside the habitat"
 
 		if start then
 			anchor, why = ground(start, depth, query, settings)
