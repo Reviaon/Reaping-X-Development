@@ -2,6 +2,7 @@ local Status = require("../Status")
 
 local Inverter = {}
 Inverter.__index = Inverter
+Inverter.Kind = "not"
 
 function Inverter.new(child)
 	return setmetatable({ Child = child }, Inverter)

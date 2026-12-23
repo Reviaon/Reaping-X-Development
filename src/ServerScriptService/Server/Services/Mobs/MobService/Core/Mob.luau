@@ -15,7 +15,9 @@ local Spacing = require("../Body/Movement/Spacing")
 local Threat = require("../Combat/Threat")
 local StateMachine = require("../Brain/StateMachine")
 local Team = require("../Team")
+local Trace = require("../Brain/Trace")
 local Tree = require("../Brain/Tree")
+local Fire = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Fire")
 local Adrenaline = require("@game/ReplicatedStorage/Modules/Client/Controllers/Character/AdrenalineHandler/Config")
 
 local Mob = {}
@@ -49,6 +51,7 @@ function Mob.new(kind, model: Model, home: Vector3)
 		Blackboard = Blackboard.new(),
 		Ledger = Threat.Ledger(),
 		Memory = {},
+		Trace = Trace.new(),
 		Target = nil,
 		Team = nil,
 		FightGroup = nil,
@@ -113,7 +116,7 @@ function Mob.new(kind, model: Model, home: Vector3)
 		if health < self.LastHealth and health > 0 then
 			self.HurtAt = os.clock()
 
-			if reactions and #reactions > 0 and not self:IsArmored() then
+			if reactions and #reactions > 0 and not self:IsArmored() and not Fire.IsSear(model, health) then
 				self.Animation:PlayReaction(self.Animation:Variant(reactions[random:NextInteger(1, #reactions)]))
 			end
 

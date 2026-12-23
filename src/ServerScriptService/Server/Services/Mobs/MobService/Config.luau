@@ -70,6 +70,23 @@ function Config.Resolve(entry)
 	return merge(Defaults, entry)
 end
 
+local function abilityOrder(abilities): { string }
+	local names = {}
+
+	for name, ability in abilities do
+		if not ability.follow_up then
+			table.insert(names, name)
+		end
+	end
+
+	table.sort(names, function(a, b)
+		local first, second = abilities[a].priority or 0, abilities[b].priority or 0
+		return if first == second then a < b else first > second
+	end)
+
+	return names
+end
+
 function Config.Derive(config, body)
 	local settings = Config.Settings
 	local attack = config.attack
@@ -88,6 +105,8 @@ function Config.Derive(config, body)
 			throw.Launch = merge(config.launch, throw.Launch or {})
 		end
 	end
+
+	config.ability_order = abilityOrder(config.abilities or {})
 
 	local orbitRadius = math.max(attack.reach * settings.OrbitReachRatio, settings.MinOrbitRadius)
 

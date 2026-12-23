@@ -2,6 +2,7 @@ local Status = require("../Status")
 
 local Cooldown = {}
 Cooldown.__index = Cooldown
+Cooldown.Kind = "cooldown on"
 
 function Cooldown.new(seconds: number, child)
 	return setmetatable({ Seconds = seconds, Child = child }, Cooldown)

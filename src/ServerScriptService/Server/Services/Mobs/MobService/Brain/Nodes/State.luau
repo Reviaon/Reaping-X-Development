@@ -1,7 +1,9 @@
+local Trace = require("../Trace")
 local Tree = require("../Tree")
 
 local State = {}
 State.__index = State
+State.Kind = "State"
 
 function State.new(name: string, options)
 	options = options or {}
@@ -12,7 +14,7 @@ function State.new(name: string, options)
 end
 
 function State:Tick(mob)
-	mob.Machine:Request(self.Name, self.Args, self.Force)
+	Trace.Chose(mob, self, mob.Machine:Request(self.Name, self.Args, self.Force, self))
 
 	return Tree.Status.Running
 end

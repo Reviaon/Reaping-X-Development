@@ -38,7 +38,7 @@ function Release.React(mobs, archer: Model, origin: Vector3, direction: Vector3)
 			mob.Services.ProjectileService.MarkDodge(mob.Model, release.dodge)
 		end
 
-		mob.Machine:Request("Dash", { kind = "sidestep" }, true)
+		mob.Machine:Request("Dash", { kind = "sidestep" }, true, "an arrow loosed at it")
 		Sidestep.Report(mob, "saw the release and sidestepped")
 	end
 end

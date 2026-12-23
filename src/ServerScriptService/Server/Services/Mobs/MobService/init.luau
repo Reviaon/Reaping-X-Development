@@ -79,7 +79,7 @@ function MobService:GetKind(name: string)
 		Config = config,
 		Template = template,
 		Prototype = prototype,
-		Tree = Tree.Get(script.Brain.Trees, config.tree),
+		Tree = Tree.Build(script.Brain.Trees, config.tree, config),
 	}
 
 	Kinds[name] = kind

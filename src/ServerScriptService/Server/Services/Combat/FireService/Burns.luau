@@ -219,13 +219,18 @@ local function dampen(victim: Model, known: Types.Burning): boolean
 	return out
 end
 
+local function sear(victim: Model, humanoid: Humanoid, damage: number)
+	victim:SetAttribute(Fire.Config.Seared, math.max(humanoid.Health - damage, 0))
+	humanoid:TakeDamage(damage)
+end
+
 local function hurt(victim: Model, known: Types.Burning, now: number)
 	if known.By and known.By ~= victim then
 		Jloader.GetService("KillService"):Credit(known.By, victim)
 	end
 
 	if not known.Engulfed then
-		known.Humanoid:TakeDamage(Config.Burn.Damage + Config.Burn.Extra * (count(known.Parts) - 1))
+		sear(victim, known.Humanoid, Config.Burn.Damage + Config.Burn.Extra * (count(known.Parts) - 1))
 		return
 	end
 
@@ -234,7 +239,7 @@ local function hurt(victim: Model, known: Types.Burning, now: number)
 	end
 
 	Engulf.Blacken(victim)
-	known.Humanoid:TakeDamage(Engulf.Damage(known))
+	sear(victim, known.Humanoid, Engulf.Damage(known))
 end
 
 function Burns.Step(now: number)

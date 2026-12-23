@@ -224,7 +224,7 @@ function Attacks.Settle(mob, target: Model, cinematic, outcome: string?)
 
 	if result.Retreat and mob.Machine and not mob.Dead then
 		local body = target:FindFirstChild("Torso") or target:FindFirstChild("HumanoidRootPart")
-		mob.Machine:Request("Dash", { kind = "retreat", from = if body and body:IsA("BasePart") then body.Position else nil }, true)
+		mob.Machine:Request("Dash", { kind = "retreat", from = if body and body:IsA("BasePart") then body.Position else nil }, true, "a scene ending")
 	end
 end
 

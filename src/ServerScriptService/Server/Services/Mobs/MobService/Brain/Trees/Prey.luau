@@ -1,15 +1,7 @@
 return function(B)
 	return B.Selector({
-		B.Sequence({
-			B.Condition("IsDisabled"),
-			B.State("Disabled", { force = true }),
-		}),
-
-		B.Sequence({
-			B.Condition("InStartArea"),
-			B.Action("BeginReturn"),
-			B.State("Return"),
-		}),
+		B.Branch("Disabled"),
+		B.Branch("LeaveStartArea"),
 
 		B.Sequence({
 			B.Condition("Asleep"),

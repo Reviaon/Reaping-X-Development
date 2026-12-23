@@ -70,7 +70,7 @@ function Dodge.React(mobs, attacker: Model, combatService)
 			combatService:CancelKnockback(mob.Model)
 		end
 
-		mob.Machine:Request("Dash", { from = root.Position }, disabled)
+		mob.Machine:Request("Dash", { kind = "dodge", from = root.Position }, disabled, "a swing aimed at it")
 	end
 end
 

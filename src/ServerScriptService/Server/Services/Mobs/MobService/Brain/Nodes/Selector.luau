@@ -2,9 +2,18 @@ local Status = require("../Status")
 
 local Selector = {}
 Selector.__index = Selector
+Selector.Kind = "Selector"
 
 function Selector.new(children)
-	return setmetatable({ Children = children }, Selector)
+	local kept = {}
+
+	for _, child in children do
+		if child then
+			table.insert(kept, child)
+		end
+	end
+
+	return if #kept > 0 then setmetatable({ Children = kept }, Selector) else false
 end
 
 function Selector:Tick(mob, dt)

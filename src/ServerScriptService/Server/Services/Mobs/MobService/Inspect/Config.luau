@@ -3,5 +3,6 @@ return {
 	StateAttribute = "MobState", --@ Set on every mob model to its current state name
 	Sections = { "State", "Threat", "Sight", "Path", "Vault", "Team" }, --@ Report order when no section is named
 	Overhead = { { "State", "Threat", "Sight" }, { "Team", "Path", "Vault" } }, --@ Rows of section briefs shown over each mob while debug mode is on
+	History = 10, --@ States each mob remembers entering, for `ai why`
 	Separator = " · ", --@ Joins the briefs within one overhead row
 }

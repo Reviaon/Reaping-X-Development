@@ -8,6 +8,7 @@
 	- **Out:** a fire that burnt out or was put out keeps its tag, but only `Cold` finds it; `Relights` is whether it has fuel left
 	- **`Wet`** is whether a point is in water that puts fire out, swum in or not
 	- **`Stock`** gives a model's fires that many seconds of fuel; without any, they never burn down
+	- **`IsSear`** is whether a health change was only the burn ticking, so a burning body flinches at hits alone
 	- **Strip** puts out a model that shouldn't burn: a campfire still being carried or placed
 ]]
 local CollectionService = game:GetService("CollectionService")
@@ -203,6 +204,11 @@ end
 
 function Fire.IsLit(character: Instance?): boolean
 	return character ~= nil and character:GetAttribute(Config.Lit) == true
+end
+
+function Fire.IsSear(character: Instance, health: number): boolean
+	local seared = character:GetAttribute(Config.Seared)
+	return typeof(seared) == "number" and math.abs(seared - health) < 0.01
 end
 
 function Fire.IsBurning(character: Instance?): boolean

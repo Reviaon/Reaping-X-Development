@@ -12,6 +12,7 @@ return {
 
 	Status = "IsBurning", --@ Status on a character that is on fire (`StatusLibrary`); set only by the server's `FireService`
 	Parts = "BurningParts", --@ Character attribute, set by the server: which parts of them burn, and the server time each goes out
+	Seared = "SearedTo", --@ Character attribute, set by the server just before each burn tick: the health it leaves. A loss that lands there is the burn, not a hit, so nothing flinches at it
 	Lit = "ProjectileLit", --@ Character attribute, set by the server: the arrow on their string is burning
 	Reach = 8, --@ Studs from the body to a fire an arrow can be lit at
 	Arrow = 20, --@ Seconds an arrow burns on the string before it goes out

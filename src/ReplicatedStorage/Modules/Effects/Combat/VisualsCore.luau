@@ -17,7 +17,7 @@ local GROUND_REACH = 80
 local RIG_ATTRIBUTE = "EquippedWeapon"
 
 local function ReadAssets(controller, settings)
-	return controller.GetPath:ReadPath(settings.Assets)
+	return if settings.Assets then controller.GetPath:ReadPath(settings.Assets) else nil
 end
 
 local function FindAsset(assets, settings, comboIndex)

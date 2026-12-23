@@ -10,7 +10,7 @@ Motion.Settings = {
 	SpeedEpsilon = 0.05,
 	TurnSlowdown = 0.2,
 	MinTurnFactor = 0.05,
-	HeadingEpsilon = 0.01,
+	FaceDistance = 2,
 	ArriveDistance = 1.5,
 	HeadingTolerance = 0.99995,
 	CoastEase = 2,
@@ -104,7 +104,7 @@ local function headingOf(mob): Vector3?
 
 	if mob.FacePoint then
 		local heading = flat(mob.FacePoint - origin)
-		return if heading.Magnitude > settings.HeadingEpsilon then heading.Unit else nil
+		return if heading.Magnitude > settings.FaceDistance then heading.Unit else nil
 	end
 
 	if not mob.Moving or mob.Stopping or mob.Nudging or not mob.Destination then return nil end

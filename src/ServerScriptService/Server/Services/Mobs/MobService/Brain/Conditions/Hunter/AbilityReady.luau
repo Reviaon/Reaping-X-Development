@@ -1,11 +1,11 @@
 local Tempo = require("../../../Combat/Tempo")
-
-local random = Random.new()
+local Rolls = require("../../Rolls")
 
 local HELD = { InPairScene = true }
 local RECOVERING = { IsRecovering = true }
 local RAGDOLLED = "IsRagdolled"
 local FLAT = Vector3.new(1, 0, 1)
+local RETRY = 1.5
 
 local function usable(mob, ability): boolean
 	local users = ability.users
@@ -46,26 +46,25 @@ local function open(mob, ability): (boolean, boolean)
 	return not services.StatusService:CheckStatuses(target, RECOVERING), false
 end
 
-local function ready(mob, name: string, ability): boolean
+local function ready(mob, name: string, ability): (boolean, string?)
 	local blackboard = mob.Blackboard
 	local readyAt = blackboard.AbilityReadyAt or {}
 	blackboard.AbilityReadyAt = readyAt
 
-	local now = os.clock()
-	if now < (readyAt[name] or 0) then return false end
-	if ability.posture and (ability.posture == "stance") ~= (blackboard.Stanced == true) then return false end
+	if os.clock() < (readyAt[name] or 0) then return false, "cooling down" end
+	if ability.posture and (ability.posture == "stance") ~= (blackboard.Stanced == true) then return false, "wrong posture" end
 
 	local distance = mob:TargetDistance()
-	if not distance or distance > ability.range or distance < (ability.min_range or 0) then return false end
-	if not usable(mob, ability) then return false end
-	if not faced(mob, ability) then return false end
+	if not distance or distance > ability.range or distance < (ability.min_range or 0) then return false, "out of range" end
+	if not usable(mob, ability) then return false, "not its turn" end
+	if not faced(mob, ability) then return false, "not faced" end
 
 	local targetable, downed = open(mob, ability)
-	if not targetable then return false end
+	if not targetable then return false, "target not open" end
 
 	local key = ability.reserve or name
 	local fight = mob:Fight()
-	if fight and fight:Reserved(mob.Target, key) then return false end
+	if fight and fight:Reserved(mob.Target, key) then return false, "used by a packmate" end
 
 	local chance = if downed and ability.ragdolled_chance then ability.ragdolled_chance else ability.chance
 
@@ -73,26 +72,26 @@ local function ready(mob, name: string, ability): boolean
 		chance = nil
 	end
 
-	if chance and random:NextNumber() > chance then
-		readyAt[name] = now + (ability.retry or 1.5)
-		return false
-	end
-
-	return true
+	return Rolls.Pass(mob, name, chance, ability.retry or RETRY)
 end
 
 return function(mob)
 	local abilities = mob.Config.abilities
-	if not abilities then return false end
+	if not abilities then return false, "has none" end
 
-	for name, ability in abilities do
-		if ability.follow_up then continue end
+	local notes = mob.Blackboard.AbilityNotes or {}
+	mob.Blackboard.AbilityNotes = notes
 
-		if ready(mob, name, ability) then
+	for _, name in mob.Config.ability_order do
+		local isReady, note = ready(mob, name, abilities[name])
+
+		if isReady then
 			mob.Blackboard.PendingAbility = name
 			return true
 		end
+
+		notes[name] = note
 	end
 
-	return false
+	return false, notes
 end

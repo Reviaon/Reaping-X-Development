@@ -12,6 +12,7 @@
 return {
 	min_range = 9, --@ Studs root to root; closer than this it backs out first (`tempo.setup`)
 	range = 22,
+	priority = 1, --@ Tried before `tongue_latch` where both reach (9–10 studs), which is where its own setup backs out to
 	chance = 0.35, --@ Per check
 	retry = 2, --@ Seconds before rolling again
 	ability_cooldown = 12, --@ Seconds, this frog

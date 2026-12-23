@@ -1771,7 +1771,7 @@ function KonsoleService:Init()
 		name = "ai",
 		rank = settings.CommandRank,
 		aliases = { "mobai", "brain" },
-		description = "Inspects the nearest mob's brain (state, threat, path, team), or every mob near you with 'all'; reselect, calm and stats act on them.",
+		description = "Inspects the nearest mob's brain (state, threat, path, team), or every mob near you with 'all'; 'why' explains its choice, 'moves' counts what mobs did since last asked; reselect, calm and stats act on them.",
 		server = "inspectMobServer",
 		args = {
 			{

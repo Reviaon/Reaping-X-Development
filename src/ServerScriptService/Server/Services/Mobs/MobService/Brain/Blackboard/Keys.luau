@@ -11,12 +11,14 @@ return {
 	NextAttackAt = { Type = "number", Owner = "States/Shared/Attack, States/Shared/Dash" },
 	PendingAbility = { Type = "string", Owner = "Conditions/Hunter/AbilityReady" },
 	AbilityReadyAt = { Type = "table", Owner = "Conditions/Hunter/AbilityReady, States/Shared/Attack" },
+	AbilityNotes = { Type = "table", Owner = "Conditions/Hunter/AbilityReady" },
+	Rolls = { Type = "table", Owner = "Brain/Rolls" },
 
 	Flurry = { Type = "table", Owner = "Combat/Tempo" },
 	Breather = { Type = "table", Owner = "Combat/Tempo" },
 	Setup = { Type = "table", Owner = "Combat/Tempo, States/Shared/Attack" },
 
-	FlankReadyAt = { Type = "number", Owner = "Conditions/Hunter/FlankReady, States/Shared/Dash" },
+	FlankReadyAt = { Type = "number", Owner = "States/Shared/Dash" },
 	NextPounceAt = { Type = "number", Owner = "States/Hunter/Pounce, States/Shared/Dash" },
 	Staggered = { Type = "boolean", Owner = "States/Shared/Disabled, States/Shared/Dash" },
 	DodgeReadyAt = { Type = "number", Owner = "Combat/Dodge" },

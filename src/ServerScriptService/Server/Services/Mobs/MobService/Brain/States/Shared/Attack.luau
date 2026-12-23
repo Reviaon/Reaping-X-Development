@@ -8,6 +8,7 @@ local AIRTIME_EFFICIENCY = 0.75
 local STEP_IN_DEPTH = 0.7
 local LEAP_ARRIVE = 1.5
 local LIFT_GRACE = 0.25
+local FACE_AHEAD = 100
 local FLAT = Vector3.new(1, 0, 1)
 
 local function face(mob)
@@ -16,6 +17,10 @@ local function face(mob)
 	if root then
 		mob:Face(root.Position)
 	end
+end
+
+local function faceAlong(mob, heading: Vector3)
+	mob:Face(mob.Root.Position + heading * FACE_AHEAD)
 end
 
 local function turn(from: Vector3, to: Vector3, limit: number): Vector3
@@ -44,7 +49,7 @@ local function leap(mob, spec, data)
 	data.LeapHeading = if travel.Magnitude > 1e-3 then travel.Unit elseif look.Magnitude > 1e-3 then look.Unit else Vector3.zAxis
 	data.SteeredAt = os.clock()
 
-	mob:Face(aim)
+	faceAlong(mob, data.LeapHeading)
 	mob:MoveTo(landing, speed)
 	mob:Burst(speed, leapSpec.airtime)
 end
@@ -142,10 +147,8 @@ local function steer(mob, spec, data)
 
 	data.LeapHeading = turn(data.LeapHeading, offset.Unit, math.rad(spec.leap.track) * dt)
 
-	local point = mob.Root.Position + data.LeapHeading * offset.Magnitude
-
-	mob:Face(point)
-	mob:MoveTo(point, data.LeapSpeed)
+	faceAlong(mob, data.LeapHeading)
+	mob:MoveTo(mob.Root.Position + data.LeapHeading * offset.Magnitude, data.LeapSpeed)
 end
 
 local function stepIn(mob, spec, data, elapsed: number)
@@ -222,6 +225,7 @@ return {
 		blackboard.NextAttackAt = now + swing + spec.cooldown
 
 		data.Spec = spec
+		data.Label = spec.ability or `combo {spec.index}`
 		data.Duration = swing
 
 		if spec.ability then

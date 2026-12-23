@@ -8,6 +8,7 @@ export type Config = {
 	Core: { number },
 	Status: string,
 	Parts: string,
+	Seared: string,
 	Lit: string,
 	Reach: number,
 	Arrow: number,

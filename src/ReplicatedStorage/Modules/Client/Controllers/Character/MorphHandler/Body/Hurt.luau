@@ -1,3 +1,5 @@
+local Fire = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Fire")
+
 local Types = require("../Types")
 
 local Hurt = {}
@@ -11,7 +13,9 @@ function Hurt.Start(session: Types.Session)
 	session.Trove:Connect(humanoid.HealthChanged, function(health: number)
 		local reactions = session.Profile.hurt
 
-		if health < last and health > 0 and not session.State.Attacking and #reactions > 0 then
+		local struck = health < last and health > 0 and not Fire.IsSear(session.Character, health)
+
+		if struck and not session.State.Attacking and #reactions > 0 then
 			session.Animator:Play(reactions[random:NextInteger(1, #reactions)])
 		end
 

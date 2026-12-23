@@ -1,3 +1,4 @@
+local Trace = require("./Trace")
 local Tree = require("./Tree")
 local InspectConfig = require("../Inspect/Config")
 
@@ -24,7 +25,7 @@ function StateMachine:IsDone(): boolean
 	return state ~= nil and state.Done ~= nil and state.Done(self.Mob, self.Data) == true
 end
 
-function StateMachine:Request(name: string, args, force: boolean?): boolean
+function StateMachine:Request(name: string, args, force: boolean?, by: any): boolean
 	if self.Name == name and not self:IsDone() then return true end
 	if not force and self:IsLocked() then return false end
 
@@ -41,6 +42,10 @@ function StateMachine:Request(name: string, args, force: boolean?): boolean
 
 	if state.Enter then
 		state.Enter(self.Mob, self.Data, args)
+	end
+
+	if self.Name == name then
+		Trace.Entered(self.Mob, name, self.Data.Label or args and args.kind, by)
 	end
 
 	return true

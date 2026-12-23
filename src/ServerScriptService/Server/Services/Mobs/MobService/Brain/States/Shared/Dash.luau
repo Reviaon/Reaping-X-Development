@@ -102,8 +102,11 @@ local function startFlank(mob, dash, data): boolean
 
 	data.Flank = {
 		Run = run,
+		Grounded = grounded,
 		Radius = if run then radius * (flank.run_radius or 1) else radius,
-		Goal = math.rad(random:NextNumber(flank.angle[1], flank.angle[2])) * sign,
+		Look = look,
+		Sign = sign,
+		Goal = math.rad(random:NextNumber(flank.angle[1], flank.angle[2])),
 		Step = math.rad(flank.step or 40),
 		Until = os.clock() + (flank.timeout or 2),
 		Phase = if offset.Magnitude < radius * BACK_ENOUGH then "Back" else "Around",
@@ -115,10 +118,9 @@ end
 local function stepFlank(mob, dash, data): boolean
 	local flank = data.Flank
 	local root = mob:TargetRoot()
-	local look = root and lookOf(root)
 	local now = os.clock()
 
-	if not look or now >= flank.Until then return true end
+	if not root or now >= flank.Until then return true end
 
 	local center = root.Position
 	local offset = planar(mob.Root.Position - center)
@@ -131,7 +133,7 @@ local function stepFlank(mob, dash, data): boolean
 			local outward = if offset.Magnitude > 1e-3 then offset.Unit else -planar(mob.Root.CFrame.LookVector)
 			local point = center + outward * flank.Radius
 
-			if flank.Run then
+			if flank.Grounded then
 				mob:Unface()
 			else
 				mob:Face(center)
@@ -145,12 +147,17 @@ local function stepFlank(mob, dash, data): boolean
 		end
 	end
 
-	local angle = angleFrom(look, offset)
-	local remaining = flank.Goal - angle
+	local travelled = angleFrom(flank.Look, offset) * flank.Sign
 
-	if math.abs(remaining) <= AROUND_ENOUGH then return true end
+	if travelled < -math.pi / 2 then
+		travelled += math.pi * 2
+	end
 
-	local point = around(center, look, angle + math.clamp(remaining, -flank.Step, flank.Step), flank.Radius)
+	local remaining = flank.Goal - travelled
+
+	if remaining <= AROUND_ENOUGH then return true end
+
+	local point = around(center, flank.Look, (travelled + math.min(remaining, flank.Step)) * flank.Sign, flank.Radius)
 
 	if flank.Run then
 		mob:Unface()
