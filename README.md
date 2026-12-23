@@ -3181,6 +3181,19 @@ does not begin playing if they walk into range.
 than `FireAll`, and the firing client is expected to have played it locally already. Set it only when
 the sender has genuinely played it itself, or that client sees nothing at all.
 
+**What a client may relay** (`System/EffectService`; visuals the server sends are not checked):
+
+- **Only listed effects:** `Config.Effects` by path, or any module in a `Config.Folders` folder (`Combat.Weapons`, `Combat.Mobs`), so a new weapon or mob needs nothing.
+  - **A new client effect** outside those folders needs an entry, or only the sender sees it. Studio warns once: "A client relayed …, which Config doesn't list".
+- **Only its own body** (`Anchor = "Character"`), or a point within `Distance` (100 studs) of it (`Anchor = "Position"`). Mob visuals need the sender to be morphed.
+- **Only listed fields:** `Relay` rebuilds the payload. Numbers are held to a range; a field missing from `Fields` is dropped.
+- **At a limited rate:** 20 a second, 40 at once (`Rate`).
+
+**What a client may send at all** (`GlobalFunctions/Utility/Net`):
+
+- **64 arguments** at most in one event or call. The count arrives from the sender, so it is never trusted.
+- **Real channels only:** the server buffers early events just for channels a service made (`Net.declare`, from `RemoteServer.new`).
+
 **Hit effects are server-relayed on acceptance, not client-relayed.** The attacker's client plays its
 own hit at once (`AttackService:PlayHit`), and only reports it. `CombatService:LandHit` sends
 `Combat.Hit` to everyone else (`FireExcept` the reporting player; `FireAll` for a dummy) only after
