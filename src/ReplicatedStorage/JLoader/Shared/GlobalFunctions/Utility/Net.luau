@@ -12,7 +12,7 @@
 	Behavioural note: ByteNet flushes once per Heartbeat, so sends are delivered
 	on the next frame rather than immediately (unlike a raw RemoteEvent).
 
-	Server API:  Net.fireTo / fireAll / fireExcept / fireList / onEvent / onRpc
+	Server API:  Net.declare / fireTo / fireAll / fireExcept / fireList / onEvent / onRpc
 	Client API:  Net.fireServer / onEvent / invoke
 ]]
 
@@ -71,11 +71,28 @@ local rpcHandlers: { [string]: (player: Player?, ...any) -> ...any } = {}
 local pendingEvents: { [string]: { { payload: any, player: Player? } } } = {}
 local MAX_PENDING_PER_CHANNEL = 32
 
+--@ Channels the server made (`Net.declare`). A client names the channel it fires, so the server
+--@ drops any other name instead of buffering it.
+local declared: { [string]: boolean } = {}
+
+--@ `packed.n` comes from the sender, and unpacking whatever it claimed let a small packet freeze the server.
+local MAX_ARGUMENTS = 64
+
+local function argumentCount(packed): number
+	local count = packed.n
+
+	if typeof(count) ~= "number" or count ~= count or count % 1 ~= 0 then
+		count = #packed
+	end
+
+	return math.clamp(count, 0, MAX_ARGUMENTS)
+end
+
 local function unpackPayload(packed)
 	if typeof(packed) ~= "table" then
 		return
 	end
-	return table.unpack(packed, 1, packed.n or #packed)
+	return table.unpack(packed, 1, argumentCount(packed))
 end
 
 local Net = {}
@@ -85,9 +102,9 @@ local Net = {}
 --@ Deliver a table.pack payload to one handler with the correct arg shape.
 local function invokeHandler(handler, player, packed)
 	if IS_SERVER then
-		task.spawn(handler, player, table.unpack(packed, 1, packed.n or #packed))
+		task.spawn(handler, player, unpackPayload(packed))
 	else
-		task.spawn(handler, table.unpack(packed, 1, packed.n or #packed))
+		task.spawn(handler, unpackPayload(packed))
 	end
 end
 
@@ -105,6 +122,10 @@ local function dispatchEvent(data, player)
 
 	local handlers = eventHandlers[data.channel]
 	if not handlers then
+		if IS_SERVER and not declared[data.channel] then
+			return
+		end
+
 		--@ No listener yet (e.g. a first-join event arriving before its handler
 		--  registers): buffer it, bounded, to flush when a handler connects.
 		local queue = pendingEvents[data.channel]
@@ -162,6 +183,11 @@ function Net.onEvent(channel: string, handler: (...any) -> ())
 end
 
 if IS_SERVER then
+	--@ Marks a channel as the server's own, so events reaching it before its handler are buffered.
+	function Net.declare(channel: string)
+		declared[channel] = true
+	end
+
 	function Net.fireTo(channel: string, player: Player, ...)
 		eventPacket.sendTo({ channel = channel, payload = table.pack(...) }, player)
 	end

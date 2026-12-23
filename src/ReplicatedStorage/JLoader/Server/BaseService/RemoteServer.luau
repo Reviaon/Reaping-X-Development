@@ -16,6 +16,9 @@ ServerSignal.new = function(channel: string)
 		Channel = channel,
 		Connections = {},
 	}, ServerSignal)
+
+	Net.declare(channel)
+
 	return self
 end
 

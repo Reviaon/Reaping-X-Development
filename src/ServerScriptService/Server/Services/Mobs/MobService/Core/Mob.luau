@@ -50,7 +50,6 @@ function Mob.new(kind, model: Model, home: Vector3)
 		Trove = GlobalFunctions.Trove.new(),
 		Blackboard = Blackboard.new(),
 		Ledger = Threat.Ledger(),
-		Memory = {},
 		Trace = Trace.new(),
 		Target = nil,
 		Team = nil,
@@ -435,7 +434,6 @@ function Mob:Destroy()
 
 	self.Target = nil
 	table.clear(self.Blackboard)
-	table.clear(self.Memory)
 end
 
 return Mob
