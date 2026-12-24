@@ -87,7 +87,7 @@ function Eyes.Step(eyes: Types.Eyes, dt: number, camera: Vector3, away: number)
 		if eyes.Skin then
 			eyes.Skin.Parent = nil
 		end
-	elseif math.abs(level - eyes.Level) < 1e-3 then
+	elseif math.abs(wanted - eyes.Level) < 1e-3 then
 		return
 	end
 

@@ -6,12 +6,13 @@
 	- **The clearest first:** of several noises, the one deepest inside its own reach
 	- **Nobody's** (a pane, a landed arrow): it only ever goes to look
 	- **Renewed** while the noise goes on: on its target, its memory of where they are; on a search, the time left, or a new place once the noise has moved `MOVED` studs
-	- **Ignored** when busy with someone else, retreating from a hunt that went too far, or made in the start area
+	- **Ignored** when busy with someone else, retreating from a hunt that went too far, made in the start area, or by someone it has given up on (`Interest.Lost`)
 ]]
 local Jloader = require("@game/ReplicatedStorage/JLoader")
 local MobTypes = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/MobTypes")
 
 local Bounds = require("../World/Bounds")
+local Interest = require("../Combat/Interest")
 local Lead = require("./Lead")
 local Notice = require("./Notice")
 local Perception = require("./Perception")
@@ -40,12 +41,12 @@ local function heardBy(mob): { [any]: number }
 	return heard
 end
 
-local function pack(mob, reach: number): { any }
+local function pack(mob, reach: number, source: Model?): { any }
 	local near = { mob }
 
 	if mob.Team then
 		for other in mob.Team.Members do
-			if other == mob or other.Dead or not other.Root or other.Target or not settingsOf(other) then continue end
+			if other == mob or other.Dead or not other.Root or other.Target or not settingsOf(other) or Interest.Lost(other, source) then continue end
 
 			if (other.Root.Position - mob.Root.Position).Magnitude <= reach then
 				table.insert(near, other)
@@ -72,7 +73,7 @@ local function attack(mob, noise, settings: MobTypes.Hearing): boolean
 		return true
 	end
 
-	for _, member in pack(mob, settings.pack) do
+	for _, member in pack(mob, settings.pack, source) do
 		Sight.Placed(member, source, noise.Position)
 		member:Provoke(source)
 	end
@@ -92,7 +93,7 @@ local function look(mob, noise, settings: MobTypes.Hearing)
 	local place = placed(mob, noise, settings.blur)
 	local key = noise.Source or noise
 
-	for index, member in pack(mob, settings.pack) do
+	for index, member in pack(mob, settings.pack, noise.Source) do
 		local own = settingsOf(member) :: MobTypes.Hearing
 		local side = if index == 1 then Vector3.zero else Vector3.new(random:NextNumber(-1, 1), 0, random:NextNumber(-1, 1)) * own.radius
 
@@ -137,7 +138,7 @@ function Hearing.Listen(mob)
 
 	for _, noise in noises do
 		if mob.Target and noise.Source ~= mob.Target then continue end
-		if now - (heard[noise.Source or noise] or -math.huge) < settings.refresh then continue end
+		if now - (heard[noise.Source or noise] or -math.huge) < settings.refresh or Interest.Lost(mob, noise.Source) then continue end
 
 		local reach, share = Hearing.Carries(mob, noise)
 		if not reach or Bounds.OffLimits(noise.Position) then continue end
