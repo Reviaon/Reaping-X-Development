@@ -102,7 +102,10 @@ local function fire(service, id: number, fight: Types.Fight, from: Vector3, targ
 		Stop = if entry then math.min(stop, entered + turret.Dive / settings.Speed) else stop,
 	})
 
-	service.Round:FireAll(id, fired, ProjectileService.PathAt(shot, if entry then entered else stop), if result and not entry then result.Normal else nil, entry ~= nil)
+	local struck = ProjectileService.PathAt(shot, if entry then entered else stop)
+
+	service.Round:FireAll(id, fired, struck, if result and not entry then result.Normal else nil, entry ~= nil)
+	service.Shelled:Fire(struck)
 	Jloader.GetService("GlassService"):Shot(shot)
 end
 

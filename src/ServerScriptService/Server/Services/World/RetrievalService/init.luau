@@ -7,7 +7,7 @@
 	- **The way in** (`RunIn`): laid over what is really there: down from the border onto the treetops, across them, and round the body into the hover, never outside the border
 	- **The flight**: one plan of server times and points sent to every client (`Dispatch`), who fly the helicopter themselves (`RetrievalHandler`); nothing moves on the server
 	- **The body** (`Pickup`): marked `CorpseRetrieving` when it is sent, so mobs stop eating it; at the grab it is marked `CorpseGrabbed` (every client copies it into its claw) and removed `Grace` seconds later, or the player respawns if it is still their body
-	- **The turret** (`Turret`): a living tribute whose shot bounces off its hull (`RangedService/Ricochet` calls `Struck`) angers it; the guns turn on whoever hit it last (`Engage`), then fire real rounds (`Round`, `Landed`) without ever pausing, into their cover too, until they die, are out of reach, or it has flown
+	- **The turret** (`Turret`): a living tribute whose shot bounces off its hull (`RangedService/Ricochet` calls `Struck`) angers it; the guns turn on whoever hit it last (`Engage`), then fire real rounds (`Round`, `Landed`) without ever pausing, into their cover too, until they die, are out of reach, or it has flown. `Shelled` fires on the server with where each round will come down
 ]]
 local Jloader = require("@game/ReplicatedStorage/JLoader")
 local Carrier = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Carrier")
@@ -20,7 +20,10 @@ local Turret = require("@self/Turret")
 
 local RetrievalService = Jloader.CreateService({
 	Name = script.Name,
-	Signals = { Remote = { "Dispatch", "Engage", "Round", "Landed" } },
+	Signals = {
+		Remote = { "Dispatch", "Engage", "Round", "Landed" },
+		Basic = { "Shelled" },
+	},
 })
 
 local flights = 0
