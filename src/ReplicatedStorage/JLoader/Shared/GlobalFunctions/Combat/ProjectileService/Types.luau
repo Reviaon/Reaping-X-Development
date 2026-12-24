@@ -7,6 +7,7 @@ export type Splash = {
 	Size: number,
 	Volume: number,
 	Pitch: number,
+	Kind: string,
 }
 
 export type Sink = {

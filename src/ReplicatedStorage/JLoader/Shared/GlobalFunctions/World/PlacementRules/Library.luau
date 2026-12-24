@@ -32,6 +32,7 @@ local function resolve(name: string, entry: Types.Entry): Types.Spec
 		Facing = entry.Facing or defaults.Facing,
 		Sink = entry.Sink or defaults.Sink,
 		Fuel = entry.Fuel,
+		Signal = entry.Signal,
 	}
 end
 

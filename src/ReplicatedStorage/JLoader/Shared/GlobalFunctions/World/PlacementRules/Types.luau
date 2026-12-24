@@ -9,6 +9,7 @@ export type Entry = {
 	Facing: number?,
 	Sink: number?,
 	Fuel: number?,
+	Signal: string?,
 }
 
 export type Spec = {
@@ -23,6 +24,7 @@ export type Spec = {
 	Facing: number,
 	Sink: number,
 	Fuel: number?,
+	Signal: string?,
 }
 
 export type Footprint = {

@@ -16,6 +16,7 @@ export type Config = {
 	Began: string,
 	Ends: string,
 	Fuel: string,
+	Signal: string,
 	Out: string,
 	Brush: { Kind: string, Burnt: string, Share: number, Height: number, Reach: number },
 	Quench: string,

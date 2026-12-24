@@ -14,6 +14,8 @@ export type Flame = {
 	Scale: number,
 	Amount: number,
 	Strength: number,
+	Night: number,
+	Glow: number,
 	Lit: boolean,
 	Dies: number?,
 	Cools: number?,

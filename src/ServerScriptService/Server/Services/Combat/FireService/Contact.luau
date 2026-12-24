@@ -10,6 +10,7 @@ local StatusService = Jloader.GlobalFunctions.StatusService
 local Contact = {}
 
 local since: { [Instance]: number } = {}
+local fields: { (point: Vector3) -> boolean } = {}
 
 local function near(root: BasePart, model: Model, sources: { Instance }): { Instance }
 	local found = {}
@@ -25,10 +26,24 @@ local function near(root: BasePart, model: Model, sources: { Instance }): { Inst
 	return found
 end
 
-local function touching(model: Model, sources: { Instance }): ({ string }, Instance?)
+local function within(point: Vector3): boolean
+	for _, field in fields do
+		if field(point) then return true end
+	end
+
+	return false
+end
+
+local function touching(model: Model, sources: { Instance }, everywhere: boolean): ({ string }, Instance?)
 	local names: { string }, heights: { [string]: number }, one: Instance? = {}, {}, nil
 
 	for _, piece in Fire.Parts.All(model) do
+		if everywhere then
+			heights[piece.Name] = Fire.Parts.Frame(piece).Position.Y
+			table.insert(names, piece.Name)
+			continue
+		end
+
 		for _, source in sources do
 			if Fire.Touches(source, piece) then
 				heights[piece.Name] = Fire.Parts.Frame(piece).Position.Y
@@ -50,10 +65,10 @@ local function look(model: Model, sources: { Instance }, now: number): boolean
 	local root = model:FindFirstChild("HumanoidRootPart")
 	if not root or not root:IsA("BasePart") then return false end
 
-	local close = near(root, model, sources)
-	if #close == 0 or StatusService:IsHitImmune(model) then return false end
+	local close, everywhere = near(root, model, sources), within(root.Position)
+	if (#close == 0 and not everywhere) or StatusService:IsHitImmune(model) then return false end
 
-	local names, source = touching(model, close)
+	local names, source = touching(model, close, everywhere)
 	if #names == 0 then return false end
 
 	since[model] = since[model] or now + Config.Contact.Catch
@@ -75,13 +90,17 @@ local function look(model: Model, sources: { Instance }, now: number): boolean
 	return true
 end
 
+function Contact.Field(field: (point: Vector3) -> boolean)
+	table.insert(fields, field)
+end
+
 function Contact.Step(now: number)
 	local world = workspace:FindFirstChild("World")
 	local live = world and world:FindFirstChild("Live")
 	local sources = Fire.Sources()
 	local inside: { [Instance]: boolean } = {}
 
-	if live and #sources > 0 then
+	if live and (#sources > 0 or #fields > 0) then
 		for _, model in live:GetChildren() do
 			if model:IsA("Model") and look(model, sources, now) then
 				inside[model] = true

@@ -99,6 +99,8 @@ changes nothing for callers that use it.
 Walks `ReplicatedStorage.Modules.Client` recursively **through Folders only**, collecting every
 ModuleScript it finds as a handler, then appends `ReplicatedFirst.Modules.ClientEffects`.
 
+- **`Net` is required first**, on its own line: it waits for the server's network values. Reached through `GlobalFunctions` instead, that wait runs inside a metamethod, where Luau can't yield ("thread is not yieldable"), and no handler loads. It only showed when a client started before its server had finished.
+
 It never descends into a ModuleScript. That distinction is what keeps a handler's own children
 private: `CombatHandler` is a directory-form ModuleScript, so its `Config` and `@Components` are not
 picked up as handlers in their own right. Group handlers into as many nested folders as you like;
@@ -273,6 +275,37 @@ Two things are deliberately left at module scope, and are the exception rather t
 pure lookup cache whose answer is the same for every character (`IdleComponent._animationExists`),
 and `CameraHandler._influenceLevel`, since a client has exactly one camera.
 
+### How the body moves
+
+Walking, sprinting and crouching share four small systems in `Character/MovementHandler`. Each owns one thing, so none of them fight.
+
+- **Pace** (`@Components/PaceComponent`) gives the body weight, and is the only thing on the client that writes `WalkSpeed`.
+  - `PropertiesHandler` leaves the wanted speed in the controller key `GoalSpeed`; Pace builds up to it, brakes from it and bends the path. Top speeds are untouched (10 / 35 / crouch 5).
+  - Measured: a walk is at full pace in 0.08 s and stops in 0.05 s; a sprint takes 0.3 s and stops in 0.15 s; turning a sprint right round takes 0.4 s.
+  - **Attacks, blocks and stuns** (`Config.Snap`) take their speed at once, so spacing in a fight is as it was.
+  - **It stands aside** for impulses, knockbacks and `Config.Yield` (swim, slide, roll, ragdoll, tackle, scenes), then picks up from the speed the body has left.
+  - **`MoveWish`** is the direction the keys ask for. `MoveDirection` is now where the body is really going, so a move that must obey the keys at once reads `PaceComponent.Wish(controller)` (the dash and the tackle do).
+- **Gait** (`Gait`) keeps the feet in time with the ground.
+  - **Rate:** a clip plays as fast as the body really moves. `Match` is how closely (0.7; the sprint 0.56): 1 never slips but looks hurried.
+  - **Phase:** a clip that takes over starts on the foot the last one left off on.
+  - **A new walk** needs its line in `Gait/Config.Clips`: the studs a second its planted foot moves at rate 1, and the share of the clip where the left foot is furthest behind.
+
+    | Clip | Ground speed | Phase |
+    |---|---|---|
+    | `WalkForward` / `Backward` | 5.2 / 5.3 | 0 |
+    | `WalkLeft` / `Right` | 4.7 | 0 |
+    | `CrouchForwardWalk` / `Backward` | 4.1 / 4.5 | 0.3 / 0.67 |
+    | `CrouchLeftWalk` / `Right` | 5 | 0.27 |
+    | `UniversalSprintAnim` | 18.1 | 0.75 |
+- **Strafe** (`@Components/StrafeComponent`) plays the one walk clip the heading needs. `Config.Sets` picks the set by status, so a new stance is one more line.
+  - **Diagonals** turn the body up to 45° toward where it is going instead of crabbing. Aiming, attacking, blocking and carrying (`Config.Square`) keep it square to the camera.
+  - The default `Animate` script only plays the idle, jump and fall now; it used to play a second walk under this one.
+- **Lean** (`@Components/LeanComponent`) tips the body on a spring: into a run, back against a stop, sideways into a turn.
+  - **Other players lean too** (`Others`), within 70 studs, worked out on each client from how they move. Nothing is sent.
+- **Jump** (`@Components/JumpComponent`): a jump pressed up to 0.18 s early goes off as soon as it is allowed, and one up to 0.09 s after an edge still counts.
+- **Camera height** has one owner. A move asks with `CameraHandler:HoldHeight(name, studs?)`, a landing with `CameraHandler:Dip(studs)`. Crouch holds −0.65, the slide −1.3, and a landing dips up to 0.9 by how hard it was.
+- **After a sprint** the body eases back round to the camera instead of snapping. An attack, a block or an aim still snaps it.
+
 ### Sprint and crouch
 
 `MovementHandler/Posture` keeps sprinting (Shift) and crouching (C) apart: only one is ever on.
@@ -281,7 +314,7 @@ and `CameraHandler._influenceLevel`, since a client has exactly one camera.
 - **The handover** blends the outgoing clips into the incoming ones over `Posture/Config.Fade` (0.25 s). Starting or stopping on its own keeps each component's own fades.
 - **Both keys are held inputs**, so a posture refused for a moment (blocking, aiming, stunned) starts once it's allowed, if its key is still down.
 - **Each component also refuses while the other's status is on** (`IsSprinting` / `IsCrouching`), so nothing that calls them directly can stack them.
-- **Sprint narrows the view:** `SprintComponent` holds `SPRINT_FOV` (-15°) through `CameraHandler:HoldFov("Sprint", …)` and lets go on stop or reset. `CameraHandler` writes `FieldOfView` every frame from its springs, so a tween on the camera would be overwritten.
+- **Sprint narrows the view:** `SprintComponent` holds −15° (`Config`) through `CameraHandler:HoldFov("Sprint", …)` while the body is running, and lets go when it stops, even with Shift still down. `CameraHandler` writes `FieldOfView` every frame from its springs, so a tween on the camera would be overwritten.
 - **A new exclusive posture** is one more `Postures` entry naming its component, which takes `Activate(controller, fade?)` / `Deactivate(controller, fade?)`, plus its key in `MovementHandler`.
 
 ### Head look
@@ -335,7 +368,7 @@ Pressing C while sprinting at speed slides instead of crouching (`@Components/Sl
 - **Posture owns it:** `Posture/Config.Slide` turns a Sprint → Crouch handover into the `Slide` posture when `SlideComponent:CanActivate` passes (grounded, moving, ≥ `MinEntrySpeed`, off cooldown). While it runs it counts as the crouch, so letting go of Shift doesn't end it.
 - **Endings:** standing up (speed or time), a ledge or a jump while the movement keys are still held **carries the sprint on** (`Slide.CarryOn`), whether or not C or Shift is held. The crouch only takes over once the player stops moving, and a fresh C press can slide again. Letting go of C ends it into whatever is held. A wall, water or any `CancelOn` status ends it on the spot.
 - **Hand-back:** on standing up or letting go, the slide's speed eases into the walk or sprint over `BlendOut.Time` (0.25 s) instead of snapping to it.
-- **Motion:** a horizontal `@impulse_velocity` (priority 1, below the dive) set every frame. Friction is scaled by the floor material; slopes pull both ways; the movement keys steer slowly and brake when held against it. `IsSliding` zeroes the walk speed. The camera sinks `CameraDrop` (1.3 studs, `Humanoid.CameraOffset`) with the body and rises back as the clips blend out.
+- **Motion:** a horizontal `@impulse_velocity` (priority 1, below the dive) set every frame. Friction is scaled by the floor material; slopes pull both ways; the movement keys steer slowly and brake when held against it. `IsSliding` zeroes the walk speed. The camera sinks `CameraDrop` (1.3 studs, through `CameraHandler:HoldHeight`) with the body and rises back as the clips blend out.
 - **Clips:** `SlideWindup` hands to `SlideLoop` as it ends (`Storage.Animations.Player.Movement`, Action2).
 - **Weapon in hand:** if a `<weapon>SlideLoop` clip exists for the `EquippedWeapon`, the slide loops that instead (`Config.Held`), and the weapon's idle stands aside while sliding (`IdleComponent`).
   - `BowSlideLoop` (99659195965912) is `SlideLoop` with the bow held upright in the lead hand and the arrow along the slide.
@@ -806,6 +839,14 @@ Arrows and torches are lit at a fire. Fire then spreads: to whoever is hit, to g
   - **Rain** puts one out in about 12 s under open sky, a storm in 6 (a weather's `Douses`: the share of a campfire it puts out each second).
   - **A carrier's wind** snuffs campfires, torches and grass under it at once (`Carrier.Gust`, the same wash its dust is drawn from).
   - Put out early, it keeps its fuel: a lit torch or a burning arrow through it lights it again. The map's own fires come back by themselves after 30 s of calm.
+- **The smoke signal** (`FireHandler/Signals`, `FireLibrary/Signal`): a column of smoke over a lit campfire, so other players can see where the camp is.
+  - **How tall:** about 230 studs, against a canopy of 100. It leans with the wind and passes through leaves and roofs.
+  - **By day** it is dark, because pale smoke is lost against the clouds. **By night** the fire lights its foot orange, and past 120 studs it glows brighter to show through the haze (`Clear`, `Far`, `Glow`).
+  - **How far:** clear at 120 and 400 studs by day. At night it is strong at 120 and faint at 400, because the arena's own night haze is thick.
+  - **It follows the fire:** it thins over the last 45 s of fuel. When the fire is out, the last smoke drifts off in about 20 s.
+  - **What has one:** a placeable with `Signal` (the campfire). A map's own fire can carry the `FireSignal` attribute, naming a `FireLibrary` look.
+  - **Seen from anywhere:** a placeable with a signal is `Persistent`, so streaming never hides it. Everything else placed is `Atomic`.
+  - **Cost:** about 48 big particles a fire, the nearest 8 fires at once. Low graphics levels cap particles, so more small ones would starve other effects.
 - **Standing in a fire** (`FireService/Contact`): whatever is in the flames for 0.3 s catches, usually the feet first. Players, NPCs and mobs all burn.
   - Beside it is safe. Hit immunity skips the check, so a roll is meant to pass through unburnt.
   - Optional `FireTouch` on the tagged instance sets how far out it burns; 0 never burns anyone.
@@ -838,7 +879,7 @@ Arrows and torches are lit at a fire. Fire then spreads: to whoever is hit, to g
   - **Measured:** shots 0.2–0.7 studs past an arm's outer edge, which the thin ray missed, stuck to the arm at its surface. One at 0.9 studs still missed.
 - **Hit-immune bodies are passed through** (`StatusService:IsHitImmune`: ragdolled, i-frames, in a scene; getting up is melee-only, so shots land then). The world ray skips them like a dodger (`Ray/Bodies.Immune`), and the body casts leave them out. The server already refused those hits, but the client used to show the arrow stuck.
 - **Into water:** a shot that crosses a `Water` part's top face goes in instead of sticking (`Ray/Water` finds the crossing, `Visual/Sink` plays it; `Config.Water`).
-  - Each client plays a small entry: an `Entry` ripple at 0.3 and `WaterSplash` at `Size` 0.3. The 3D `DiveSplash` droplets were removed (Jae, 2026-12-10), and the swim's entry and exit no longer throw them either (`SwimHandler` `DiveSplashEffect = ""`).
+  - Each client plays a small entry: an `Entry` ripple at 0.3, `WaterSplash` at `Size` 0.3 and the `Shot` splash (`Splash.Kind`). The 3D `DiveSplash` droplets were removed (Jae, 2026-12-10), and the swim's entry and exit no longer throw them either (`SwimHandler` `DiveSplashEffect = ""`).
   - **Thrown weapons** take the same path: a spear glided about 4 studs (it is slower) and its drop floated at the surface after 2.5 s.
   - **It glides, then floats up** (`Sink.At`): it keeps `Keep` (0.15) of its speed, loses it to `Drag` (2.5) and is pulled up by `Rise` (5), at most 2 studs a second. It then lies flat on the surface, `Float` (0.1) under.
   - **Shared path:** the client's copy and the server's drop follow the same closed-form path (`ProjectileService.Surfacing`). The server lays its drop floating where the shot comes up (`Drops.Float`), and that replaces each client's copy.
@@ -997,7 +1038,7 @@ Tents, campfires and anything else a player carries and puts down in the world. 
 
 - **Who does what:**
   - **`Libraries/PlaceableLibrary/<Name>`** (shared) is one placeable: its hotbar `Label` and any of the tuning below. Today: `Campfire`, `BasicTent`, `ReinforcedTent`.
-    - **`Sink`** sets it that many studs into the ground (the campfire 0.34, so nothing shows under its stones). **`Fuel`** is how many seconds its fire burns.
+    - **`Sink`** sets it that many studs into the ground (the campfire 0.34, so nothing shows under its stones). **`Fuel`** is how many seconds its fire burns. **`Signal`** names the smoke its fire sends up (see Fire).
   - **`Storage.Models.Placeables.<Name>`** (place-only) is the model it puts down, copied from Jae's `Workspace.AdditionalAssets` models. A different model name goes in the entry's `Model`.
   - **`PlacementRules`** (shared, `GlobalFunctions/World`) decides where one fits, the same way on the server and the placing client.
   - **`PlacementHandler`** (client, `Interface`) shows the ghost and asks to put it down.
@@ -1233,7 +1274,9 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
       `WindDirection` (a flat unit vector). These are UFG's WindShake names; `Sway` reads them.
   - **Gusts:** speed and power wander by `Gust`, and the heading by `Sway` degrees. They're read from noise
     at server time (wrapped at `WindWrap`, or the noise stops moving), so every client sees the same wind
-    with nothing sent. A change of sky blends the wind over the same `SkyFade`.
+    with nothing sent. A change of sky blends the wind over the same `SkyFade`. `GlobalWind` also blows up to
+    `WindSurge` (0.8) harder while a gust front (`Wind`, below) passes the camera.
+  - **The default wind** is the Forest's breeze (6 / 0.35 / 0.3), so an arena with no `Sky` of its own still moves.
   - No rain or weather emitter has `WindAffectsDrag`, so wind never moves a drop off its landing.
   - **The skies:**
 
@@ -1247,12 +1290,52 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
   - **Measured:** storm clouds on against off, 15.8 vs 16.7 ms (no cost seen). The storm crossfade
     takes the clouds from 0.55 / 0.35 to 0.95 / 0.85 and the wind from about 6 to 24 studs a second
     (gusting to 34) in 8 s, and back on clearing.
+- **Wind** (`EnvironmentHandler/Wind`, client; Jae: stylized wind through the whole world): the wind made visible and heard, in every arena, with no setup per arena.
+  - **Gust fronts** (`GlobalFunctions.WindFronts`): bands of gust that cross the ground downwind at 38 studs a second, about 120 studs apart. Read from noise at server time, so every client has the same gust in the same place with nothing sent. `At(x, z, clock)` gives 0 (lull) to 1 (heart of a gust).
+  - **What answers a gust:** everything below, plus the grass, trees and `GlobalWind`, so one gust is seen crossing them all together.
+  - **`Gusts`:** short, faint, broad wisps of air that ride over the ground, only where a gust is passing. Jae found the first version, long curling lines, "spaghetti": keep them short and straight.
+    - A path stops at walls, climbs what it can, and sails off cliffs. No path comes within `Closest` (14 studs) of the camera.
+  - **`Carried`:** loose bits that tumble, land, float on water and are picked up again by the next gust. Each kind has its own `Most`.
+    - **`Adrift`** (an arena's entry in `EnvironmentLibrary/Arenas`): kinds that blow in from anywhere outdoors. The City names `Scraps` (Jae: paper all through the city).
+  - **`Dust`:** low sheets skimming bare ground, in the ground's own colour. `Sheets` draws these and the `Gusts`. Grass, wood, metal and the like give none (`Skip`).
+    - A floor with a painted texture (`SurfaceAppearance`) can't be read by a script: give it a `FootstepColor`, or it uses `Unread`.
+    - `Plain` fades the sheets near the camera and as they blow straight at or away from it.
+    - `Skin` finds thin patches laid on a floor that don't collide, such as the City's dirt.
+  - **`Dirt`** (`Config.Dirt`): dust kicked up off `Loose` ground (`Sand`, `Ground`), which `Dust` leaves alone. A `Patch` of ground gives off a short breath of soft puffs, which drift on `GlobalWind` and fade.
+    - **The patch never moves.** Jae turned down drawn sheets ("a collective of wind patterns with specks"), then a source dragged along the ground ("inching forward").
+    - **Colour:** the hue is tan (`Dry`, `Tan`), and the brightness is the floor's own times `Lift`, never under `Least`. One fixed brightness glowed like fire on the City's dark dirt.
+    - **`Shade`** dims it at night and in shadow, found by one ray toward the sun. It pales as it dims, since the colour grading turns dark tan orange.
+    - None lifts under a roof or tree, or within `Grass` (3 studs) of standing grass.
+  - **Sheet images:** a Beam runs an image's height along its length, so level art is stored turned on its side. From the other side it draws upside down, so `Left` lists a second set.
+    - A Beam is a solid slab until its image has loaded. `Kept` holds a speck of each in view.
+  - **`Air`:** two looped sounds under `Environment.Wind`: a steady `Breeze`, and a `Gust` that swells as a front passes the camera.
+  - **Shelter** (`Probe`): under a roof within `Open.Up` (45 studs) the sound drops to `Indoors` (0.3) and nothing starts there. Nothing blows while the camera is underwater.
+  - **`Shelters`** (an arena's entry): walled places gusts barely reach. `Path` names the part under the arena's model, `Share` is how much of a gust gets in, and `Without` lists carried kinds kept out.
+    - The City's coliseum keeps 0.3 and has no `Scraps` (Jae: little wind and no papers there).
+    - It works inside `WindFronts` (`Shelter`, `Calm`), so grass, trees and sound are calm there too, easing over 24 studs (`Edge`).
+  - **Strength** comes from the wind contract, so a weather or an arena's `Sky.Wind` drives it with nothing more to set. `Detail` lowers the rates to `Least` (0.45) on weak devices.
+  - **A new arena** needs nothing. Tag its plants and loose paper (see Sway) for leaves and scraps.
+  - **A new carried bit:** a module in `EnvironmentLibrary/Carried` with its images, the sway tags it is torn `From`, and how it falls. It is torn from what is near the camera. Give it `Aloft` to let an arena's `Adrift` name it.
+    - **Off the ground instead:** give it `Ground` (materials) and no `From`. `Burst` is how many come up together, `Tufts` starts them at the tips of tall grass, and `Sunlit` lightens them against it.
+
+    | Kind | Torn from | Where |
+    |---|---|---|
+    | `Leaves` | `WindTree`, `WindCanopy`, `WindFoliage` | Anywhere; takes the plant's colour |
+    | `Scraps` (newspaper, flyer, crumpled page, torn bit) | `WindLitter` | Open sky only; everywhere in the City but the coliseum |
+    | `Blades` (cut grass, 5–9 at a time) | `Grass` and `LeafyGrass` ground, `WindGrass` tufts | Open sky only, within 48 studs |
+
+  - **Which are shared:** the gusts, the grass and the trees are the same for everyone. Each wisp, leaf, blade, paper, dust sheet and puff of dirt is each client's own.
+  - **Measured (Studio):** scripts 0.14 ms a frame on the Amphitheater's sand and 0.58 ms in deep Forest grass, nearly all of it leaves and blades. In the coliseum, 30 s gave no paper, 0.03 wisps and 3 blades on average, against 17 papers, 2 wisps and 17 blades on a street. Dense Forest grass with the gusts on against off, 12.83 vs 12.82 ms. `Dirt` alone is about 0.005 ms, with single frames up to 0.37. Indoors in the City, the breeze falls from 0.18 to 0.05 and the gust from 0.50 to 0.06.
 - **Sway** (`EnvironmentHandler/Foliage/Sway`, client, on `GlobalFunctions.WindShake`): map parts carrying a sway
   tag lean and flutter with the wind contract.
   - **Tags** (CollectionService, on the map's parts; the Forest's are tagged in its ServerStorage master):
     `WindTree` (tree `Leaf` parts and ferns, 14,021), `WindFoliage` (bushes and flowers, 1,833), `WindGrass`
     (grass blades, 12,351). A new map sways by tagging its foliage the same way.
-  - **Classes** (`Config.Sway.Classes`, `WindTree` and `WindFoliage`): `Power` (lean per unit of
+    - The City (tagged 12-23, place-only): `WindCanopy` (whole crowns in one mesh, 359), `WindHanging` (vines
+      and flags, 282), `WindFoliage` (bushes and grass cards, 627), `WindLitter` (paper and trash, 263).
+    - `WindLitter` never moves; it marks where `Scraps` come from.
+  - **Classes** (`Config.Sway.Classes`; all but `WindGrass`): `Hold` (`"Base"` or `"Top"`: the edge it leans about,
+    for parts with no useful pivot; a crown at its trunk, a flag from its top), `Power` (lean per unit of
     `WindPower`), `Speed` (on top of `WindSpeed` × `Sway.Speed`) and `Distance` (reach from the camera,
     scaled by `Detail` down to `Sway.Least`). A class at `Distance` 0 isn't watched. Grass has its own
     module (below).
@@ -1266,6 +1349,8 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
     - **Smooth by design:** the swing's clock adds up wind speed over time, so gusts speed it up or slow
       it down without a jump. Changes in power ease in over `Ease`. The phase rolls along `Sky.Heading()`
       (`Wave`), so gusts sweep across the canopy.
+    - **Gusts:** the lean runs from `Lull` (0.7) to `Surge` (2.1) of itself as a front crosses, never past `Most`
+      (0.3 rad). `Rush` pushes the swing on as it arrives, so leaves answer together.
     - **Cost control:** a part is only moved once its edge has moved `Step` degrees of view, so far parts
       move less often. Parts fade to rest over the last `Fade` studs of their reach, and go back to rest
       past it.
@@ -1291,7 +1376,8 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
     leans about its bottom centre. Part of the lean (`Bias`) holds steady with the wind and the rest swings
     on a sine wave, so grass bends with the wind rather than flapping about upright.
   - The wind's `WindPower` and `WindSpeed` scale `Lean` and `Rate` from the breeze they're set for
-    (`CalmPower`, `CalmSpeed`), and the lean points along the gusting `WindDirection`.
+    (`CalmPower`, `CalmSpeed`), and the lean points along the gusting `WindDirection`. A gust front lifts it from
+    `Lull` (0.7) to `Surge` (2.6), up to `Most` (32°), so a band of bowed grass is seen crossing a field.
   - **The wave:** its phase rolls across the grass along the sky's steady heading (`Sky.Heading()`). On
     the gusting heading, the Forest's distance from the origin turned each wobble into a jump.
   - **Walking through:** tufts within `PushRadius` of any player's feet (`Grass/Walkers`, every player in
@@ -1783,6 +1869,38 @@ A spherical shell of glowing hexagon cells round the arena (Jae, 2026-12-16). It
   - **Measured:** the setup put the Dummy 11.7 studs from the caller; a 3 s shrink hit them three times (100 → 70) while knocking them in.
 - **Console:** `border` says where it is and how far inside you are; `border here <radius>` raises one round you; `border raise <radius>` resizes it in place; `border shrink <radius> [seconds]` closes it; `border off` takes it down. `debug on` prints each ricochet's turn.
 
+### Disasters
+
+During a match, a disaster strikes one sector of the arena's clock at a time. The Forest has the first one, a wildfire. An arena without `Disasters` in its entry has none.
+
+- **Who does what:**
+  - **`GlobalFunctions/World/Disaster`** (shared): the plan, written once per disaster to Workspace attributes in server times. `Current` reads it, and `Sweep.Arrives` gives the time the front reaches any point. The server's damage, the clients' drawing and the mobs' escape all read that one function.
+  - **`World/DisasterService`** (server): picks the sector and the kind, plans it, runs it and ends it.
+  - **`System/DisasterHandler`** (client): draws it. Whoever joins half way through sees the same thing.
+- **Adding one** takes three modules with the same name, and a line in the arena's `Pool`:
+  - `EnvironmentLibrary/Disasters/<Kind>`: its numbers.
+  - `DisasterService/Kinds/<Kind>`: what it does.
+  - `DisasterHandler/Kinds/<Kind>`: what it looks and sounds like (`Step`, `End`).
+- **When and where** (`Disasters` in `EnvironmentLibrary/Arenas/<Arena>`):
+  - The first comes 120–150 s into a match, and the next 100–160 s after one ends.
+  - **Round the clock in order** (Jae): a match opens on any sector, then each strike is the next one clockwise seen from above, with or without tributes there. The zones are numbered anticlockwise, so that is `Turn = -1`: 6, 5, 4 and so on. One that can't strike yet (rain, a closing border) is waited for, not skipped.
+  - It starts 80 studs behind the outermost tribute there, about 4 seconds away. It stays inside the border and stops 440 studs from the centre.
+- **The wildfire:**
+  - **No warning** (Jae): keeping count of the clock is the warning. Fire, smoke and sound all start at once (`Warn = 0`; another kind can have one).
+  - **Speed:** 18 studs a second, faster than a walk and slower than a sprint. Outrun it, cross to the next sector, or get into water.
+  - **In it:** a tribute who stands still dies in about 6 s. One who sprints straight through lost 16 health (measured).
+  - **Ground:** each spot burns for 3.2 s. Grass and bushes burn away and canopy blackens for the rest of the match (`FireService:Char`); a rebuilt or reused map gets them back.
+  - **Rain** stops it, and it never starts in a weather that `Douses` (`Dry`).
+- **How it is drawn** (`Kinds/Wildfire`): fixed cells on the ground catch as the front reaches them and burn out where they stand, so nothing slides along the ground.
+  - **Layers:** `Flames` near the camera, `Haze` (sparks and close smoke, one for every few flames), `Far` for a distance, and `Pall`, the smoke seen from the arena's middle.
+  - **Cost:** 2.5 ms a frame at its worst, from a fixed camera in Studio; it was 3.8 ms with more, smaller patches. Draw calls peak at 481, from 812. `Most` in each layer is what it costs.
+  - **`Glow`:** 4 lights last as long as the front and follow it. Lights tied to the cells flashed on and off.
+- **Sound** (`Roar`): `Fire.Start` plays once as it starts, and `Fire.Roar` and `Fire.Crackle` swell in under it over 9 s (Jae asked for the start into the charge). `Roar` is a placeholder, Gon's scissors charge.
+- **Mobs** (`Brain/Branches/Shared/Evacuate`): they run for the nearer side of the sector, wait until it has passed their home, then go back.
+- **`FireService:Field(fn)`** gives the fire's contact damage another source: any function that says whether a point is in flames.
+- **Test it:** `disaster Wildfire here`, in test mode. `disaster` alone says which sector is next, and when.
+- **Not measured:** the server's cost, two players, phones.
+
 ### Arena opening
 
 Each tribute stands in a `TributeRoom` below the arena. The glass closes round them and a piston lifts their platform up into it, all in first person.
@@ -1960,8 +2078,17 @@ the part is the volume, its top face is the surface.
     - It's a client gate. The server doesn't see `IsSwimming`.
     - Add a status to `CombatLock` to gate combat the same way.
   - **Seen by everyone:** `Movement.SwimBody` (bubbles and trails on the limbs while diving),
-    `Movement.WaterSplash` (spray, sound and the `Entry` sheet; the kit's own flat ripple emitters are skipped)
+    `Movement.WaterSplash` (spray, sound, the `Entry` sheet and its splash; the kit's own flat ripple and splash emitters are skipped)
     and `Movement.DiveSplash` (droplets; its BasePart rings are gone) go out through `EffectService`.
+- **Splashes** (`GlobalFunctions.Splashes`, client): the water thrown up over the ripple, as a crown of painted sheets. `Splashes.Emit(kind, at, scale?)`; a new kind is an entry in `Splashes/Config.Kinds`.
+  - **Kinds:** `Entry` (a body going in: 8 studs, up to 11 for a hard dive), `Exit` (jumping out, 5.4) and `Shot` (an arrow or thrown weapon, 3).
+  - **`WaterSplash` picks it:** the kind named like the ripple it lays, at the same scale. Ripples laid straight through `Ripples` (rain, storm chop, shore spray, wading) throw nothing up.
+  - **The lake's own look:** the art is the lake's web pulled up into the air, in two white layers. `Config.Layers` tints them: a see-through blue `Body` under bright `Lines`, in colours measured off the drawn lake.
+    - The first version was pale, solid and feathery, and Jae rejected it: it didn't match the water. Judge any new art beside the lake, by day and by night.
+    - The lines carry a little light of their own (`LightInfluence` 0.88), or they go duller than the lake's at night.
+  - **A crown from any side:** one sheet in the middle and one to each side, all facing the camera. The left one leans left and the right one leans right. With seven sheets the lines tangled.
+  - **Pacing:** `Rush` bursts it out quickly and lets it fall slowly, because waves hide the first frames.
+  - **Not particles:** pooled `SurfaceGui` parts, 25 frames each, at most 60 up at once, nothing past 220 studs. Drawn as particles, it often lost sheets.
 - **Ripples** (`GlobalFunctions.Ripples`, client): 2D flipbook sheets (the Broken Crests pack) laid flat on
   the water, replacing the 3D ripples. `Ripples.Emit(kind, at, travel?, options?)`; a new kind is an entry in
   `Ripples/Config.Kinds`.
@@ -3234,6 +3361,34 @@ own screen.
     fires it, not the ordinary plunges on that clip).
 - **Measured:** all three tinted the same (204,142,105, the Torso colour), with none on an E plunge.
 
+### Smear frames
+
+- **One client handler** (`SmearHandler`): a fast limb is replaced, for one held moment, by torn slashes along the path it took, like a drawn smear frame. It sits on top of the movement afterimages, which are unchanged.
+- **Three steps a swing**, taken from Jae's reference clip:
+  - **`Teeth`:** past `Floor` studs a second, the limb's trailing edge tears. The teeth are at most 0.5 stud, stiff, and kept 1/24 s a set.
+  - **`Slash`:** just past its fastest point, the limb goes (`Hide`) and slashes fill its path. They are drawn once and held 0.045 s.
+  - **The limb is back** at its new pose, with teeth until it slows.
+- **Nothing stretches.** Earlier versions stayed joined to the limb and sprang back to it, which Jae read as "stretching gum". A drawing must never change shape while it shows.
+- **Speed decides, not timing** (`Swing`): a limb earns a drawing by its peak speed (`Slash`) and the studs it swept (`Least`). Slower limbs then join in (`Join`), so the body smears as one.
+- **Which clips** (`Config.Moves`, by clip name): the six melee hits, sprint, jumps, landings, dodges, slide, swim dashes and dives, pushes, tackles and the recovery.
+  - **Adding one** is a line there; `{}` takes the defaults. `Floor`, `Slash` and `Most` set when teeth start, when a drawing is earned and how long a path it covers.
+  - **`Calm`** is for clips that loop (sprint, sprint fall). The limb never vanishes, and it keeps one set of teeth a swing in its true colour. Drawings on every stride flickered, with the limb's shadow going too.
+  - **Calm teeth show side-on only** (`Teeth.SideOn`): pointed at the camera they were a flat panel flashing on the arm.
+  - **`Leap`** lists moments of a clip that all four limbs are drawn, along their path through the air, body travel included. The sprint jump uses it at 0.08 and 0.2 s, because its limbs barely move; the jump out of a slide plays the same clip.
+  - **Weapon swings are left out**: their smear is in the weapon's own VFX. `Under` names the limbs that still smear while a weapon clip has the rest.
+- **How a drawing is made:**
+  - **`Poses`** keeps 0.32 s of joint poses, so it bends along the real arc, back to where the stroke began.
+  - **Slivers:** 12 rows in 3 ragged patches, pointed at both ends, with gaps. Two thin crescents (`Arcs`) trace the limb's end.
+  - **`Sheet`** writes it to one of 5 fixed-size EditableMeshes; a sixth character smearing at once gets none.
+- **Colour matches the player** (`Tint`): each strip takes the colour of the very spot it is torn from, on the side it trails from. A white collar smears white, a navy sleeve navy, a bare hand in that player's own skin.
+  - **`Colours`** holds what each outfit looks like: 12 bands down each limb, two across, on four sides. A live game can't read a texture, so these are measured ahead.
+  - **`Shade`** (on `Slash` and `Teeth`) brightens each strip without changing its hue, so neighbours show apart.
+  - **`Color.Material`** is matt. SmoothPlastic reflects the sky and turned a burgundy sleeve's strips navy.
+  - **New clothing:** add its set name to `tools/smear-colours.luau`, run it in Studio's Edit mode and paste its lines into `Colours`. One colour, or 12 (one a band), also works, and so does a `SmearColor` attribute on the piece. With none, it takes the piece's `Color`.
+  - **Peacekeeper and Invigilator** can't be read by script (no permission), so theirs were measured from an evenly lit screenshot. The same method on Set2M landed within 6 of 255 of its texture (median).
+- **Hidden** in first person and in stealth (`Hidden`), and past `Range` (90 studs).
+- **Measured** in Studio, one character: 0.24 to 0.41 ms a frame on average while sprinting or jumping, 2.1 ms at worst (the frame a drawing is made).
+
 ### Mob visual kits
 
 - **Where:** `Storage.Particles.CombatVFX.Mobs.<Mob>`, one Model per effect, each with a `RootPart` PrimaryPart standing where the authoring rig's root stood, so `VisualsCore` sets it on the mob's own `RootPart` (`Settings.Host`).
@@ -3307,7 +3462,7 @@ Every sound effect lives in `Libraries/SoundLibrary` or as a Sound instance unde
   - `Weapons/Dagger.luau`'s `Hit` is `Weapons.Dagger.Hit`; the bow's `Impact.Rock` is `Weapons.Bow.Impact.Rock`.
   - Categories: `Weapons` (keyed like `WeaponsLibrary`, so the fists are `Melee`), `Abilities` (`Push`, `Grab` = the chokehold, `Tackle` = the dive), `Mobs` (keyed like `MobLibrary`), `Environment` (`Arenas.<Arena>`: an arena's looped track, named by its `Sounds`).
 - **Adding a sound for something already wired** is data only. For example, `Hit` in `Mobs/Wolf.luau` would play at once on the wolf's bites. A new clip cue is a line in `AnimationVisualsHandler/Config.Sounds`.
-  - An entry is `{ Ids = { … } }` plus optional `Volume`, `PlaybackSpeed`, `Pitch`, `Looped`, `StartAt`, `Trim`, `RollOffMaxDistance`, `Cycle` (`SoundTypes.Entry`).
+  - An entry is `{ Ids = { … } }` plus optional `Volume`, `PlaybackSpeed`, `Pitch`, `Looped`, `StartAt`, `Trim`, `Region` (the stretch of the file a loop keeps to), `RollOffMinDistance`, `RollOffMaxDistance`, `Cycle` (`SoundTypes.Entry`).
   - **`Pitch = 0.08`** makes each play's `PlaybackSpeed` stray up to 8% either way at random (0.92–1.08×, on top of any set speed), so repeats don't sound identical. Player footsteps use it.
   - **`Trim = { [assetId] = seconds }`** starts one variant that far in, for an upload with dead air before its sound (Dagger whiff 2's swoosh lands ~0.4 s in, so it starts at 0.36). Trident hit 3 starts at 0.25 (silent for its first 0.28 s). `StartAt` does the same for every variant.
   - **Picking a variant:** by default each play picks one id at random and never repeats the last one.
@@ -3357,7 +3512,8 @@ Every sound effect lives in `Libraries/SoundLibrary` or as a Sound instance unde
     - **Check a sound's length before cueing it per beat.** A take that already holds every hit, cued on each `Hit` marker, stacks up to five copies at once.
 - **Clean-up:** a one-shot destroys itself (and any world-position holder) when it ends. A looped one plays until stopped.
 - **Mixing:** each top-level category plays through a `SoundGroup` of that name in `SoundService`, client-side only (`Config.Groups` volumes). A group already placed there is used instead of making one.
-- **Preloading:** `PreloadHandler` adds `SoundService:PreloadList()` to its batch, so every library id loads with the rest of `Storage`.
+- **Preloading:** `PreloadHandler` adds `SoundService:PreloadList()` to its batch, so every library id loads with the rest of `Storage`. `Splashes.PreloadList` does the same for the splash sheets, and keeps them drawn in a corner pixel: an image never drawn before comes up a frame or more late.
+  - **Hand it instances, not ids:** `PreloadAsync` fails on a bare image id and loads the same one from an `ImageLabel`.
   - **Resident copies keep sounds on time.** A fresh `Sound` of an id with no other copy alive reloads its file and starts ~0.23 s late, two-thirds of a sprint step.
     - So each client keeps one silent, never-played copy of every id in `SoundService.Resident` (`Config.Resident`): the preloaded ones, plus any id the first time it plays.
     - With a copy held, a new `Sound` starts within a frame (0.005–0.02 s).
@@ -3384,6 +3540,7 @@ loadmatch [arena]          opening [all] [seconds] | opening stop
 carrier [aggro]            slain [name]
 archer [miss|hit|fire|off] [count]
 fire [camp|me|arrow|off]
+disaster [kind|stop] [1-12|here]
 ```
 
 `spawn Dummy Sword 2` drops two sword dummies; `arm` re-equips every NPC in `World.Live` (Melee

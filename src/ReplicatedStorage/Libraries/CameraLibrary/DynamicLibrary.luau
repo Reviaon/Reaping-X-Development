@@ -8,6 +8,11 @@ return {
 	ReturnFovSpeed = 12,
 	HoldFovSpeed = 8, --@ How fast a held FOV change (HoldFov) eases in and back out
 
+	Sink = {
+		Speed = 13, --@ How fast the view goes down with a crouch or a slide (HoldHeight) and back up; 13 is there in about 0.3 s
+		DipSpeed = 17, --@ The same for the give under a landing (Dip): lowest after 0.06 s, back up by 0.3 s
+	},
+
 	Punch = {
 		Speed = 16,
 		Damper = 0.6,

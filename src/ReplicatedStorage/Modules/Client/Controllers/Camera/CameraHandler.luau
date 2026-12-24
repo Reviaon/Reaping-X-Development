@@ -44,6 +44,8 @@ local TRANSITION_OUT_SPEED = 30
 
 local ROTATION_SPEED = 20
 local USE_SMOOTH_ROTATION = false
+local RETURN_RATE = 16 --@ How quickly the body comes round to the camera after a sprint let it face its own way; a swing, an aim or a block still faces at once
+local RETURN_SNAP = { IsAttacking = true, IsAiming = true, IsBlocking = true, IsDiving = true }
 local USE_DYNAMIC_INFLUENCE = false
 
 --@ Dynamic camera offset (drift) — tune to taste.
@@ -87,7 +89,16 @@ local heldFov = Spring.new(0)
 heldFov.Speed = DynamicLibrary.HoldFovSpeed
 heldFov.Damper = 1
 
+local sink = Spring.new(0)
+sink.Speed = DynamicLibrary.Sink.Speed
+sink.Damper = 1
+
+local dip = Spring.new(0)
+dip.Speed = DynamicLibrary.Sink.DipSpeed
+dip.Damper = 1
+
 local fovHolds = {}
+local heightHolds: { [any]: number? } = {}
 local lockHolds: { [any]: boolean? } = {}
 local viewHolds: { [any]: boolean? } = {}
 local viewBefore: { Mode: Enum.CameraMode, Distance: number }? = nil
@@ -396,11 +407,12 @@ function CameraHandler:Cleanup(controller)
 	kickToken += 1
 
 	table.clear(fovHolds)
+	table.clear(heightHolds)
 	table.clear(lockHolds)
 	table.clear(viewHolds)
 	applyView()
 
-	for _, spring in { punchFov, punchRoll, sceneFov, swayRoll, kickFov, heldFov } do
+	for _, spring in { punchFov, punchRoll, sceneFov, swayRoll, kickFov, heldFov, sink, dip } do
 		spring.Target = 0
 		spring.Position = 0
 		spring.Velocity = 0
@@ -478,6 +490,24 @@ function CameraHandler:HoldFov(key: any, fov: number?)
 	end
 
 	heldFov.Target = total
+end
+
+--@ Studs the view is lowered while held (negative); the lowest held wins, so a slide out of a crouch doesn't sink twice.
+function CameraHandler:HoldHeight(key: any, studs: number?)
+	heightHolds[key] = studs
+
+	local lowest = 0
+
+	for _, held in heightHolds do
+		lowest = math.min(lowest, held)
+	end
+
+	sink.Target = lowest
+end
+
+--@ One give of the view, `studs` deep at its lowest, that comes back up on its own.
+function CameraHandler:Dip(studs: number)
+	dip.Velocity -= studs * dip.Speed * math.exp(1)
 end
 
 --@ ShiftLock's view without ShiftLock itself: while anything holds it, the mouse turns the camera
@@ -585,6 +615,8 @@ function CameraHandler:ToggleShiftLock(state, controller)
 			state
 		)
 
+		local free, away = false, 0
+
 		RunService:BindToRenderStep("ShiftLockRotation", Enum.RenderPriority.Camera.Value + 1, function(dt)
 			if not (Character.Parent and HumanoidRootPart.Parent) then return end
 
@@ -598,7 +630,15 @@ function CameraHandler:ToggleShiftLock(state, controller)
 				local targetCFrame
 	
 				local _, camY = Camera.CFrame:ToOrientation()
-				targetCFrame = CFrame.new(rootPos) * CFrame.Angles(0, camY, 0)
+
+				if free then
+					local _, rootY = HumanoidRootPart.CFrame:ToOrientation()
+					away = (rootY - camY + math.pi) % (2 * math.pi) - math.pi
+					free = false
+				end
+
+				away = if controller.StatusService:CheckStatuses(Character, RETURN_SNAP) then 0 else away * math.exp(-RETURN_RATE * dt)
+				targetCFrame = CFrame.new(rootPos) * CFrame.Angles(0, camY + away, 0)
 				
 				if USE_SMOOTH_ROTATION then
 					_, camY = Camera.CFrame:ToOrientation()
@@ -608,6 +648,7 @@ function CameraHandler:ToggleShiftLock(state, controller)
 					HumanoidRootPart.CFrame = targetCFrame	
 				end	
 			else
+				free = true
 				Humanoid.AutoRotate = true
 			end
 		end)
@@ -627,6 +668,18 @@ function CameraHandler:ToggleShiftLock(state, controller)
 	end
 end
 
+local function applyHeight(humanoid: Humanoid)
+	local offset = sink.Position + dip.Position
+
+	if math.abs(offset) < 1e-3 then
+		offset = 0
+	end
+
+	if math.abs(humanoid.CameraOffset.Y - offset) > 1e-3 or (offset == 0 and humanoid.CameraOffset.Y ~= 0) then
+		humanoid.CameraOffset = Vector3.new(0, offset, 0)
+	end
+end
+
 function CameraHandler:IsShiftLockEnabled()
 	return shiftLockEnabled
 end
@@ -636,6 +689,10 @@ function CameraHandler:UpdateOrigin(DeltaTime, controller)
 	local Character = controller.Character
 
 	local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
+
+	if Humanoid then
+		applyHeight(Humanoid)
+	end
 
 	if not (origin and Character and Humanoid) then
 		controller._camera_world_lag = Vector3.zero

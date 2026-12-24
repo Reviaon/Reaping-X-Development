@@ -2,6 +2,7 @@
 local RunService = game:GetService("RunService")
 
 local Config = require("@self/Config")
+local Pace = require("./PaceComponent")
 
 local DiveComponent = {}
 
@@ -100,11 +101,10 @@ local function faceDirection(root: BasePart, direction: Vector3): CFrame
 end
 
 --@ The held movement keys as a world direction; nil with none held
-local function moveDirection(character: Model): Vector3?
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	local moving = humanoid and humanoid.MoveDirection * Vector3.new(1, 0, 1)
+local function moveDirection(controller): Vector3?
+	local moving = Pace.Wish(controller)
 
-	return if moving and moving.Magnitude > 1e-3 then moving.Unit else nil
+	return if moving.Magnitude > 1e-3 then moving.Unit else nil
 end
 
 --@ The dive direction a camera-relative heading is closest to
@@ -116,8 +116,8 @@ local function cardinalOf(offset: Vector3): string
 	return offset.Z > 0 and "S" or "W"
 end
 
-local function runDirection(character: Model, root: BasePart): Vector3
-	local moving = moveDirection(character)
+local function runDirection(controller, root: BasePart): Vector3
+	local moving = moveDirection(controller)
 
 	if moving then
 		return moving
@@ -229,7 +229,7 @@ function DiveComponent:Activate(controller)
 	end
 
 	local _trove = controller.Trove.new()
-	local _runDirection = _isSprinting and runDirection(_character, _root) or nil
+	local _runDirection = _isSprinting and runDirection(controller, _root) or nil
 	local _facing = if _runDirection then faceDirection(_root, _runDirection) else faceCamera(_root)
 	local _lockedDirection = planarDirection(_facing, _direction)
 	local _carry = carriedSpeed(_root, _lockedDirection)
@@ -329,7 +329,7 @@ function DiveComponent:Activate(controller)
 		--@ A dive out of a run hands back at the run's speed, which only suits someone still running.
 		--@ With the movement keys let go, or a swing holding the walk speed down, it coasts on down
 		--@ to the cutoff at the standing dive's rate instead of stopping dead
-		local _running = moveDirection(_character) ~= nil
+		local _running = moveDirection(controller) ~= nil
 			and not controller.StatusService:CheckStatuses(_character, { IsAttacking = true })
 
 		if _carry > Config.CutoffSpeed and not _running then
@@ -362,7 +362,7 @@ function DiveComponent:Activate(controller)
 
 		--@ Still steered by the movement keys after the swing, as the sprint dive was
 		if _travel and _velocity.Parent then
-			local _moving = moveDirection(_character)
+			local _moving = moveDirection(controller)
 
 			if _moving then
 				_travel = turnToward(_travel, cameraYaw():VectorToObjectSpace(_moving), dt)
@@ -371,7 +371,7 @@ function DiveComponent:Activate(controller)
 
 		if _sprintDive then
 			if _runDirection then
-				_runDirection = turnToward(_runDirection, runDirection(_character, _root), dt)
+				_runDirection = turnToward(_runDirection, runDirection(controller, _root), dt)
 
 				faceDirection(_root, _runDirection)
 			end

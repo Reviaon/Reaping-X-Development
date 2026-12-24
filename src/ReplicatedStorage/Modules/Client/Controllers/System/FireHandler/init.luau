@@ -6,6 +6,7 @@
 	- **Drawn:** fires the server marks with a kind (burning brush, a lit torch) get a pooled flame from the `FireLibrary` look of that name, nearest first
 	- **Char:** a plant that burns blackens and falls to stubble or a husk as it does, and stays that way
 	- **Low:** a hearth sinks over its last seconds; put out, it goes in a puff and smokes on
+	- **Signals:** a placed campfire sends up a column of smoke everybody can see over the trees; by night the fire lights it from below. Put out, the last of it drifts away
 	- **Hearths:** the nearest few fires crackle
 	- **Prompt:** beside a fire with an unlit arrow or torch in hand, one prompt offers to light it; beside a cold hearth holding something lit, it offers to light the hearth
 	- **`Light`** asks the server to; the bow asks too, once its arrow's tip has been held in a fire (`Arrow/Ember`)
@@ -18,6 +19,7 @@ local Drawn = require("@self/Drawn")
 local Hearths = require("@self/Hearths")
 local Low = require("@self/Low")
 local Prompt = require("@self/Prompt")
+local Signals = require("@self/Signals")
 
 local FireHandler = Jloader.CreateHandler({ Name = script.Name })
 
@@ -40,6 +42,7 @@ function FireHandler:Load()
 	task.spawn(Drawn.Run)
 	task.spawn(Hearths.Run)
 	task.spawn(Low.Run)
+	task.spawn(Signals.Run)
 
 	task.spawn(Prompt.Run, function()
 		self:Light()

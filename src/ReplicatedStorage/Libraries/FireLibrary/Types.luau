@@ -10,6 +10,8 @@ export type Streaks = {
 	Layers: { [string]: { [string]: any } },
 }
 
+export type Shade = { Color: ColorSequence, LightInfluence: number }
+
 export type Entry = {
 	Box: boolean,
 	Layers: { [string]: { [string]: any } },
@@ -17,6 +19,7 @@ export type Entry = {
 	Streaks: Streaks?,
 	Catch: { [string]: number }?,
 	After: { Layer: string, Seconds: number }?,
+	Night: { [string]: Shade }?,
 	Sink: number,
 	Stand: number?,
 }

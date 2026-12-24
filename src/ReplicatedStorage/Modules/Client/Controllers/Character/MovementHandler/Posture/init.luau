@@ -140,6 +140,12 @@ function Posture.Release(controller, components: Components, name: string)
 	Posture.Settle(controller, components)
 end
 
+function Posture.Refresh(controller, components: Components)
+	if next(stateOf(controller).held) == nil then return end
+
+	Posture.Settle(controller, components)
+end
+
 function Posture.Reset(controller)
 	local state = stateOf(controller)
 	table.clear(state.held)

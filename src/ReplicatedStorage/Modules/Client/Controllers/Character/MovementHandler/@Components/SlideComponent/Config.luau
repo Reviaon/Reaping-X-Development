@@ -70,8 +70,7 @@ return {
 	StopFade = 0.3, --@ Seconds the slide's clips blend out on standing up
 	JumpFade = 0.12, --@ Seconds they blend out into a jump
 
-	CameraDrop = -1.3, --@ Studs the camera sinks with the body through the slide; rises back over the clips' blend out
-	CameraDropTime = 0.3, --@ Seconds the camera takes to sink
+	CameraDrop = -1.3, --@ Studs the camera sinks with the body through the slide; rises back as it ends (`CameraHandler:HoldHeight`)
 
 	Fov = -8, --@ Degrees held on the camera's FOV through the slide (sprint holds -15)
 

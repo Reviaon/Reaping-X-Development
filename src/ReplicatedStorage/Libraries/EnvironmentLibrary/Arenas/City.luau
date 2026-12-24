@@ -3,6 +3,14 @@ return {
 	Lighting = "Abandoned City Arena", --@ Folder under `Storage.Lighting`; one preset per time of day
 	DayLength = 960, --@ Real seconds for a whole day
 	StartHour = 8, --@ Hour the clock reads when this arena starts
+	Adrift = { "Scraps" }, --@ Loose bits (`Carried`) the wind blows about everywhere outdoors, not only off their tagged parts (Jae: paper all through the city)
+	Shelters = { --@ Walled places the wind barely reaches, by name; each as round as the part at its `Path` is wide
+		Coliseum = { --@ Jae: little gusts through it, and no paper
+			Path = { "Main", "Assets", "MAIN ARENA", "Walls" }, --@ Under the map
+			Share = 0.3, --@ Share of a gust that gets in
+			Without = { "Scraps" }, --@ Loose bits (`Carried`) that never fly there
+		},
+	},
 	Features = { --@ The arena's own map functionality, by name (`FeatureService`): each is a `Kind` (reusable, or this arena's own) run on a match event
 		CageDoors = { --@ The cage doors across the coliseum's entrances rise out of the way and vanish as the match starts (Jae)
 			Kind = "Gate",

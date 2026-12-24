@@ -44,7 +44,9 @@ local function applyHumanoidProperties(controller)
 	local walkSpeed = math.max(0, properties.WalkSpeed)
 	local jumpPower = resolveJumpPower(controller)
 	controller:Set("GoalSpeed", walkSpeed)
-	Humanoid.WalkSpeed = walkSpeed
+	if not controller:Get("PaceOwned") then
+		Humanoid.WalkSpeed = walkSpeed
+	end
 	Humanoid.JumpPower = jumpPower
 	if jumpPower <= 0 then
 		Humanoid.Jump = false

@@ -20,7 +20,7 @@ export type Sway = {
 	Turn: number,
 	Least: number,
 	Exclude: { string },
-	Classes: { [string]: { Power: number, Speed: number, Distance: number } },
+	Classes: { [string]: { Power: number, Speed: number, Distance: number, Hold: ("Top" | "Base")? } },
 }
 
 export type GrassSettings = {
@@ -34,6 +34,10 @@ export type GrassSettings = {
 	CalmPower: number,
 	CalmSpeed: number,
 	Lean: number,
+	Lull: number,
+	Surge: number,
+	Rush: number,
+	Most: number,
 	Bias: number,
 	Rate: number,
 	Wave: number,
@@ -101,6 +105,7 @@ export type Config = {
 	WindPeriod: number,
 	WindWrap: number,
 	WindSeed: number,
+	WindSurge: number,
 	Sky: Sky,
 	Sway: Sway,
 	Grass: GrassSettings,

@@ -2,6 +2,7 @@ local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 
 local Gusts = require("./Gusts")
+local WindFronts = require("./WindFronts")
 
 local Config = require("@self/Config")
 local Types = require("@self/Types")
@@ -55,6 +56,15 @@ local function aim(record: Types.Record)
 	record.AxisWind = direction
 end
 
+local function pivotOf(part: BasePart, hold: Types.Hold?): CFrame
+	if not hold then return part.PivotOffset end
+
+	local frame, size = part.CFrame, part.Size
+	local tall = (math.abs(frame.XVector.Y) * size.X + math.abs(frame.YVector.Y) * size.Y + math.abs(frame.ZVector.Y) * size.Z) / 2
+
+	return CFrame.new(frame:PointToObjectSpace(frame.Position + Vector3.yAxis * (if hold == "Top" then tall else -tall)))
+end
+
 local function push(part: BasePart, frame: CFrame)
 	count += 1
 	parts[count] = part
@@ -86,7 +96,7 @@ local function blown(record: Types.Record, power: number): (number, number, numb
 	return most * power * Config.Gust, outX, outZ
 end
 
-local function sway(part: BasePart, eye: Vector3, limit: number, strength: number, clock: number, power: number)
+local function sway(part: BasePart, eye: Vector3, limit: number, strength: number, clock: number, power: number, front: number)
 	local record = records[part]
 	if not record then return end
 
@@ -102,10 +112,12 @@ local function sway(part: BasePart, eye: Vector3, limit: number, strength: numbe
 		aim(record)
 	end
 
-	local edge = math.clamp((limit - away) / Config.Fade, 0, 1)
-	local phase = clock + (centre.X * steady.X + centre.Z * steady.Z) * Config.Wave + record.Phase
-	local lean = strength * edge * (Config.Bias + (1 - Config.Bias) * math.sin(phase))
-	local flutter = strength * edge * Config.Flutter * math.sin(phase * Config.FlutterRate + record.Phase)
+	local surge = WindFronts.At(centre.X, centre.Z, front)
+	local bend = math.min(strength * (Config.Lull + (Config.Surge - Config.Lull) * surge), Config.Most)
+	local edge = math.clamp((limit - away) / Config.Fade, 0, 1) * record.Side
+	local phase = clock + (centre.X * steady.X + centre.Z * steady.Z) * Config.Wave + record.Phase + surge * Config.Rush
+	local lean = bend * edge * (Config.Bias + (1 - Config.Bias) * math.sin(phase))
+	local flutter = bend * edge * Config.Flutter * math.sin(phase * Config.FlutterRate + record.Phase)
 
 	local gust, outX, outZ = 0, 0, 0
 
@@ -127,7 +139,7 @@ local function sway(part: BasePart, eye: Vector3, limit: number, strength: numbe
 		* CFrame.fromAxisAngle(record.Across :: Vector3, -lean)
 		* CFrame.fromAxisAngle(record.Along :: Vector3, flutter)
 		* record.PivotInverse
-	local shift = direction * lean * Config.Shift
+	local shift = direction * math.abs(lean) * Config.Shift
 
 	if gust > 1e-4 then
 		local out = Vector3.new(outX, 0, outZ)
@@ -151,6 +163,7 @@ local function update(delta: number)
 	debug.profilebegin("WindShake")
 
 	local eye = camera.CFrame.Position
+	local front = WindFronts.Clock()
 	local studs = VectorMap.Studs()
 	local slack = studs * 0.87
 
@@ -177,7 +190,7 @@ local function update(delta: number)
 				local clock = clocks[group]
 
 				for _, part in members do
-					sway(part, eye, limit, strength, clock, class.Power)
+					sway(part, eye, limit, strength, clock, class.Power, front)
 				end
 			end
 		end
@@ -219,6 +232,7 @@ function WindShake.Add(part: Instance, group: string)
 	if next(excluded) and isExcluded(part) then return end
 
 	local key = VectorMap.Key(part.Position)
+	local pivot = pivotOf(part, class.Hold)
 
 	records[part] = {
 		Class = class,
@@ -227,8 +241,9 @@ function WindShake.Add(part: Instance, group: string)
 		Origin = part.CFrame,
 		Centre = part.Position,
 		Radius = part.Size.Magnitude / 2,
-		Pivot = part.PivotOffset,
-		PivotInverse = part.PivotOffset:Inverse(),
+		Pivot = pivot,
+		PivotInverse = pivot:Inverse(),
+		Side = if class.Hold == "Top" then -1 else 1,
 		Phase = math.random() * math.pi * 2,
 		Lean = 0,
 		Flutter = 0,
@@ -284,6 +299,12 @@ function WindShake.Wind(heading: Vector3, newSpeed: number, newPower: number, ne
 
 	speed = newSpeed
 	power = newPower
+end
+
+function WindShake.Near(point: Vector3, group: string, rng: Random): BasePart?
+	local members = VectorMap.Members(VectorMap.Key(point), group)
+
+	return if members then members[rng:NextInteger(1, #members)] else nil
 end
 
 function WindShake.Count(): number

@@ -75,6 +75,22 @@ function Brush.Light(part: BasePart, by: Model?, generation: number?): boolean
 	return true
 end
 
+function Brush.Char(part: BasePart, seconds: number): boolean
+	if burnt[part] or Fire.Wet(footOf(part)) then return false end
+
+	local tag = if CollectionService:HasTag(part, Config.Brush.Tag) then Config.Brush.Tag else BUSH
+	local clock = workspace:GetServerTimeNow()
+
+	burnt[part] = { Tag = tag, Collides = part.CanCollide }
+	part:SetAttribute(Fire.Config.Began, clock)
+	part:SetAttribute(Fire.Config.Ends, clock + seconds)
+	part.CanCollide = false
+	CollectionService:RemoveTag(part, tag)
+	CollectionService:AddTag(part, Fire.Config.Brush.Burnt)
+
+	return true
+end
+
 function Brush.In(point: Vector3, share: number?): BasePart?
 	local inner = share or 1
 	local best: BasePart?, nearest = nil, math.huge
@@ -175,6 +191,7 @@ function Brush.Restore()
 
 	for part, was in burnt do
 		if part:IsDescendantOf(workspace) then
+			unlabel(part)
 			CollectionService:RemoveTag(part, Fire.Config.Brush.Burnt)
 			CollectionService:AddTag(part, was.Tag)
 			part.CanCollide = was.Collides

@@ -72,6 +72,10 @@ function PreloadHandler:Load()
 		table.insert(Assets, Sound)
 	end
 
+	for _, Image in Jloader.GlobalFunctions.Splashes.PreloadList() do
+		table.insert(Assets, Image)
+	end
+
 	self.Report.Total = #Assets
 	self.Report.Skipped = Skipped
 

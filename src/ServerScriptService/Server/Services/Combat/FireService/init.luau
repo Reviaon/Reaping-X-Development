@@ -13,6 +13,7 @@
 	- **Body to body** (`Pass`): somebody burning lights whoever they are pressed against, and anybody they push, grab or tackle; pushing somebody who burns lights the arm that did it. Stopping in grass lights that too
 	- **Standing in a fire** (`Contact`) catches from the ground up, one part at a time. Running through doesn't
 	- **Brush** (`Brush`, `Shots`): a burning arrow lights the first grass or bush it flies through, and the one it lands in; that spreads plant to plant, further downwind, and each is burnt for the rest of the match
+	- **Fields** (`Field`): ground on fire with no fire of its own in it (a wildfire's front), as a test of a point. Standing in one is standing in a fire; `Char` burns a plant down with it
 	- **Hearths**: a fire with fuel burns down; rain and a carrier's wash put any out. One with fuel left can be lit again, and the map's own take again by themselves once it is calm
 	- Anything on the server can call `Ignite` and `Scorch`; what it all looks like is each client's `FireHandler`
 ]]
@@ -62,6 +63,14 @@ end
 
 function FireService:Scorch(point: Vector3, by: Model?): boolean
 	return Brush.At(point, by)
+end
+
+function FireService:Char(part: BasePart, seconds: number): boolean
+	return Brush.Char(part, seconds)
+end
+
+function FireService:Field(field: (point: Vector3) -> boolean)
+	Contact.Field(field)
 end
 
 function FireService:Touched(from: Model, to: Model)

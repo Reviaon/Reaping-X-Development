@@ -19,6 +19,7 @@ local Grass = require("@self/Foliage/Grass")
 local Swarm = require("@self/Creatures/Swarm")
 local Visuals = require("@self/Atmosphere/Visuals")
 local Wildlife = require("@self/Creatures/Wildlife")
+local Wind = require("@self/Wind")
 local Zones = require("@self/Atmosphere/Zones")
 
 local DayClock = Jloader.GlobalFunctions.DayClock
@@ -147,6 +148,10 @@ function EnvironmentHandler:Wildlife(): { string }
 	return Wildlife.Active()
 end
 
+function EnvironmentHandler:Wind(): { [string]: number }
+	return Wind.Counts()
+end
+
 function EnvironmentHandler:Zone(): string?
 	return zone
 end
@@ -185,6 +190,7 @@ function EnvironmentHandler:Load()
 	task.spawn(Sky.Run)
 	Sway.Run()
 	Grass.Run()
+	Wind.Run()
 	queue()
 
 	while true do

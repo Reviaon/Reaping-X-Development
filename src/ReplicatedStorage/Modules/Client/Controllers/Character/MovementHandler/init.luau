@@ -109,13 +109,17 @@ function MovementHandler:InitCharacter(controller)
 
 	Posture.Reset(controller)
 
+	MovementHandler.components["PaceComponent"]:Init(controller, function()
+		Posture.Refresh(controller, MovementHandler.components)
+	end)
 	MovementHandler.components["LeanComponent"]:Init(controller)
 	MovementHandler.components["StrafeComponent"]:Init(controller)
 	MovementHandler.components["RunJumpComponent"]:Init(controller)
 	MovementHandler.components["LandComponent"]:Init(controller)
+	MovementHandler.components["JumpComponent"]:Init(controller)
 
 	MovementHandler.Trove:Connect(RunService.RenderStepped, function(DeltaTime)
-		MovementHandler.components["LeanComponent"]:Update(controller, DeltaTime)
+		MovementHandler.components["LeanComponent"]:Update(controller, DeltaTime, MovementHandler.components["StrafeComponent"].Turn(controller))
 	end)
 
 	local Character = controller.Character

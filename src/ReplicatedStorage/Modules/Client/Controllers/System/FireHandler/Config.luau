@@ -56,6 +56,20 @@ return {
 		Puff = "Puff", --@ `FireLibrary` look as one goes out
 	},
 
+	Signals = { --@ The smoke over a fire that carries `Fire.Config.Signal`, there to be seen from across the arena
+		Most = 8, --@ Nearest drawn at once
+		Poll = 0.2,
+		Lift = 1.6, --@ Studs over the flame's middle it starts, clear of the flame itself
+		Last = 45, --@ Seconds from the fire's end it starts to thin
+		Least = 0.35, --@ How much of it is left as the fire goes out
+		Near = 450, --@ Studs from the camera it is its own size to; past that it widens as the haze takes it
+		Widest = 1.8, --@ Times its size, at most
+		Clear = 120, --@ At night: studs from the camera the haze starts to take it, and it glows brighter to be seen through that
+		Far = 400, --@ Studs it is at its brightest from
+		Glow = 16, --@ Times as bright, there
+		Dusk = 4, --@ Seconds it takes from its day colours to its night ones, as long as the lighting's own fade
+	},
+
 	Prompt = {
 		Actions = { Arrow = "Light arrow", Torch = "Light torch", Fire = "Light fire" },
 		Object = "Fire",

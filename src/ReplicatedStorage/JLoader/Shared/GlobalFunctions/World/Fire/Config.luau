@@ -21,6 +21,7 @@ return {
 	Began = "FireBegan", --@ Attribute: the server time a fire was lit
 	Ends = "FireEnds", --@ Attribute: the server time it burns out. Without it, a fire has no end of its own
 	Fuel = "FireFuel", --@ Attribute: seconds of burning in a fire (a placeable's `Fuel`), and what was left if it was put out
+	Signal = "FireSignal", --@ Attribute: the `FireLibrary` look of the smoke column that gives a fire away from afar (a placeable's `Signal`); a map's own fire can carry it too
 	Out = "FireOut", --@ Attribute: why a fire is out (`Spent`, `Rain`, `Wind`); one with fuel left can be lit again
 
 	Brush = { --@ Burning grass and bushes: a fire the size of the plant

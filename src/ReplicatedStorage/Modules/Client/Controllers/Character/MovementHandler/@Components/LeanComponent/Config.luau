@@ -1,15 +1,19 @@
+local Types = require("./Types")
+
 return {
 	Joint = "RootJoint",
 
-	Forward = math.rad(12),
-	Back = math.rad(12),
-	Side = math.rad(12),
+	Cruise = { Forward = math.rad(9), Back = math.rad(5), Side = math.rad(6) }, --@ Held into the way the body is going, full at `FullSpeed`
+	Push = { Forward = math.rad(6), Back = math.rad(11), Side = math.rad(9) }, --@ Added while it speeds up, brakes or bends its path, full at `FullAccel`
+	Limit = { Forward = math.rad(14), Back = math.rad(9), Side = math.rad(12) }, --@ The most the two reach together
 
-	FullSpeed = 24,
-	FullAccel = 120,
+	FullSpeed = 35,
+	FullAccel = 200,
+	AccelRate = 16, --@ How quickly the measured push is followed; lower is smoother
 
-	LeanRate = 7,
-	AccelRate = 12,
+	Frequency = 2.6, --@ Swings a second of the spring the body settles on
+	Damper = 0.72, --@ Under 1 it rocks once past the mark and settles, which is what sells a hard stop
+	TurnRate = 11, --@ How quickly the body turns to a diagonal
 
 	TeleportDistance = 20,
 	RestEpsilon = math.rad(0.05),
@@ -17,4 +21,14 @@ return {
 	UprightStatuses = { "IsStunned", "IsRagdolled", "IsDiving", "IsSwimming" },
 	OwnerAttribute = "RootJointOwner", --@ Set by whatever has taken the root joint (the swim); Lean stands aside while it's there
 	UprightDuringImpulse = true,
-}
+
+	Others = { --@ Everyone else's lean, worked out here from how they move; nothing is sent
+		Range = 70, --@ Studs from the camera
+		LeastRange = 0.4, --@ Share of that kept at the lowest Detail scale
+		Rescan = 0.5, --@ Seconds between looks for who is near
+		Least = 2, --@ Studs/s they must move
+		Most = 45, --@ Over this they are dashing or thrown, and stay upright
+		TurnUnder = 16, --@ Studs/s under which they are walking and turn to a diagonal; a sprint already faces its way
+		Upright = { "IsRagdolled", "InPairScene", "IsStunned" },
+	},
+} :: Types.Config

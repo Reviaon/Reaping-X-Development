@@ -2,6 +2,7 @@ local TweenService = game:GetService("TweenService")
 
 local EnvironmentLibrary = require("@game/ReplicatedStorage/Libraries/EnvironmentLibrary")
 local EnvironmentTypes = require("@game/ReplicatedStorage/Libraries/EnvironmentLibrary/Types")
+local WindFronts = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/WindFronts")
 
 local Config = require("../Config")
 local Types = require("../Types")
@@ -80,7 +81,14 @@ local function blow()
 	local turn = math.rad(base.Sway * math.noise(phase, seed, 0) * 2)
 	local heading = CFrame.Angles(0, turn, 0) * base.Direction
 
-	workspace.GlobalWind = heading * speed
+	local camera = workspace.CurrentCamera
+	local eye = if camera then camera.CFrame.Position else Vector3.zero
+
+	WindFronts.Aim(base.Direction)
+
+	local surge = WindFronts.At(eye.X, eye.Z, WindFronts.Clock())
+
+	workspace.GlobalWind = heading * speed * (1 + surge * Config.WindSurge)
 	workspace:SetAttribute(Attributes.WindSpeed, speed)
 	workspace:SetAttribute(Attributes.WindPower, power)
 	workspace:SetAttribute(Attributes.WindDirection, heading)

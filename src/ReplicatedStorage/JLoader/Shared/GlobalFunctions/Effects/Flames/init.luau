@@ -5,6 +5,7 @@
 	- **`Follow`** keeps a boxed flame on a limb or a bone, the box cut to its size, drawn clear of however much of the body it is `buried` in
 	- **`Over`** does the same for a flame inside something that doesn't move, like a bush
 	- **`Strength`** is how high it burns, 0 to 1: it grows as something catches and sinks before it goes out, so the flame itself says how long is left
+	- **`Spread`** makes one bigger or smaller while it burns; **`Shade`** turns it from its day colours to its look's `Night` ones, 0 to 1, and can `glow` through the night haze
 	- **`Drop`** can leave it smouldering: the look's `After` layer smokes on for a moment
 	- **`Cut`** takes it away at once, particles and all: what it was on has just gone
 	- **`Leave`** sets one down where it is in the world to burn out by itself; **`Last`** gives it that long where it is
@@ -209,6 +210,14 @@ end
 function Flames.Strength(flame: Flame, share: number)
 	local strength = math.ceil(math.clamp(share, 0, 1) * STEPS) / STEPS
 	Build.Size(flame, flame.Scale, flame.Amount, strength)
+end
+
+function Flames.Spread(flame: Flame, scale: number)
+	Build.Size(flame, scale, flame.Amount, flame.Strength)
+end
+
+function Flames.Shade(flame: Flame, night: number, glow: number?)
+	Build.Shade(flame, night, glow or 1)
 end
 
 function Flames.Catch(flame: Flame)

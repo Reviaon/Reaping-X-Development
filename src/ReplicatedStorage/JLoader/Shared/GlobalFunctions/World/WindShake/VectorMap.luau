@@ -49,6 +49,12 @@ function VectorMap.Remove(key: Vector3, group: string, part: BasePart)
 	end
 end
 
+function VectorMap.Members(key: Vector3, group: string): { BasePart }?
+	local voxel = voxels[key]
+
+	return if voxel then voxel[group] else nil
+end
+
 function VectorMap.Clear()
 	table.clear(voxels)
 end

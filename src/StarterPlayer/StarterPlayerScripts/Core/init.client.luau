@@ -1,6 +1,9 @@
 --@ Core Client Bootstrap
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+--@ Waits for the server's network values here, where waiting is allowed: reached through `GlobalFunctions` first, the wait errors and nothing loads
+require(ReplicatedStorage.JLoader.Shared.GlobalFunctions.Utility.Net)
+
 local JLoader = require(ReplicatedStorage.JLoader)
 
 local Controllers = ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Client")

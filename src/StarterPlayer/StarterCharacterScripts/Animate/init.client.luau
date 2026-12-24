@@ -24,8 +24,7 @@ local currentAnimSpeed = 1.0
 local animTable = {}
 local animNames = { 
 	idle = 	{	
-				{ id = "http://www.roblox.com/asset/?id=136611154158438", weight = 9 },
-				{ id = "http://www.roblox.com/asset/?id=136611154158438", weight = 1 }
+				{ id = "http://www.roblox.com/asset/?id=136611154158438", weight = 10 }
 			},
 	walk = 	{ 	
 				{ id = "http://www.roblox.com/asset/?id=110000813899534", weight = 10 } 
@@ -40,7 +39,7 @@ local animNames = {
 				{ id = "http://www.roblox.com/asset/?id=111683728542195", weight = 12 } 
 			},
 	fall = 	{
-				{ id = "http://www.roblox.com/asset/?id=180436148", weight = 10 } 
+				{ id = "http://www.roblox.com/asset/?id=106678491438059", weight = 10 } 
 			}, 
 	sprintfall = {
 				{ id = "http://www.roblox.com/asset/?id=106678491438059", weight = 12 } 
@@ -179,8 +178,14 @@ end
 local toolAnim = "None"
 local toolAnimTime = 0
 
-local jumpAnimTime = 0
-local jumpAnimDuration = 0.3
+local JUMP_HOLD = 0.03 --@ Seconds before a jump clip's end it freezes, so its last pose holds instead of dropping out
+local JUMP_REST = 0.35 --@ Seconds that pose is kept before the fall clip; a standing jump lands inside it
+local SWING_AT = 0.3 --@ Seconds into a sprint or slide jump the arms start swinging, for the rest of the air time
+local DROP_GRACE = 0.12 --@ Seconds off the floor without a jump before the fall clip, so a kerb or a slope doesn't flash it
+
+local fallAt = 0
+local jumpedAt = 0
+local jumpToken = 0
 
 local toolTransitionTime = 0.1
 local fallTransitionTime = 0.3
@@ -357,11 +362,9 @@ end
 function onRunning(speed)
 	speed /= getRigScale()
 	
+	--@ The walk itself is StrafeComponent's, over this idle
 	if speed > 0.01 then
-		playAnimation("walk", 0.1, Humanoid)
-		if currentAnimInstance and currentAnimInstance.AnimationId == "http://www.roblox.com/asset/?id=180426354" then
-			setAnimationSpeed(speed / 14.5)
-		end
+		playAnimation("idle", 0.15, Humanoid)
 		pose = "Running"
 	else
 		if emoteNames[currentAnim] == nil then
@@ -375,10 +378,28 @@ function onDied()
 	pose = "Dead"
 end
 
-function onJumping()
+local function holdJump(track)
+	jumpToken += 1
+
+	local token = jumpToken
+	local length = if track.Length > 0 then track.Length else 0.5
+
+	jumpedAt = os.clock()
+	fallAt = jumpedAt + length + JUMP_REST
+
+	task.delay(length - JUMP_HOLD, function()
+		if token == jumpToken and currentAnimTrack == track and track.IsPlaying then
+			track:AdjustSpeed(0)
+		end
+	end)
+end
+
+function onJumping(active)
+	if not active then return end
+
 	local jumpAnim = Figure:GetAttribute("IsSprinting") and "sprintjump" or "jump"
 	playAnimation(jumpAnim, 0.1, Humanoid)
-	jumpAnimTime = jumpAnimDuration
+	holdJump(currentAnimTrack)
 	pose = "Jumping"
 end
 
@@ -394,11 +415,14 @@ function onGettingUp()
 	pose = "GettingUp"
 end
 
-function onFreeFall()
-	if (jumpAnimTime <= 0) then
-		local fallAnim = Figure:GetAttribute("IsSprinting") and "sprintfall" or "fall"
-		playAnimation(fallAnim, fallTransitionTime, Humanoid)
+--@ Fires with false on landing too, which used to replay the fall over the landing
+function onFreeFall(active)
+	if not active then
+		jumpedAt = 0
+		return
 	end
+
+	fallAt = math.max(fallAt, os.clock() + DROP_GRACE)
 	pose = "FreeFall"
 end
 
@@ -470,24 +494,22 @@ local lastTick = 0
 function move(time)
 	local amplitude = 1
 	local frequency = 1
-  	local deltaTime = time - lastTick
   	lastTick = time
 
 	local climbFudge = 0
 	local setAngles = false
 
-  	if (jumpAnimTime > 0) then
-  		jumpAnimTime = jumpAnimTime - deltaTime
-  	end
+	local sprinting = Figure:GetAttribute("IsSprinting")
+	local swings = sprinting and jumpedAt > 0 and os.clock() >= jumpedAt + SWING_AT
 
-	if (pose == "FreeFall" and jumpAnimTime <= 0) then
-		local fallAnim = Figure:GetAttribute("IsSprinting") and "sprintfall" or "fall"
+	if (pose == "FreeFall" and (swings or os.clock() >= fallAt)) then
+		local fallAnim = sprinting and "sprintfall" or "fall"
 		playAnimation(fallAnim, fallTransitionTime, Humanoid)
 	elseif (pose == "Seated") then
 		playAnimation("sit", 0.5, Humanoid)
 		return
 	elseif (pose == "Running") then
-		playAnimation("walk", 0.1, Humanoid)
+		playAnimation("idle", 0.15, Humanoid)
 	elseif (pose == "Dead" or pose == "GettingUp" or pose == "FallingDown" or pose == "Seated" or pose == "PlatformStanding") then
 --		print("Wha " .. pose)
 		stopAllAnimations()
@@ -584,8 +606,8 @@ playAnimation("idle", 0.1, Humanoid)
 pose = "Standing"
 
 while Figure.Parent ~= nil do
-	local _, time = wait(0.1)
-	move(time)
+	task.wait(0.05)
+	move(os.clock())
 end
 
 

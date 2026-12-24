@@ -87,6 +87,8 @@ function Build.Make(name: string, entry: Types.Entry): Types.Flame
 		Scale = 0,
 		Amount = 1,
 		Strength = 0,
+		Night = 0,
+		Glow = 1,
 		Lit = false,
 		Longest = longest,
 		Offset = CFrame.identity,
@@ -112,6 +114,34 @@ function Build.Size(flame: Types.Flame, scale: number, amount: number, strength:
 
 		emitter.Size = NumberSequence.new(keypoints)
 		emitter.Rate = settings.Rate * amount * (0.5 + 0.5 * strength)
+	end
+end
+
+local function mix(day: ColorSequence, night: ColorSequence, share: number): ColorSequence
+	local keypoints = {}
+
+	for index, keypoint in day.Keypoints do
+		local dark = night.Keypoints[index] or keypoint
+		table.insert(keypoints, ColorSequenceKeypoint.new(keypoint.Time, keypoint.Value:Lerp(dark.Value, share)))
+	end
+
+	return ColorSequence.new(keypoints)
+end
+
+function Build.Shade(flame: Types.Flame, share: number, glow: number)
+	local night = flame.Entry.Night
+	if not night or (flame.Night == share and flame.Glow == glow) then return end
+
+	flame.Night = share
+	flame.Glow = glow
+
+	for layer, shade in night do
+		local emitter, settings = flame.Emitters[layer], flame.Entry.Layers[layer]
+		if not emitter then continue end
+
+		emitter.Color = mix(settings.Color, shade.Color, share)
+		emitter.LightInfluence = settings.LightInfluence + (shade.LightInfluence - settings.LightInfluence) * share
+		emitter.Brightness = 1 + (glow - 1) * share
 	end
 end
 

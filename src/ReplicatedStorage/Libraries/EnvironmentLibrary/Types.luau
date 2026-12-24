@@ -176,6 +176,29 @@ export type Wind = {
 	Sway: number?,
 }
 
+export type Carried = {
+	Images: { string },
+	From: { string }?,
+	Ground: { [Enum.Material]: boolean }?,
+	Tufts: number?,
+	Burst: NumberRange?,
+	Lift: number,
+	Open: boolean,
+	Colors: { Color3 },
+	Sunlit: { Color: Color3, Share: number }?,
+	Size: NumberRange,
+	Rate: number,
+	Calm: number,
+	Fall: number,
+	Loft: number,
+	Spin: number,
+	Relift: number,
+	Life: NumberRange,
+	Stay: number,
+	Most: number,
+	Aloft: NumberRange?,
+}
+
 export type Sky = {
 	Cover: number?,
 	Density: number?,
@@ -217,6 +240,36 @@ export type Population = {
 	Cover: Cover?,
 }
 
+export type Shelter = {
+	Path: { string },
+	Share: number,
+	Without: { string }?,
+}
+
+export type Disaster = {
+	Warn: number,
+	Speed: number,
+	Last: number,
+	Settle: number,
+	Lead: number,
+	Length: NumberRange,
+	Ragged: number,
+	Grain: number,
+	Bow: number,
+	Dry: boolean?,
+	Flee: { Before: number, Across: number },
+}
+
+export type Disasters = {
+	Zones: string,
+	Pool: { [string]: number },
+	First: NumberRange,
+	Gap: NumberRange,
+	Refuge: number,
+	Edge: number,
+	Turn: number,
+}
+
 export type Arena = Layer & {
 	Map: string?,
 	Lighting: string,
@@ -228,6 +281,9 @@ export type Arena = Layer & {
 	Mobs: Timed<{ [string]: Population }>?,
 	Border: Border?,
 	Features: { [string]: Feature }?,
+	Disasters: Disasters?,
+	Adrift: { string }?,
+	Shelters: { [string]: Shelter }?,
 }
 
 export type Strikes = {

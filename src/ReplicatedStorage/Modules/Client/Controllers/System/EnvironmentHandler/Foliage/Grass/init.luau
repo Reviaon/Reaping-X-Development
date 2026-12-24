@@ -6,6 +6,7 @@ local Jloader = require(ReplicatedStorage:WaitForChild("JLoader"))
 
 local EnvironmentLibrary = require("@game/ReplicatedStorage/Libraries/EnvironmentLibrary")
 local Gusts = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Gusts")
+local WindFronts = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/WindFronts")
 
 local Config = require("../Config")
 local Flatten = require("./Flatten")
@@ -66,7 +67,7 @@ local function rest(blade: Types.Blade)
 	table.insert(frames, blade.Rest)
 end
 
-local function bend(blade: Types.Blade, lean: number, direction: Vector3, axis: Vector3, at: Vector3, walkers: { Types.Walker }, give: number, back: number, reach: number)
+local function bend(blade: Types.Blade, lean: number, direction: Vector3, axis: Vector3, at: Vector3, walkers: { Types.Walker }, give: number, back: number, reach: number, front: number)
 	local settings = Config.Grass
 	local base = blade.Base
 	local fx, fz = base.X - at.X, base.Z - at.Z
@@ -107,8 +108,10 @@ local function bend(blade: Types.Blade, lean: number, direction: Vector3, axis: 
 	blade.PushX, blade.PushZ = px, pz
 
 	local pushed = math.min(math.sqrt(px * px + pz * pz), 1)
-	local swing = math.sin(clock + (base.X * axis.X + base.Z * axis.Z) * settings.Wave + blade.Phase)
-	local idle = lean * (settings.Bias + (1 - settings.Bias) * swing) * (1 - pushed) * blade.Bend * edge * (1 - blade.Squash)
+	local surge = WindFronts.At(base.X, base.Z, front)
+	local gusted = math.min(lean * (settings.Lull + (settings.Surge - settings.Lull) * surge), math.rad(settings.Most))
+	local swing = math.sin(clock + (base.X * axis.X + base.Z * axis.Z) * settings.Wave + blade.Phase + surge * settings.Rush)
+	local idle = gusted * (settings.Bias + (1 - settings.Bias) * swing) * (1 - pushed) * blade.Bend * edge * (1 - blade.Squash)
 	local push = math.rad(settings.PushLean)
 	local lx, lz = direction.X * idle + px * push, direction.Z * idle + pz * push
 	local dx, dz = lx - blade.ShownX, lz - blade.ShownZ
@@ -158,6 +161,7 @@ local function step(delta: number)
 	local camera = workspace.CurrentCamera
 
 	local now = workspace:GetServerTimeNow()
+	local front = WindFronts.Clock()
 
 	clock += delta * rate
 	press(now)
@@ -176,7 +180,7 @@ local function step(delta: number)
 
 					if ox * ox + oz * oz <= reach * reach then
 						seen[list] = true
-						bend(blade, lean, direction, axis, at, walkers, give, back, reach)
+						bend(blade, lean, direction, axis, at, walkers, give, back, reach, front)
 					end
 				end
 			end

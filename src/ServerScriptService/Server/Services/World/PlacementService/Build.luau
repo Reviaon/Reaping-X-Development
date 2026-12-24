@@ -42,7 +42,11 @@ function Build.Put(name: string, pivot: CFrame, owner: Player?): Model?
 		Fire.Stock(model, spec.Fuel)
 	end
 
-	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	if spec and spec.Signal then
+		Fire.Mark(model, spec.Signal)
+	end
+
+	model.ModelStreamingMode = if spec and spec.Signal then Enum.ModelStreamingMode.Persistent else Enum.ModelStreamingMode.Atomic
 	model:PivotTo(pivot)
 	model:SetAttribute(PlacementRules.Config.Attribute, name)
 	model:SetAttribute(PlacementRules.Config.PlacedAt, workspace:GetServerTimeNow())

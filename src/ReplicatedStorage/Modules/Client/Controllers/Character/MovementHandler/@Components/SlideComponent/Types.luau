@@ -29,7 +29,6 @@ export type State = {
 
 	windup: AnimationTrack?,
 	loop: AnimationTrack?,
-	cameraTween: Tween?,
 
 	finished: boolean,
 	onEnd: ((reason: Reason) -> ())?,

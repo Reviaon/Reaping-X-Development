@@ -48,9 +48,15 @@ function Emitter.Create(Path: string, Entry: SoundTypes.Entry, Id: number, Optio
 		Sound.PlaybackSpeed = speed(Entry, Options)
 		Sound.Looped = Looped
 		Sound.TimePosition = Options.StartAt or (Trim and Trim[Id]) or Entry.StartAt or 0
-		Sound.RollOffMinDistance = Defaults.RollOffMinDistance
+		Sound.RollOffMinDistance = Entry.RollOffMinDistance or Defaults.RollOffMinDistance
 		Sound.RollOffMaxDistance = Entry.RollOffMaxDistance or Defaults.RollOffMaxDistance
 		Sound.SoundGroup = Groups.Get(Registry.Category(Path))
+	end
+
+	local Region = Entry.Region
+	if Region then
+		Sound.PlaybackRegionsEnabled = true
+		Sound.LoopRegion = Region
 	end
 
 	local Position = Options.Position

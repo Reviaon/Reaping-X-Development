@@ -8,6 +8,7 @@
 	- **Out:** a fire that burnt out or was put out keeps its tag, but only `Cold` finds it; `Relights` is whether it has fuel left
 	- **`Wet`** is whether a point is in water that puts fire out, swum in or not
 	- **`Stock`** gives a model's fires that many seconds of fuel; without any, they never burn down
+	- **`Mark`** gives them a smoke signal, by look; `Signal` reads it
 	- **`IsSear`** is whether a health change was only the burn ticking, so a burning body flinches at hits alone
 	- **Strip** puts out a model that shouldn't burn: a campfire still being carried or placed
 ]]
@@ -43,6 +44,11 @@ end
 function Fire.Kind(source: Instance): string?
 	local kind = source:GetAttribute(Config.Kind)
 	return if typeof(kind) == "string" then kind else nil
+end
+
+function Fire.Signal(source: Instance): string?
+	local look = source:GetAttribute(Config.Signal)
+	return if typeof(look) == "string" then look else nil
 end
 
 function Fire.IsBrush(source: Instance): boolean
@@ -168,12 +174,20 @@ function Fire.Crossing(sources: { Instance }, a: Vector3, b: Vector3): number?
 	return first
 end
 
-function Fire.Stock(model: Instance, seconds: number)
+local function stamp(model: Instance, attribute: string, value: any)
 	for _, descendant in model:GetDescendants() do
 		if CollectionService:HasTag(descendant, Config.Tag) then
-			descendant:SetAttribute(Config.Fuel, seconds)
+			descendant:SetAttribute(attribute, value)
 		end
 	end
+end
+
+function Fire.Stock(model: Instance, seconds: number)
+	stamp(model, Config.Fuel, seconds)
+end
+
+function Fire.Mark(model: Instance, look: string)
+	stamp(model, Config.Signal, look)
 end
 
 function Fire.Strip<T>(model: T & Instance): T

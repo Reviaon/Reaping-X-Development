@@ -1,6 +1,7 @@
 return function(B)
 	return B.Selector({
 		B.Branch("Disabled"),
+		B.Branch("Evacuate"),
 		B.Branch("LeaveStartArea"),
 		B.Branch("LeaveStance"),
 

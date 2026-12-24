@@ -2,8 +2,9 @@ return {
 	AggroAt = { Type = "number", Owner = "Mob:SetTarget" },
 	NoticedAt = { Type = "number", Owner = "Senses/Notice" },
 	ConfusedAt = { Type = "number", Owner = "Senses/Notice" },
-	Returning = { Type = "boolean", Owner = "Actions/BeginReturn, Actions/AcquireTarget, States/Shared/Return, States/Hunter/Flee" },
-	Retreating = { Type = "boolean", Owner = "Actions/BeginReturn, States/Shared/Return, States/Hunter/Flee, Mob:Provoke" },
+	Returning = { Type = "boolean", Owner = "Actions/BeginReturn, Actions/AcquireTarget, States/Shared/Return, States/Shared/Evacuate, States/Hunter/Flee" },
+	Retreating = { Type = "boolean", Owner = "Actions/BeginReturn, States/Shared/Return, States/Shared/Evacuate, States/Hunter/Flee, Mob:Provoke" },
+	Evacuated = { Type = "number", Owner = "States/Shared/Evacuate" },
 	Search = { Type = "table", Owner = "Actions/AcquireTarget, States/Hunter/Search, Combat/Reactions/Shot" },
 
 	Combo = { Type = "number", Owner = "States/Shared/Attack" },

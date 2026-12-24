@@ -29,7 +29,13 @@ local function ripple(position: Vector3, scale: number?, kind: string?)
 	if chosen == "" then return end
 
 	local size = math.clamp(scale or 1, Config.RippleScale.Min, Config.RippleScale.Max)
+	local Splashes = Jloader.GlobalFunctions.Splashes
+
 	Jloader.GlobalFunctions.Ripples.Emit(chosen, position, nil, { Scale = size })
+
+	if Splashes.Has(chosen) then
+		Splashes.Emit(chosen, position, size)
+	end
 end
 
 local function shrink(emitter: ParticleEmitter, size: number)
@@ -53,6 +59,10 @@ return function(info)
 	local volume = if type(info.Volume) == "number" then info.Volume else 1
 	local pitch = if type(info.Pitch) == "number" then info.Pitch else 1
 	local size = math.clamp(if type(info.Size) == "number" then info.Size else 1, Config.Size.Min, Config.Size.Max)
+
+	if type(info.Splash) == "string" then
+		Jloader.GlobalFunctions.Splashes.Emit(info.Splash, position)
+	end
 
 	local set = fetch()
 	if not set then return end

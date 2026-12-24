@@ -81,8 +81,24 @@ function EnvironmentLibrary.Wildlife(name: string?): Types.Wildlife?
 	return entry("Wildlife", name)
 end
 
+function EnvironmentLibrary.Carried(name: string?): Types.Carried?
+	return entry("Carried", name)
+end
+
+function EnvironmentLibrary.Disaster(name: string?): Types.Disaster?
+	return entry("Disasters", name)
+end
+
+function EnvironmentLibrary.CarriedKinds(): { string }
+	return names("Carried")
+end
+
 function EnvironmentLibrary.Weathers(): { string }
 	return names("Weathers")
+end
+
+function EnvironmentLibrary.Disasters(): { string }
+	return names("Disasters")
 end
 
 function EnvironmentLibrary.Arenas(): { string }

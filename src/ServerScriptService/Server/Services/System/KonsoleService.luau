@@ -13,6 +13,7 @@ local MorphLibrary = Libraries:WaitForChild("MorphLibrary")
 local WeaponTiers = require(Libraries:WaitForChild("TierLibrary"):WaitForChild("WeaponTiers"))
 
 local CombatConfig = require("@game/ReplicatedStorage/Modules/Client/Controllers/Character/CombatHandler/Config")
+local EnvironmentLibrary = require("@game/ReplicatedStorage/Libraries/EnvironmentLibrary")
 local Glass = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Glass")
 
 local ServerStorage = game:GetService("ServerStorage")
@@ -1439,6 +1440,53 @@ function Implementations.openingServer(context)
 	return context.reply(("playing the opening for %d player(s)%s"):format(seated, if problem then "; " .. problem else ""))
 end
 
+function Implementations.disasterServer(context)
+	local DisasterService = Jloader.GetService("DisasterService")
+	local args = argumentsOf(context)
+	local word, where = args[1], args[2]
+
+	if not word then
+		local plan = DisasterService:Current()
+		local left, sector = DisasterService:Next()
+
+		if plan then return context.reply(("%s in %s"):format(plan.Kind, plan.Sector)) end
+
+		return context.reply(if left and left > 0 then ("the next strikes %s in about %d seconds"):format(sector or "somewhere", left) else "no disaster, and none due (they start with a match)")
+	end
+
+	if not Jloader.GetService("TestService"):Enabled() then
+		return context.err("test-mode-off", "forcing a disaster needs test mode ('testmode on')")
+	end
+
+	if string.lower(word) == "stop" then
+		return context.reply(if DisasterService:Halt() then "ending it" else "there is no disaster")
+	end
+
+	local name
+
+	for _, candidate in EnvironmentLibrary.Disasters() do
+		if string.lower(candidate) == string.lower(word) then
+			name = candidate
+		end
+	end
+
+	if not name then
+		return context.err("bad-argument", ("'%s' is not a disaster (%s)"):format(word, table.concat(EnvironmentLibrary.Disasters(), ", ")))
+	end
+
+	local sector = if where and tonumber(where) then "Zone" .. where else where
+
+	if not where or string.lower(where) == "here" then
+		local character = context.entity and context.entity.Character
+		sector = character and DisasterService:SectorAt(character:GetPivot().Position)
+	end
+
+	local struck, problem = DisasterService:Strike(name, sector)
+	if not struck then return context.err("disaster-failed", problem) end
+
+	return context.reply(("%s in %s"):format(name, DisasterService:Current().Sector))
+end
+
 function Implementations.weatherServer(context)
 	local EnvironmentService = Jloader.GetService("EnvironmentService")
 	local args = argumentsOf(context)
@@ -2035,6 +2083,28 @@ function KonsoleService:Init()
 				name = "seconds",
 				type = "string",
 				required = false,
+			},
+		},
+	})
+
+	Konsole.define({
+		name = "disaster",
+		rank = settings.CommandRank,
+		aliases = { "disasters" },
+		description = "Sets a disaster on a sector of the clock (1-12, else the one you stand in), 'stop' ends it; with nothing, says what is on and when the next is due. Needs test mode.",
+		server = "disasterServer",
+		args = {
+			{
+				name = "disaster",
+				type = "string",
+				required = false,
+				suggestions = { "Wildfire", "stop" },
+			},
+			{
+				name = "sector",
+				type = "string",
+				required = false,
+				suggestions = { "here" },
 			},
 		},
 	})

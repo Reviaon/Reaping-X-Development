@@ -6,6 +6,8 @@ export type Entry = {
 	Looped: boolean?,
 	StartAt: number?,
 	Trim: { [number]: number }?,
+	Region: NumberRange?,
+	RollOffMinDistance: number?,
 	RollOffMaxDistance: number?,
 	Cycle: boolean?,
 	Numbers: { number }?,

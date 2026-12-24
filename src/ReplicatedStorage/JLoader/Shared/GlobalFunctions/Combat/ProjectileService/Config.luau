@@ -49,6 +49,7 @@ return {
 			Size = 0.3, --@ WaterSplash's spray, against a body's
 			Volume = 0.5, --@ Its sound, against a body's
 			Pitch = 1.4, --@ Its sound's speed, so it reads as something small
+			Kind = "Shot", --@ `Splashes` kind thrown up
 		},
 	},
 

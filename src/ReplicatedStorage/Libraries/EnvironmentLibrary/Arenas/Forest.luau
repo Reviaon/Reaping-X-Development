@@ -83,6 +83,15 @@ return {
 		Interval = 240, --@ Seconds between rolls
 		Chance = 0.25, --@ Share of rolls that bring weather; the rest stay clear
 	},
+	Disasters = { --@ What strikes a sector of the clock during a match (`DisasterService`), one at a time
+		Zones = "ForestClockDisasterZones", --@ Folder in the map holding a folder of parts for each sector
+		Pool = { Wildfire = 1 }, --@ Weights by `Disasters` module name
+		First = NumberRange.new(120, 150), --@ Seconds from the start of a match to the first
+		Gap = NumberRange.new(100, 160), --@ Seconds from the end of one to the next
+		Refuge = 440, --@ Studs from the centre nothing comes within; the start area ends at 385
+		Edge = 1950, --@ Studs from it nothing starts past
+		Turn = -1, --@ Sectors on from the last each one strikes. The zones are numbered anticlockwise seen from above, so -1 goes round clockwise
+	},
 	Border = { --@ The shell round the arena (`BorderService`)
 		Radius = 2100, --@ Studs from the start platforms' middle; the clock zones reach 2,076, and 99.5% of the map's parts are within 1,856
 	},

@@ -1,7 +1,10 @@
+export type Hold = "Top" | "Base"
+
 export type Class = {
 	Power: number,
 	Speed: number,
 	Distance: number,
+	Hold: Hold?,
 }
 
 export type Record = {
@@ -13,6 +16,7 @@ export type Record = {
 	Radius: number,
 	Pivot: CFrame,
 	PivotInverse: CFrame,
+	Side: number,
 	Phase: number,
 	Lean: number,
 	Flutter: number,
@@ -37,6 +41,10 @@ export type Config = {
 	Step: number,
 	Near: number,
 	Ease: number,
+	Lull: number,
+	Surge: number,
+	Rush: number,
+	Most: number,
 	Gust: number,
 }
 

@@ -49,6 +49,16 @@ local function blendFor(controller)
 	return sprinting and Config.Sprinting or Config.Walking
 end
 
+local function dip(speed: number)
+	local camera = Jloader.GetHandler("CameraHandler")
+	local settings = Config.Dip
+	local share = math.clamp((speed - settings.From) / (settings.To - settings.From), 0, 1)
+
+	if camera and share > 0 then
+		camera:Dip(settings.Studs * share)
+	end
+end
+
 local function land(controller, state, airtime: number)
 	local character = controller.Character
 	local humanoid = controller.Humanoid
@@ -131,6 +141,7 @@ function LandComponent:Init(controller)
 		local airtime = os.clock() - since
 
 		if airtime >= minAirtime() then
+			dip(-controller.HumanoidRootPart.AssemblyLinearVelocity.Y)
 			land(controller, state, math.min(airtime, Config.MaxAirtime))
 		end
 	end))

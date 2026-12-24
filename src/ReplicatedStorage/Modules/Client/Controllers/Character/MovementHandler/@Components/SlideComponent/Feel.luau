@@ -1,5 +1,3 @@
-local TweenService = game:GetService("TweenService")
-
 local Jloader = require("@game/ReplicatedStorage/JLoader")
 
 local Config = require("./Config")
@@ -25,15 +23,11 @@ local function holdFov(fov: number?)
 	camera:HoldFov(Config.Source, fov)
 end
 
-local function dropCamera(state: State, offset: number, time: number)
-	local info = TweenInfo.new(time, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local function dropCamera(drop: number?)
+	local camera = Jloader.GetHandler("CameraHandler")
+	if not camera then return end
 
-	if state.cameraTween then
-		state.cameraTween:Cancel()
-	end
-
-	state.cameraTween = TweenService:Create(state.humanoid, info, { CameraOffset = Vector3.new(0, offset, 0) })
-	state.cameraTween:Play()
+	camera:HoldHeight(Config.Source, drop)
 end
 
 function Feel.HeldLoop(controller, character: Model): string?
@@ -63,7 +57,7 @@ function Feel.Start(state: State)
 
 	windup:Play(Config.Windup.Fade, 1, Config.Windup.Speed)
 	holdFov(Config.Fov)
-	dropCamera(state, Config.CameraDrop, Config.CameraDropTime)
+	dropCamera(Config.CameraDrop)
 end
 
 function Feel.Step(state: State)
@@ -97,7 +91,7 @@ function Feel.Stop(state: State, fade: number)
 	end
 
 	holdFov(nil)
-	dropCamera(state, 0, fade)
+	dropCamera(nil)
 end
 
 return Feel

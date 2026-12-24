@@ -10,15 +10,16 @@ return {
 	WindPeriod = 7, --@ Seconds one gust cycle takes
 	WindWrap = 100000, --@ Seconds of server time the gust clock wraps at; noise read at the raw server time loses its fraction and stops moving
 	WindSeed = 17.3, --@ Where in the noise gusts are read; the same on every client, so all see one wind
+	WindSurge = 0.8, --@ Share more `GlobalWind` blows while a gust (`GlobalFunctions.WindFronts`) passes the camera
 	Sky = { --@ Defaults for any key an arena's `Sky` leaves out
 		Cover = 0.5, --@ Share of the sky the Terrain clouds cover
 		Density = 0.3, --@ How thick the clouds are
 		Color = Color3.fromRGB(255, 255, 255), --@ The clouds' tint
 		Wind = {
-			Speed = 4, --@ Studs a second; `GlobalWind` is the heading times this (grass, clouds, wind-driven particles)
-			Power = 0.3, --@ 0–1, how hard foliage bends
+			Speed = 6, --@ Studs a second; `GlobalWind` is the heading times this (grass, clouds, wind-driven particles)
+			Power = 0.35, --@ 0–1, how hard foliage bends
 			Direction = Vector3.new(1, 0, 0), --@ Which way it blows, flattened
-			Gust = 0.25, --@ Share speed and power wander either side of their values
+			Gust = 0.3, --@ Share speed and power wander either side of their values
 			Sway = 10, --@ Degrees the heading wanders either side
 		},
 	},
@@ -30,6 +31,9 @@ return {
 		Exclude = { "LittleFlowers" }, --@ Names of models (or parts) whose parts never sway, whatever their tag; Jae's small flower clumps stay still
 		Classes = {
 			WindTree = { Power = 1, Speed = 1, Distance = 160 }, --@ Tree leaves and ferns
+			WindCanopy = { Power = 0.45, Speed = 0.8, Distance = 260, Hold = "Base" }, --@ Whole tree crowns in one mesh: a small lean about where they meet the trunk, seen from far off
+			WindHanging = { Power = 0.45, Speed = 1, Distance = 160, Hold = "Top" }, --@ Banners and vines, hung from their top edge
+			WindLitter = { Power = 0, Speed = 1, Distance = 1 }, --@ Loose paper and trash: it lies still, and is where `Carried/Scraps` come from
 			WindFoliage = { Power = 0.8, Speed = 1.3, Distance = 100 }, --@ Bushes and flowers; bushes collide, so kept gentler
 		},
 	},
@@ -45,6 +49,10 @@ return {
 		CalmPower = 0.35, --@ The `WindPower` `Lean` is set for (the Forest's breeze); more wind leans further
 		CalmSpeed = 6, --@ The `WindSpeed` `Rate` is set for; faster wind swings faster
 		Lean = 6, --@ Degrees a tuft leans with the wind at `CalmPower`
+		Lull = 0.7, --@ Share of that lean between gusts (`GlobalFunctions.WindFronts`)
+		Surge = 2.6, --@ Share of it in the heart of one, so a gust is seen crossing the grass
+		Rush = 2.4, --@ Radians a gust pushes the swing on by as it arrives, so the tufts bow together
+		Most = 32, --@ Degrees of lean no wind takes a tuft past
 		Bias = 0.45, --@ Share of that lean held steady, the rest swinging, so grass bends with the wind rather than about upright
 		Rate = 1.8, --@ Radians a second the swing moves at `CalmSpeed`
 		Wave = 0.12, --@ Swing phase per stud along the sky's steady heading (not the gusting one, whose wobble far from the origin scrambles the phase), so gusts roll across the grass

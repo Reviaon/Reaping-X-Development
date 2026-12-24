@@ -23,7 +23,7 @@ function Sink.Splash(point: Vector3, velocity: Vector3)
 
 	Ripples.Emit(ripple.Kind, point, travel, { Scale = ripple.Scale })
 
-	task.spawn(spray, { Position = point, Ripple = "", Size = splash.Size, Volume = splash.Volume, Pitch = splash.Pitch })
+	task.spawn(spray, { Position = point, Ripple = "", Splash = splash.Kind, Size = splash.Size, Volume = splash.Volume, Pitch = splash.Pitch })
 end
 
 local SURFACING_STEP = 1 / 30

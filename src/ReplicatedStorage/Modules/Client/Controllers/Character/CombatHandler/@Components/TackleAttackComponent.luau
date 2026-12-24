@@ -198,7 +198,7 @@ function TackleComponent:Activate(controller, combatState)
 	local state = controller:Scope(SCOPE)
 	local trove = controller.Trove.new()
 
-	local heading = flat(humanoid.MoveDirection) or flat(root.CFrame.LookVector) or Vector3.zAxis
+	local heading = flat(controller:Get("MoveWish") or humanoid.MoveDirection) or flat(root.CFrame.LookVector) or Vector3.zAxis
 	local planar = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
 	local launchSpeed = math.max(leap.Speed, planar:Dot(heading))
 	local rise = math.min(math.max(root.AssemblyLinearVelocity.Y, 0) + leap.Lift, leap.MaxRise)
