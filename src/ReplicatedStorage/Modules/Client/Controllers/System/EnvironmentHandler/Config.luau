@@ -59,6 +59,9 @@ return {
 		PushRadius = 4, --@ Studs from any player's feet a tuft is pushed aside within (the strongest push wins); only feet on a tuft flatten it (`EnvironmentLibrary.Trample`)
 		PushHeight = 4, --@ Studs above or below the character's feet a tuft may be and still be pushed
 		PushLean = 55, --@ Degrees a tuft leans right at the character
+		Treads = "MobTreads", --@ Attribute on mobs big enough to push and flatten grass along their whole body (`MobLibrary` `tread`); small ones slip through it
+		TreadReach = 120, --@ Studs from the character within which they flatten it; each client works it out from their movement, so nothing is sent
+		TreadPoints = { -0.7, 0, 0.7 }, --@ Where along half its length, back to front, a mob presses down
 		Give = 7, --@ How quickly a tuft gives way when walked into
 		Return = 1.6, --@ Seconds it takes to stand back up and hand back to the wind
 		Flat = 0.3, --@ Share of its height a tuft keeps when walked on (the server stamps `Trampled` for every player; the local player's own is pressed at once), squashed down from the top onto the ground

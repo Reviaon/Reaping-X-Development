@@ -23,6 +23,7 @@ return {
 	},
 
 	vault = false, --@ Always flying
+	tread = false,
 	pack = {
 		orbit_radius = 18,
 	},

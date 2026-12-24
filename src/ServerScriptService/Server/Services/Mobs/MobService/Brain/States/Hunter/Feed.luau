@@ -1,6 +1,7 @@
 local CorpseLibrary = require("@game/ReplicatedStorage/Libraries/CharacterLibrary/CorpseLibrary")
 local Attacks = require("../../../Combat/Attacks")
 local Feeding = require("../../../World/Feeding")
+local Path = require("../../../Path")
 
 local REFRESH = 0.25
 local ARRIVE_DISTANCE = 2
@@ -151,7 +152,7 @@ return {
 		if data.MovedAt and now - data.MovedAt < REFRESH then return end
 
 		data.MovedAt = now
-		mob:MoveTo(point, feed.speed or "walk_speed")
+		mob:MoveTo(Path.Steer(mob, point) or Path.Round(mob, point), feed.speed or "walk_speed")
 	end,
 
 	Exit = function(mob, data)

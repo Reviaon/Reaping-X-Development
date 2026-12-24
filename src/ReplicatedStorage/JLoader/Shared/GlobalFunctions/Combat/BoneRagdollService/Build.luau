@@ -337,6 +337,13 @@ function Build.Body(model: Model, definition): boolean
 		attach(root, hips, folder, record)
 	end
 
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") and part.CanCollide then
+			record.parts[part] = { CanCollide = true, Massless = part.Massless }
+			part.CanCollide = false
+		end
+	end
+
 	Build.Records[model] = record
 
 	folder.Parent = model

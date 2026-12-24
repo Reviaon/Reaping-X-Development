@@ -3,6 +3,7 @@ local GlobalFunctions = Jloader.GlobalFunctions
 
 local Animation = require("../Body/Animation")
 local Blackboard = require("../Brain/Blackboard")
+local Gaze = require("../Body/Gaze")
 local Healing = require("../Body/Healing")
 local Attacks = require("../Combat/Attacks")
 local Flight = require("../Body/Movement/Flight")
@@ -11,8 +12,10 @@ local Motion = require("../Body/Movement/Motion")
 local Notice = require("../Senses/Notice")
 local Perception = require("../Senses/Perception")
 local Rig = require("../Body/Rig")
+local Slope = require("../Body/Slope")
 local Spacing = require("../Body/Movement/Spacing")
 local Threat = require("../Combat/Threat")
+local Travel = require("../Body/Movement/Travel")
 local StateMachine = require("../Brain/StateMachine")
 local Team = require("../Team")
 local Trace = require("../Brain/Trace")
@@ -24,10 +27,12 @@ local Mob = {}
 Mob.__index = Mob
 
 local DISABLING = { IsStunned = true, InPairScene = true, IsRagdolled = true }
+local STRIDE = 1.3
 local HELD = { InPairScene = true, IsRagdolled = true }
 local LAUNCH_STUN_ATTRIBUTE = "LaunchStun"
 
 local random = Random.new()
+local serial = 0
 
 local function flat(vector: Vector3): Vector3
 	return Vector3.new(vector.X, 0, vector.Z)
@@ -37,7 +42,10 @@ function Mob.new(kind, model: Model, home: Vector3)
 	local now = os.clock()
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
 
+	serial += 1
+
 	local self = setmetatable({
+		Serial = serial,
 		Kind = kind,
 		Name = kind.Name,
 		Config = kind.Config,
@@ -52,6 +60,7 @@ function Mob.new(kind, model: Model, home: Vector3)
 		Ledger = Threat.Ledger(),
 		Trace = Trace.new(),
 		Target = nil,
+		Quiet = false,
 		Team = nil,
 		FightGroup = nil,
 		Moving = false,
@@ -64,6 +73,11 @@ function Mob.new(kind, model: Model, home: Vector3)
 		FacePoint = nil,
 		Destination = nil,
 		WrittenHeading = nil,
+		Course = nil,
+		GazePoint = nil,
+		GazeSent = nil,
+		Growling = false,
+		Slope = nil,
 		Nudging = false,
 		Separation = Vector3.zero,
 		Crowd = nil,
@@ -157,7 +171,7 @@ end
 
 local function aim(self, target: Model?)
 	self.Target = target
-	self.Model:SetAttribute(Adrenaline.TargetAttribute, if target then target:GetAttribute(Adrenaline.IdAttribute) or target.Name else nil)
+	self.Model:SetAttribute(Adrenaline.TargetAttribute, if target and not self.Quiet then target:GetAttribute(Adrenaline.IdAttribute) or target.Name else nil)
 end
 
 function Mob:GetTarget(): Model?
@@ -172,16 +186,20 @@ function Mob:Fight()
 	return Team.Fight(self, if self.Dead then nil else self:GetTarget())
 end
 
-function Mob:SetTarget(target: Model?)
+function Mob:SetTarget(target: Model?, quiet: boolean?)
 	if target ~= self.Target then
 		Team.Fight(self, nil)
 	end
 
 	if target and not self.Target then
 		self.Blackboard.AggroAt = os.clock()
+	end
+
+	if target and not quiet and (self.Quiet or not self.Target) then
 		Notice.Show(self, target)
 	end
 
+	self.Quiet = quiet == true
 	aim(self, target)
 end
 
@@ -257,6 +275,15 @@ function Mob:DistanceTo(position: Vector3): number
 	return flat(position - self.Root.Position).Magnitude
 end
 
+function Mob:Reach(least: number): number
+	local turning = Travel.On(self)
+	if not turning then return least end
+
+	local thought = if self.Tier then self.Tier.interval else 0
+
+	return math.max(least, turning.radius, self.Speed * thought * STRIDE)
+end
+
 function Mob:HomeDistance(): number
 	return self:DistanceTo(self.Home)
 end
@@ -282,14 +309,19 @@ end
 function Mob:MoveTo(position: Vector3, speedKey: string | number)
 	local properties = GlobalFunctions.StatusService:ResolveProperties(self.Model, { WalkSpeed = self:Setting(speedKey) })
 
-	local destination = position + Spacing.Steer(self.Separation)
-
 	self.Moving = true
 	self.Stopping = false
 	self.Nudging = false
+
+	local turning = Travel.On(self)
+	local destination = position + Spacing.Steer(self.Separation) * (if turning then turning.yield else 1)
+
 	self.Destination = destination
 	self.DesiredSpeed = math.max(0, properties.WalkSpeed)
-	self.Humanoid:MoveTo(destination)
+
+	if not turning then
+		self.Humanoid:MoveTo(destination)
+	end
 end
 
 function Mob:Stop()
@@ -347,6 +379,7 @@ function Mob:KeepSpace()
 	if crowded and (not self.Moving or self.Stopping or self.Nudging) then
 		self:MoveTo(self.Root.Position, "walk_speed")
 		self.Nudging = true
+		self.Humanoid:MoveTo(self.Destination)
 	elseif self.Nudging and not crowded then
 		self.Nudging = false
 		self:Stop()
@@ -379,9 +412,12 @@ function Mob:Think(dt: number)
 
 	self.Separation = if self.Crowd then Spacing.Push(self, self.Crowd) else Vector3.zero
 
+	Gaze.Begin(self)
 	Tree.Tick(self.Tree, self, dt)
 	Notice.Confuse(self)
 	self.Machine:Update(dt)
+	Gaze.Publish(self)
+	Slope.Step(self)
 	Healing.Step(self, dt)
 	self:KeepSpace()
 	self.Animation:UpdateLocomotion()
@@ -392,6 +428,7 @@ function Mob:Die()
 	if self.Dead then return end
 
 	self.Dead = true
+	Slope.Drop(self)
 	self.Machine:Exit()
 	self:Halt()
 	self:LeaveTeam()
@@ -417,6 +454,7 @@ function Mob:Destroy()
 
 	self.Destroyed = true
 	self.Dead = true
+	Slope.Drop(self)
 	self.Machine:Exit()
 	self:LeaveTeam()
 	self.Destroying:Fire(self)

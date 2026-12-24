@@ -1,7 +1,13 @@
+local Gaze = require("../../../Body/Gaze")
+local Path = require("../../../Path")
+
 local random = Random.new()
 
 local ARRIVE_DISTANCE = 2
 local MOVE_TIMEOUT = 7
+local REFRESH = 0.25
+local TRIES = 6
+local WORTH = 0.6
 
 local function pickPoint(mob): Vector3
 	local radius = mob:Setting("wander_radius")
@@ -9,6 +15,25 @@ local function pickPoint(mob): Vector3
 	local distance = radius * math.sqrt(random:NextNumber())
 
 	return mob.Home + Vector3.new(math.cos(angle) * distance, 0, math.sin(angle) * distance)
+end
+
+local function openPoint(mob): Vector3
+	if mob.Config.flight or not mob.Config.path then return pickPoint(mob) end
+
+	local best, furthest = mob.Root.Position, 0
+
+	for _ = 1, TRIES do
+		local wanted = pickPoint(mob)
+		local point, open = Path.Open(mob, wanted)
+
+		if open >= mob:DistanceTo(wanted) * WORTH and open > ARRIVE_DISTANCE then return point end
+
+		if open > furthest then
+			best, furthest = point, open
+		end
+	end
+
+	return best
 end
 
 local function stopIdleAction(mob, data)
@@ -34,6 +59,8 @@ local function rest(mob, data)
 end
 
 return {
+	Travels = true,
+
 	Enter = function(mob, data)
 		rest(mob, data)
 	end,
@@ -42,18 +69,25 @@ return {
 		local now = os.clock()
 
 		if data.Point then
-			if mob:DistanceTo(data.Point) <= ARRIVE_DISTANCE or now - data.MovedAt >= MOVE_TIMEOUT then
+			if mob:DistanceTo(data.Point) <= mob:Reach(ARRIVE_DISTANCE) or now - data.MovedAt >= MOVE_TIMEOUT then
 				rest(mob, data)
+			elseif now >= data.SteerAt then
+				data.SteerAt = now + REFRESH
+				mob:MoveTo(Path.Round(mob, data.Point), "walk_speed")
 			end
 
 			return
 		end
 
-		if now < data.ResumeAt then return end
+		if now < data.ResumeAt then
+			Gaze.Glance(mob, data, now)
+			return
+		end
 
 		stopIdleAction(mob, data)
-		data.Point = pickPoint(mob)
+		data.Point = openPoint(mob)
 		data.MovedAt = now
+		data.SteerAt = now + REFRESH
 		mob:MoveTo(data.Point, "walk_speed")
 	end,
 

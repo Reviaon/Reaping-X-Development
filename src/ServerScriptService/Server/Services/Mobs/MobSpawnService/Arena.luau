@@ -223,6 +223,14 @@ function Arena.Pass(MobService, settings, room: number, now: number, bodyOf): nu
 
 		if next(group.Mobs) == nil then
 			groups[group] = nil
+			continue
+		end
+
+		for mob in group.Mobs do
+			if not mob.Dead then
+				group.Anchor = mob.Home
+				break
+			end
 		end
 	end
 

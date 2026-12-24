@@ -1,24 +1,27 @@
 local Geometry = require("@self/Geometry")
 local Probe = require("@self/Probe")
 local Route = require("@self/Route")
+local Navigator = require("@self/Navigator")
 local Progress = require("@self/Progress")
 local Queue = require("@self/Queue")
+local Round = require("@self/Round")
 
 local Path = {}
 
-local function navigator(mob)
-	local nav = mob.Navigator
+local GRACE = 2
 
-	if not nav then
-		nav = {
-			StuckSince = 0,
-			NextRequestAt = 0,
-			Reach = setmetatable({}, { __mode = "k" }),
-		}
-		mob.Navigator = nav
+local function held(nav, target: Model, rise: number, distance: number, settings, now: number): boolean
+	local climb = settings.climb
+	local humanoid = target:FindFirstChildOfClass("Humanoid")
+
+	if rise <= climb.height or distance > climb.within * 2 or not humanoid or humanoid.FloorMaterial == Enum.Material.Air then
+		nav.AboveSince = nil
+		return false
 	end
 
-	return nav
+	nav.AboveSince = nav.AboveSince or now
+
+	return now - nav.AboveSince >= climb.after
 end
 
 local function note(mob, nav, target: Model, evidence)
@@ -45,7 +48,7 @@ local function settle(mob, nav, target: Model?)
 		end
 
 		local closest = if waypoints then waypoints[#waypoints].Position else mob.Root.Position
-		note(mob, nav, target, { Closest = closest, Until = os.clock() + mob.Config.path.recheck })
+		note(mob, nav, target, { Closest = closest, Until = os.clock() + mob.Config.path.recheck, Blind = waypoints == nil })
 	end
 end
 
@@ -69,11 +72,14 @@ function Path.Steer(mob, goal: Vector3, target: Model?): Vector3?
 	local settings = mob.Config.path
 	if not settings or not mob.Root then return nil end
 
-	local nav = navigator(mob)
+	local nav = Navigator.Of(mob)
 	local now = os.clock()
 	local position = mob.Root.Position
 	local distance = Geometry.Planar(goal, position)
 	local stuck = Progress.Stuck(nav, position, now, settings)
+
+	local above = target ~= nil and not mob.Config.flight and held(nav, target, goal.Y - position.Y, distance, settings, now)
+	local far = target == nil and distance > settings.plan
 
 	if nav.Waypoints then
 		if stuck or Geometry.Planar(goal, nav.Goal) > settings.retarget then
@@ -82,7 +88,7 @@ function Path.Steer(mob, goal: Vector3, target: Model?): Vector3?
 
 		local waypoint, advanced = Route.Follow(nav, mob, position, settings)
 
-		if advanced and waypoint and Probe.Clear(mob, goal, distance, settings) then
+		if advanced and waypoint and not far and not above and Probe.Clear(mob, goal, distance, settings) then
 			Route.Clear(nav)
 			return nil
 		end
@@ -90,7 +96,7 @@ function Path.Steer(mob, goal: Vector3, target: Model?): Vector3?
 		return waypoint
 	end
 
-	local blocked = not stuck and distance >= settings.min_distance and not Probe.Lane(nav, mob, goal, distance, settings, now)
+	local blocked = not stuck and (above or distance >= settings.min_distance) and (far or above or not Probe.Lane(nav, mob, goal, distance, settings, now))
 
 	if stuck or blocked then
 		request(mob, nav, position, goal, target, stuck, distance, settings, now)
@@ -107,7 +113,7 @@ function Path.Unreachable(mob, target: Model?)
 	local own = nav and nav.Reach[target]
 
 	if own then
-		if now < own.Until then return own end
+		if now < own.Until + (if own.Retesting then GRACE else 0) then return own end
 		nav.Reach[target] = nil
 	end
 
@@ -118,7 +124,7 @@ function Path.Retest(mob, target: Model, goal: Vector3)
 	local settings = mob.Config.path
 	if not settings or not mob.Root then return end
 
-	local nav = navigator(mob)
+	local nav = Navigator.Of(mob)
 	local evidence = Path.Unreachable(mob, target)
 	local now = os.clock()
 
@@ -134,7 +140,7 @@ function Path.Retest(mob, target: Model, goal: Vector3)
 		end
 
 		local closest = if waypoints then waypoints[#waypoints].Position else evidence.Closest
-		note(mob, nav, target, { Closest = closest, Until = os.clock() + settings.recheck })
+		note(mob, nav, target, { Closest = closest, Until = os.clock() + settings.recheck, Blind = waypoints == nil })
 	end)
 end
 
@@ -213,5 +219,7 @@ function Path.Describe(mob): { string }
 end
 
 Path.Backlog = Queue.Backlog
+Path.Round = Round.Point
+Path.Open = Round.Open
 
 return Path

@@ -5,6 +5,8 @@
 	  - `abilities/<key>`: one module per ability; other config refers to an ability by its key
 	  - `vault`: hopping low obstacles mid-run
 	  - `rally`, `howl`, `feed`, `gnaw`, `ragdoll`, `animations`, `footsteps`: one behaviour each
+	  - `turning`, `bend`, `eyes`, `path`: how it turns, curves, stares and finds its way
+	  - `hearing`, `prowl`, `creep`: how it hunts
 	- **This module:** identity, body and small settings; anything left out comes from `MobService/Defaults`
 ]]
 return {

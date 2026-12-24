@@ -1,8 +1,12 @@
+local Interest = require("../../../Combat/Interest")
 local Path = require("../../../Path")
 
 local REFRESH = 0.25
+local UNHURRIED = 25
 
 return {
+	Travels = true,
+
 	Enter = function(mob, data)
 		data.MovedAt = nil
 		Path.Drop(mob)
@@ -12,7 +16,7 @@ return {
 		local blackboard = mob.Blackboard
 		local distance = mob:HomeDistance()
 
-		if distance <= mob:Setting("home_radius") then
+		if distance <= mob:Reach(mob:Setting("home_radius")) then
 			blackboard.Returning = false
 			blackboard.Retreating = false
 			mob:Stop()
@@ -27,7 +31,7 @@ return {
 		if data.MovedAt and now - data.MovedAt < REFRESH then return end
 
 		data.MovedAt = now
-		mob:MoveTo(Path.Steer(mob, mob.Home) or mob.Home, if distance > mob:Setting("return_run") then "run_speed" else "walk_speed")
+		mob:MoveTo(Path.Steer(mob, mob.Home) or Path.Round(mob, mob.Home), if distance > mob:Setting("return_run") and not Interest.Leaving(mob, UNHURRIED) then "run_speed" else "walk_speed")
 	end,
 
 	Exit = function(mob)

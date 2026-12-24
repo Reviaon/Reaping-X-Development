@@ -1,5 +1,7 @@
 local Reach = {}
 
+local GRACE = 2
+
 function Reach.State()
 	return { Reach = setmetatable({}, { __mode = "k" }) }
 end
@@ -27,7 +29,7 @@ function Reach.Methods:ReachOf(target: Model, now: number)
 	local evidence = self.Reach[target]
 	if not evidence then return nil end
 
-	if now >= evidence.Until then
+	if now >= evidence.Until + (if evidence.Retesting then GRACE else 0) then
 		self.Reach[target] = nil
 		return nil
 	end

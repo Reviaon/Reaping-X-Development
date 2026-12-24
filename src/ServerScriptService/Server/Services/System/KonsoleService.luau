@@ -80,6 +80,8 @@ KonsoleService.Settings = {
 		Ahead = 6, --@ Studs away it is put down
 	},
 
+	NoiseTest = { Kind = "Voice", Loudness = 60, Seconds = 3, Every = 0.3 }, --@ `noise`: the kind, percent of full loudness and seconds it lasts when none are given, and seconds between renewals
+
 	--@ `glass`: breaks the nearest unbroken pane in front of the caller.
 	GlassTest = {
 		Reach = 80, --@ Studs looked for a pane
@@ -1173,6 +1175,41 @@ function Implementations.fireServer(context)
 	return context.reply("a campfire is burning ahead of you; bring an arrow or a torch to it")
 end
 
+function Implementations.noiseServer(context)
+	local NoiseService = Jloader.GetService("NoiseService")
+	local settings = KonsoleService.Settings.NoiseTest
+	local tokens = argumentsOf(context)
+	local kinds = NoiseService:Kinds()
+	local character = context.entity and context.entity.Character
+	if not character or not character:FindFirstChild("HumanoidRootPart") then return context.err("no-character", "you need a character") end
+
+	local kind = settings.Kind
+
+	if tokens[1] and not tonumber(tokens[1]) then
+		local found, why = resolve(table.remove(tokens, 1), kinds)
+		if not found then return context.err("unknown-noise", why) end
+
+		kind = found
+	end
+
+	local loudness = math.clamp(tonumber(tokens[1]) or settings.Loudness, 0, 100)
+	local seconds = math.clamp(tonumber(tokens[2]) or settings.Seconds, settings.Every, 60)
+
+	task.spawn(function()
+		local finish = os.clock() + seconds
+
+		while os.clock() < finish do
+			local root = character:FindFirstChild("HumanoidRootPart")
+			if not root then return end
+
+			NoiseService:Make(kind, character, root.Position, loudness / 100)
+			task.wait(settings.Every)
+		end
+	end)
+
+	return context.reply(("%s at %d%% for %.0f s, as if you made it"):format(string.lower(kind), loudness, seconds))
+end
+
 function Implementations.glassTestServer(context)
 	local GlassService = Jloader.GetService("GlassService")
 	local settings = KonsoleService.Settings.GlassTest
@@ -1809,6 +1846,32 @@ function KonsoleService:Init()
 			},
 			{
 				name = "count",
+				type = "string",
+				required = false,
+			},
+		},
+	})
+
+	Konsole.define({
+		name = "noise",
+		rank = settings.CommandRank,
+		aliases = { "talk", "voice" },
+		description = "Makes a noise mobs can hear at you: 'noise voice 60 3' is 60% loudness for 3 seconds, as if you were talking on voice chat. The other kinds are the game's own (running, blows, glass).",
+		server = "noiseServer",
+		args = {
+			{
+				name = "kind",
+				type = "string",
+				required = false,
+				suggestions = Jloader.GetService("NoiseService"):Kinds(),
+			},
+			{
+				name = "loudness",
+				type = "string",
+				required = false,
+			},
+			{
+				name = "seconds",
 				type = "string",
 				required = false,
 			},

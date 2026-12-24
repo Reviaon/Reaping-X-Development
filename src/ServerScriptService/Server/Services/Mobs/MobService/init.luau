@@ -13,11 +13,13 @@ local Telemetry = require("@self/Core/Telemetry")
 local Spacing = require("@self/Body/Movement/Spacing")
 local Config = require("@self/Config")
 local Tree = require("@self/Brain/Tree")
+local Interest = require("@self/Combat/Interest")
 local Dodge = require("@self/Combat/Reactions/Dodge")
 local Mourn = require("@self/Combat/Reactions/Mourn")
 local Startle = require("@self/Combat/Reactions/Startle")
 local Hidden = require("@self/Combat/Reactions/Hidden")
 local Shot = require("@self/Combat/Reactions/Shot")
+local Scent = require("@self/World/Scent")
 local Awareness = require("@self/Senses/Awareness")
 local Inspect = require("@self/Inspect")
 
@@ -28,6 +30,7 @@ local MobService = Jloader.CreateService({
 
 MobService.Settings = {
 	TemplateFolder = "Mobs", --@ ServerStorage folder holding each mob's template model
+	TreadAttribute = "MobTreads", --@ Set on mobs big enough to flatten grass
 	MobAttribute = "Mob", --@ Set on every mob model to its MobLibrary name
 	MaxThinksPerFrame = 30, --@ Brain ticks allowed per Heartbeat across all mobs
 	TelemetryInterval = 1, --@ Seconds between the cost readouts published as attributes on this service's folder
@@ -36,6 +39,7 @@ MobService.Settings = {
 		{ range = 220, interval = 0.4, animate = true },
 		{ range = math.huge, interval = 1.5, animate = false, smooth = false },
 	},
+	Roused = { interval = 0.4, animate = false }, --@ In place of the last tier for one on its way to something it heard or saw, so it can follow a path there
 }
 
 local MobLibrary = ReplicatedStorage:WaitForChild("Libraries"):WaitForChild("MobLibrary")
@@ -122,6 +126,7 @@ function MobService:Spawn(name: string, ground: Vector3, options)
 
 	model.Name = name
 	model:SetAttribute(self.Settings.MobAttribute, name)
+	model:SetAttribute(self.Settings.TreadAttribute, config.tread or nil)
 	model:SetAttribute(GlobalFunctions.ServerController.CharacterProfile.NoPackageAttribute, true)
 	model.Parent = liveFolder()
 
@@ -210,6 +215,7 @@ function MobService:Load()
 			if typeof(contact) == "table" and contact.Ranged and typeof(contact.Origin) == "Vector3" and Shot.React(Mobs, mob, attacker, contact.Origin) then return end
 
 			mob:Provoke(attacker, damage)
+			Interest.Hurt(mob, attacker)
 
 			local fight = Team.FightOver(attacker)
 
@@ -234,6 +240,8 @@ function MobService:Load()
 	Jloader.GetService("StealthService").Hidden:Connect(function(character)
 		Hidden.React(Mobs, character)
 	end)
+
+	Scent.Run()
 
 	Stats = Telemetry.new(self.Folder, self.Settings.TelemetryInterval)
 

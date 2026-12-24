@@ -77,10 +77,20 @@ local function bend(blade: Types.Blade, lean: number, direction: Vector3, axis: 
 	for _, walker in walkers do
 		local feet = walker.Feet
 		local ox, oz = base.X - feet.X, base.Z - feet.Z
+		local radius = settings.PushRadius + walker.Wide
+		local half = walker.Axis
+
+		if half then
+			local along = math.clamp((ox * half.X + oz * half.Z) / math.max(half.X * half.X + half.Z * half.Z, 1e-3), -1, 1)
+
+			ox -= half.X * along
+			oz -= half.Z * along
+		end
+
 		local away = math.sqrt(ox * ox + oz * oz)
 
-		if away < settings.PushRadius and away > 1e-3 and math.abs(base.Y - feet.Y) <= settings.PushHeight then
-			local strength = 1 - away / settings.PushRadius
+		if away < radius and away > 1e-3 and math.abs(base.Y - feet.Y) <= settings.PushHeight then
+			local strength = 1 - away / radius
 
 			if strength > strongest then
 				strongest = strength
@@ -130,6 +140,22 @@ local function bend(blade: Types.Blade, lean: number, direction: Vector3, axis: 
 	end
 end
 
+local function tread(treaders: { Types.Walker }, now: number)
+	for _, treader in treaders do
+		if not treader.Axis or not treader.Grounded or treader.Speed < Trampling.Speed then continue end
+
+		for _, share in Config.Grass.TreadPoints do
+			local feet = treader.Feet + treader.Axis * share
+
+			Field.Each(feet, Trampling.Reach, function(blade)
+				if EnvironmentLibrary.Over(blade.Base, blade.Turn, blade.Size, feet) then
+					Flatten.Press(blade, now)
+				end
+			end)
+		end
+	end
+end
+
 local function press(now: number)
 	local character = Players.LocalPlayer.Character
 	local feet = character and EnvironmentLibrary.Feet(character)
@@ -157,7 +183,7 @@ local function step(delta: number)
 	local span = math.ceil(reach / settings.Cell)
 	local centre = Field.CellOf(at.X, at.Z)
 	local seen: { [{ Types.Blade }]: boolean } = {}
-	local walkers = Walkers.Gather(at, reach + settings.PushRadius)
+	local walkers, treaders = Walkers.Gather(at, reach + settings.PushRadius)
 	local camera = workspace.CurrentCamera
 
 	local now = workspace:GetServerTimeNow()
@@ -165,6 +191,7 @@ local function step(delta: number)
 
 	clock += delta * rate
 	press(now)
+	tread(treaders, now)
 	Flatten.Step(now)
 	Rustle.Step(walkers, delta, if camera then camera.CFrame.Position else at)
 	table.clear(parts)

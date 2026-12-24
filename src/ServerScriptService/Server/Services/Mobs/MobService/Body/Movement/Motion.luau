@@ -1,6 +1,8 @@
 local MathService = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Utility/MathService")
 
 local Arc = require("./Arc")
+local Snout = require("./Snout")
+local Travel = require("./Travel")
 local Vault = require("./Vault")
 
 local Motion = {}
@@ -63,7 +65,7 @@ local function surge(mob): number?
 	return surging.Peak * MathService.Surge(progress, surging.Rise, surging.Ease)
 end
 
-local function updateSpeed(mob, heading: Vector3?, dt: number)
+local function updateSpeed(mob, heading: Vector3?, dt: number, pace: number?)
 	local settings = Motion.Settings
 	local config = mob.Config
 	local humanoid = mob.Humanoid
@@ -79,7 +81,7 @@ local function updateSpeed(mob, heading: Vector3?, dt: number)
 		return
 	end
 
-	local desired = math.min(mob.DesiredSpeed, arrivalCap(mob))
+	local desired = if pace then mob.DesiredSpeed * pace else math.min(mob.DesiredSpeed, arrivalCap(mob))
 
 	if desired > 0 and heading then
 		desired *= turnFactor(flat(mob.Root.CFrame.LookVector), heading)
@@ -169,6 +171,24 @@ local function coast(mob, dt: number)
 	end
 end
 
+local function back(mob, speed: number)
+	local look = flat(mob.Root.CFrame.LookVector)
+	if look.Magnitude < 1e-3 then return end
+
+	mob.Speed = 0
+	mob.Humanoid.WalkSpeed = speed
+	mob.Humanoid:Move(-look.Unit)
+	mob.BackedOff = true
+end
+
+local function resume(mob)
+	if not mob.BackedOff then return end
+
+	mob.BackedOff = nil
+	mob.Humanoid.WalkSpeed = mob.Speed
+	mob.Humanoid:MoveTo(if mob.Moving and mob.Destination then mob.Destination else mob.Root.Position)
+end
+
 function Motion.Step(mob, dt: number)
 	Vault.Step(mob)
 
@@ -177,9 +197,34 @@ function Motion.Step(mob, dt: number)
 
 	coast(mob, dt)
 
+	local turning = Travel.On(mob)
+	local feel = Snout.Feel(mob)
+	local backing = Snout.Back(mob, feel)
+
+	if backing then
+		back(mob, backing)
+	else
+		resume(mob)
+	end
+
+	if turning then
+		local pace = Travel.Step(mob, turning, dt, feel, backing ~= nil)
+
+		if not backing then
+			updateSpeed(mob, nil, dt, pace)
+		end
+
+		return
+	end
+
+	Travel.Drop(mob)
+
 	local heading = headingOf(mob)
 
-	updateSpeed(mob, heading, dt)
+	if not backing then
+		updateSpeed(mob, heading, dt)
+	end
+
 	updateHeading(mob, heading)
 end
 

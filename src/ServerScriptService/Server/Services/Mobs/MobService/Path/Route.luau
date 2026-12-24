@@ -1,5 +1,6 @@
 local Config = require("./Config")
 local Geometry = require("./Geometry")
+local Round = require("./Round")
 
 local Route = {}
 
@@ -22,10 +23,19 @@ end
 
 function Route.Follow(nav, mob, position: Vector3, settings): (Vector3?, boolean)
 	local waypoints = nav.Waypoints
-	local reach = math.max(settings.waypoint_reach, mob.Body.Radius + Config.WaypointMargin)
+	local least = math.max(settings.waypoint_reach, mob.Body.Radius + Config.WaypointMargin)
+	local reach = mob:Reach(least)
 	local index = nav.Index
 
-	while index <= #waypoints and Geometry.Planar(waypoints[index].Position, position) <= reach do
+	while index <= #waypoints do
+		local away = Geometry.Planar(waypoints[index].Position, position)
+		if away > reach then break end
+		if away > least and index < #waypoints and not Round.Clear(mob, waypoints[index + 1].Position) then break end
+
+		index += 1
+	end
+
+	while index < #waypoints and Geometry.Planar(waypoints[index + 1].Position, position) < Geometry.Planar(waypoints[index].Position, position) do
 		index += 1
 	end
 

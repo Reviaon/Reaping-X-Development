@@ -10,6 +10,8 @@ return function(B)
 			B.State("Flee"),
 		}),
 
+		B.Branch("Hearing"),
+
 		B.Sequence({
 			B.Condition("IsReturning"),
 			B.Inverter(B.Condition("PreyNoticed")),
@@ -25,6 +27,7 @@ return function(B)
 					B.State("Return"),
 				}),
 
+				B.Branch("Creep"),
 				B.Branch("Rally"),
 				B.Branch("Alert"),
 				B.Branch("Sidestep"),
@@ -35,8 +38,13 @@ return function(B)
 
 				B.Sequence({
 					B.Condition("TargetUnreachable"),
-					B.Inverter(B.Condition("AttackInRange")),
+					B.Inverter(B.Condition("TargetAtHand")),
 					B.State("Stalk"),
+				}),
+
+				B.Sequence({
+					B.Condition("TargetAbove"),
+					B.State("Climb"),
 				}),
 
 				B.Branch("Ability"),
@@ -63,6 +71,7 @@ return function(B)
 			B.State("Search"),
 		}),
 
+		B.Branch("Prowl"),
 		B.Branch("GoHome"),
 		B.Branch("Feed"),
 		B.Branch("Howl"),

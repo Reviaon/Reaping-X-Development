@@ -1,5 +1,8 @@
+local Creep = require("../../Combat/Creep")
+local Interest = require("../../Combat/Interest")
 local Bounds = require("../../World/Bounds")
 local Perception = require("../../Senses/Perception")
+local Prowl = require("../Prowl")
 local Sight = require("../../Senses/Sight")
 
 local function keeps(mob, target: Model?, range: number): boolean
@@ -9,6 +12,11 @@ local function keeps(mob, target: Model?, range: number): boolean
 	return Sight.Knows(mob, target)
 end
 
+local function provokerOf(mob): Model?
+	local provoker = mob:Provoker()
+	return if provoker and not Interest.Lost(mob, provoker) then provoker else nil
+end
+
 local function packTarget(mob, team, lose: number, detect: number): Model?
 	local noticed = Sight.Noticed(mob, detect)
 
@@ -16,7 +24,7 @@ local function packTarget(mob, team, lose: number, detect: number): Model?
 		team:Share(player)
 	end
 
-	local provoker = mob:Provoker()
+	local provoker = provokerOf(mob)
 
 	if provoker then
 		team:Share(provoker)
@@ -31,7 +39,7 @@ local function packTarget(mob, team, lose: number, detect: number): Model?
 end
 
 local function soloTarget(mob, lose: number, detect: number): Model?
-	local provoker = mob:Provoker()
+	local provoker = provokerOf(mob)
 	if provoker then return provoker end
 
 	local current = mob:GetTarget()
@@ -44,6 +52,8 @@ local function search(mob, lost: Model)
 	local settings = mob.Config.search
 	if not settings or not Perception.IsValidTarget(lost) then return end
 
+	Prowl.Stir(mob)
+
 	local _, position = Sight.LastSeen(mob, lost)
 	if not position or Bounds.OffLimits(position) then return end
 
@@ -55,17 +65,18 @@ return function(mob, args)
 	local detect = mob:Setting(args.detect or "detect_range")
 	local team = mob.Team
 	local previous = mob.Target
+	local leaving = Interest.Leave(mob)
 	local target = if args.provoked then mob:Provoker()
 		elseif team then packTarget(mob, team, lose, detect)
 		else soloTarget(mob, lose, detect)
 	local blackboard = mob.Blackboard
 	local root = Perception.RootOf(target)
 
-	if root and Bounds.OffLimits(root.Position) then
+	if root and Bounds.OffLimits(root.Position) or Interest.Lost(mob, target) then
 		target = nil
 	end
 
-	mob:SetTarget(target)
+	mob:SetTarget(target, target ~= nil and Creep.Quiet(mob, target))
 
 	if target then
 		blackboard.Search = nil
@@ -73,6 +84,8 @@ return function(mob, args)
 		if blackboard.Returning and not blackboard.Retreating then
 			blackboard.Returning = false
 		end
+	elseif leaving then
+		Prowl.Depart(mob, previous :: Model)
 	elseif previous then
 		search(mob, previous)
 	end

@@ -69,7 +69,7 @@ return {
 		local waypoint = Path.Steer(mob, root.Position, mob:GetTarget())
 
 		data.MovedAt = now
-		mob:MoveTo(waypoint or mob:EngagePoint(mob:LeadPoint(lead), Attacks.StandOff(spec)), speed)
+		mob:MoveTo(waypoint or Path.Round(mob, mob:EngagePoint(mob:LeadPoint(lead), Attacks.StandOff(spec))), speed)
 	end,
 
 	Exit = function(mob)

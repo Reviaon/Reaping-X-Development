@@ -1,3 +1,5 @@
+local Interest = require("../../Combat/Interest")
+
 local State = {}
 
 function State.Brief(mob): string?
@@ -34,10 +36,16 @@ function State.Report(mob, now: number): { string }
 	table.insert(lines, string.format("tree %s, thinks every %.2fs%s", mob.Config.tree, tier and tier.interval or 0, if mob:IsDisabled() then ", disabled" else ""))
 	table.insert(lines, string.format("hp %d/%d%s, %.0f studs from home", mob.Humanoid.Health, mob.Humanoid.MaxHealth, if mob.Healing then " (healing)" else "", mob:HomeDistance()))
 
+	local interest = Interest.Describe(mob)
+
+	if interest then
+		table.insert(lines, interest)
+	end
+
 	local search = mob.Blackboard.Search
 
 	if search then
-		table.insert(lines, string.format("searching for %s, %.1fs left", if search.Target then search.Target.Name elseif search.Shot then "who shot it" else "?", search.Until - now))
+		table.insert(lines, string.format("searching for %s, %.1fs left", if search.Target then search.Target.Name else search.Cause or "?", search.Until - now))
 	end
 
 	return lines

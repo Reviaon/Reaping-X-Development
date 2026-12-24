@@ -42,6 +42,11 @@ function Scheduler.Step(mobs, now: number, frameDt: number, settings): (number, 
 		thinks += 1
 
 		local tier = Scheduler.Tier(settings.Tiers, Perception.NearestPlayerDistance(mob.Root.Position))
+
+		if tier.smooth == false and mob.Blackboard.Search then
+			tier = settings.Roused
+		end
+
 		local dt = now - mob.LastThinkAt
 
 		mob.Tier = tier

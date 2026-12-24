@@ -6,13 +6,13 @@
 	- **Pack:** packmates within `pack` studs that have no target go along
 	- **Busy:** a mob already on a target keeps it (its targeting clears the search)
 ]]
-local Bounds = require("../../World/Bounds")
+local Lead = require("../../Senses/Lead")
 local Notice = require("../../Senses/Notice")
 local Perception = require("../../Senses/Perception")
 
 local Shot = {}
 
-local SHARES = { 1, 0.66, 0.33 }
+local CAUSE = "who shot it"
 
 local function settingsOf(mob)
 	local settings = mob.Config.soft_aggro
@@ -26,39 +26,9 @@ local function hunts(mob, attacker: Model): boolean
 	return ledger ~= nil and ledger.Entries[attacker] ~= nil
 end
 
-local function goalFor(mob, origin: Vector3, reach: number): Vector3?
-	local here = mob.Root.Position
-	local way = Vector3.new(origin.X - here.X, 0, origin.Z - here.Z)
-	if way.Magnitude < 1 then return nil end
-
-	local distance = math.min(way.Magnitude, reach)
-
-	for _, share in SHARES do
-		local goal = here + way.Unit * distance * share
-
-		if not Bounds.OffLimits(goal) then
-			return goal
-		end
-	end
-
-	return nil
-end
-
 local function send(mob, origin: Vector3, settings): boolean
-	local goal = goalFor(mob, origin, settings.reach)
-	if not goal then return false end
+	if not Lead.Follow(mob, origin, settings, CAUSE) then return false end
 
-	local blackboard = mob.Blackboard
-	blackboard.Search = {
-		Target = nil,
-		Position = goal,
-		Until = os.clock() + settings.time,
-		Radius = settings.radius,
-		Speed = settings.speed,
-		Shot = true,
-	}
-	blackboard.Returning = false
-	blackboard.Retreating = false
 	mob.ShotAt = os.clock()
 
 	return true

@@ -88,7 +88,7 @@ end
 
 function Vault.Plan(mob, direction: Vector3, reach: number): Scan.Plan?
 	local vault = mob.Config.vault
-	if not vault or not mob.Root then return nil end
+	if not vault or not mob.Root or mob.DesiredSpeed < vault.min_speed then return nil end
 
 	return Scan.Ahead(mob, direction, reach, vault)
 end

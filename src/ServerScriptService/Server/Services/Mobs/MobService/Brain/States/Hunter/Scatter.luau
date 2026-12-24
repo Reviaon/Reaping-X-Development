@@ -1,5 +1,6 @@
 local MobTypes = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/MobTypes")
 local Obstacles = require("../../../World/Obstacles")
+local Path = require("../../../Path")
 local Hop = require("../../../Body/Movement/Hop")
 
 local HEAD_ON = 0.5
@@ -267,7 +268,7 @@ return {
 			local ahead = toward.Magnitude > 1e-3 and move.Magnitude > 1e-3 and toward.Unit:Dot(move.Unit) >= HEAD_ON
 
 			data.MovedAt = now
-			mob:MoveTo(point, if ahead then "run_speed" else "walk_speed")
+			mob:MoveTo(Path.Round(mob, point), if ahead then "run_speed" else "walk_speed")
 			return
 		end
 

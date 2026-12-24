@@ -1,3 +1,5 @@
+local Path = require("../../../Path")
+
 local REFRESH = 0.25
 local ARRIVE_DISTANCE = 2
 local INSIDE_RATIO = 0.8
@@ -148,7 +150,7 @@ return {
 		if data.MovedAt and now - data.MovedAt < REFRESH then return end
 
 		data.MovedAt = now
-		mob:MoveTo(point, speed)
+		mob:MoveTo(Path.Round(mob, point), speed)
 	end,
 
 	Exit = function(mob)

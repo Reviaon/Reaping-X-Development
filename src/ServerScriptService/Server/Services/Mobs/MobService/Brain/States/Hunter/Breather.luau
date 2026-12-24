@@ -1,4 +1,5 @@
 local MobTypes = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/MobTypes")
+local Path = require("../../../Path")
 local Tempo = require("../../../Combat/Tempo")
 
 local REFRESH = 0.25
@@ -98,7 +99,7 @@ return {
 		data.MovedAt = now
 
 		local point, speed = goal(mob, data, center)
-		mob:MoveTo(point, speed)
+		mob:MoveTo(Path.Round(mob, point), speed)
 	end,
 
 	Done = function(_, data)

@@ -5,7 +5,9 @@ return {
 	Returning = { Type = "boolean", Owner = "Actions/BeginReturn, Actions/AcquireTarget, States/Shared/Return, States/Shared/Evacuate, States/Hunter/Flee" },
 	Retreating = { Type = "boolean", Owner = "Actions/BeginReturn, States/Shared/Return, States/Shared/Evacuate, States/Hunter/Flee, Mob:Provoke" },
 	Evacuated = { Type = "number", Owner = "States/Shared/Evacuate" },
-	Search = { Type = "table", Owner = "Actions/AcquireTarget, States/Hunter/Search, Combat/Reactions/Shot" },
+	Search = { Type = "table", Owner = "Actions/AcquireTarget, States/Hunter/Search, Senses/Lead" },
+	Left = { Type = "table", Owner = "Combat/Interest" },
+	Heard = { Type = "table", Owner = "Senses/Hearing" },
 
 	Combo = { Type = "number", Owner = "States/Shared/Attack" },
 	LastAttackAt = { Type = "number", Owner = "States/Shared/Attack, Team/Slots" },

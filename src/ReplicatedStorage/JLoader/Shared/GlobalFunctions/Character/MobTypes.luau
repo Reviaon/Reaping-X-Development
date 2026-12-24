@@ -102,6 +102,111 @@ export type Vault = {
 	blend: number?,
 }
 
+export type Carry = {
+	aggro: number,
+	hunt: number,
+	quiet: number?,
+}
+
+export type Hearing = {
+	kinds: { [string]: Carry },
+	quiet: number,
+	refresh: number,
+	blur: number,
+	pack: number,
+	speed: string | number,
+	ease: number,
+	time: number,
+	radius: number,
+}
+
+export type ProwlScent = {
+	reach: number,
+	fresh: number,
+	follow: number,
+	forget: number,
+	air: number,
+	drift: number,
+	near: number,
+}
+
+export type Prowl = {
+	first: { number },
+	rest: { number },
+	time: number,
+	range: number,
+	leg: { number },
+	turn: number,
+	pause: { number },
+	howl: number,
+	speed: string | number,
+	lope: string | number,
+	stray: number,
+	file: { Vector3 },
+	scent: ProwlScent,
+}
+
+export type Turning = {
+	radius: number,
+	tight: number,
+	most: number,
+	swing: number,
+	ease: number,
+	slow: number,
+	yield: number,
+}
+
+export type Patience = {
+	seek: { number },
+	linger: { number },
+	stagger: number,
+	ignore: number,
+	moved: number,
+	hurt: number,
+	ring: { number },
+	hang: { number },
+	level: number,
+	speed: number,
+	pause: { number },
+	rest: { number },
+}
+
+export type BendBone = {
+	name: string,
+	turn: number?,
+	look: number?,
+	low: number?,
+}
+
+export type Eyes = {
+	part: string,
+	bone: string,
+	shine: Color3,
+}
+
+export type Bend = {
+	bones: { BendBone },
+	curve: number,
+	most: number,
+	look: number,
+	up: number,
+	down: number,
+	neck: string,
+	girth: number,
+	glance: { time: { number }, angle: number, ahead: number },
+}
+
+export type Creep = {
+	strike: number,
+	speed: string | number,
+	patience: number,
+	nerve: { number },
+	view: number,
+	seen: number,
+	spread: number,
+	forget: number,
+}
+
 export type SoftAggro = {
 	range: number?,
 	reach: number,

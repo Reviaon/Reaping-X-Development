@@ -44,6 +44,9 @@ export type GrassSettings = {
 	PushRadius: number,
 	PushHeight: number,
 	PushLean: number,
+	Treads: string,
+	TreadReach: number,
+	TreadPoints: { number },
 	Give: number,
 	Return: number,
 	Flat: number,
@@ -73,6 +76,8 @@ export type Walker = {
 	Speed: number,
 	Grounded: boolean,
 	Local: boolean,
+	Axis: Vector3?,
+	Wide: number,
 }
 
 export type Blade = {

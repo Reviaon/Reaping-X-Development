@@ -14,6 +14,7 @@ local Players = game:GetService("Players")
 local Jloader = require("@game/ReplicatedStorage/JLoader")
 local MobTypes = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/MobTypes")
 
+local Interest = require("../Combat/Interest")
 local Perception = require("./Perception")
 local Sight = require("./Sight")
 
@@ -116,7 +117,7 @@ function Notice.Confuse(mob): boolean
 	local hidden = false
 
 	for _, player in Perception.PlayersNear(mob.Root.Position, settings.range) do
-		if Sight.Notices(mob, player) then return false end
+		if Interest.Lost(mob, player) or Sight.Notices(mob, player) then return false end
 
 		hidden = true
 	end

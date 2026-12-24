@@ -10,17 +10,24 @@ local pending = {}
 local inFlight = 0
 local pump = nil
 
-local function pathFor(nav, mob, settings): Path
-	if not nav.Path then
-		nav.Path = PathfindingService:CreatePath({
-			AgentRadius = mob.Body.Radius,
+local function pathFor(nav, mob, settings, clearance: number): Path
+	local paths = nav.Paths
+
+	if not paths then
+		paths = {}
+		nav.Paths = paths
+	end
+
+	if not paths[clearance] then
+		paths[clearance] = PathfindingService:CreatePath({
+			AgentRadius = mob.Body.Radius + clearance,
 			AgentHeight = settings.agent_height,
 			AgentCanJump = settings.can_jump,
 			SupportPartialPath = true,
 		})
 	end
 
-	return nav.Path
+	return paths[clearance]
 end
 
 local function run(request)
@@ -28,8 +35,14 @@ local function run(request)
 	request.Nav.Computing = true
 
 	task.spawn(function()
-		local path = pathFor(request.Nav, request.Mob, request.Settings)
+		local roomy = request.Settings.clearance or 0
+		local path = pathFor(request.Nav, request.Mob, request.Settings, roomy)
 		local ok = pcall(path.ComputeAsync, path, request.From, request.Goal)
+
+		if ok and roomy > 0 and path.Status ~= Enum.PathStatus.Success and not request.Mob.Dead then
+			path = pathFor(request.Nav, request.Mob, request.Settings, 0)
+			ok = pcall(path.ComputeAsync, path, request.From, request.Goal)
+		end
 
 		inFlight -= 1
 		request.Nav.Computing = false

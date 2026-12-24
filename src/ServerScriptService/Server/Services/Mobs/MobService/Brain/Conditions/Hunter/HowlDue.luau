@@ -1,5 +1,6 @@
 local Jloader = require("@game/ReplicatedStorage/JLoader")
 local Perception = require("../../../Senses/Perception")
+local Prowl = require("../../Prowl")
 
 local random = Random.new()
 
@@ -29,6 +30,7 @@ return function(mob)
 
 	local blackboard = mob.Blackboard
 	if blackboard.Howling then return true end
+	if Prowl.Silent(mob) then return false end
 
 	if not blackboard.HowlAt then
 		roll(mob, howl)

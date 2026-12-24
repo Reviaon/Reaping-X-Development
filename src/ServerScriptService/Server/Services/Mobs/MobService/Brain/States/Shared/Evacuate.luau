@@ -47,7 +47,7 @@ return {
 		local goal = mob.Root.Position + away * AHEAD
 
 		data.MovedAt = now
-		mob:MoveTo(Path.Steer(mob, goal) or goal, "run_speed")
+		mob:MoveTo(Path.Steer(mob, goal) or Path.Round(mob, goal), "run_speed")
 	end,
 
 	Exit = function(mob)

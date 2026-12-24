@@ -1,5 +1,6 @@
 local Jloader = require("@game/ReplicatedStorage/JLoader")
 local Attacks = require("../../../Combat/Attacks")
+local Path = require("../../../Path")
 
 local REFRESH = 0.25
 local ARRIVE_DISTANCE = 2
@@ -167,7 +168,7 @@ return {
 		if data.MovedAt and now - data.MovedAt < REFRESH then return end
 
 		data.MovedAt = now
-		mob:MoveTo(point, gnaw.speed)
+		mob:MoveTo(Path.Steer(mob, point) or Path.Round(mob, point), gnaw.speed)
 	end,
 
 	Exit = function(mob, data)

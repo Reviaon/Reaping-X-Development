@@ -2,13 +2,16 @@ local Players = game:GetService("Players")
 
 local Config = require("../../Config")
 local Types = require("../../Types")
+local Treaders = require("./Treaders")
 
 local Walkers = {}
 
 local list: { Types.Walker } = {}
 
-function Walkers.Gather(at: Vector3, reach: number): { Types.Walker }
+function Walkers.Gather(at: Vector3, reach: number): ({ Types.Walker }, { Types.Walker })
 	table.clear(list)
+
+	local treaders = Treaders.Gather(at)
 
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
@@ -26,11 +29,20 @@ function Walkers.Gather(at: Vector3, reach: number): { Types.Walker }
 				Speed = level.Magnitude,
 				Grounded = humanoid.FloorMaterial ~= Enum.Material.Air,
 				Local = player == Players.LocalPlayer,
+				Wide = 0,
 			})
 		end
 	end
 
-	return list
+	for _, treader in treaders do
+		local length = if treader.Axis then treader.Axis.Magnitude else 0
+
+		if treader.Grounded and (treader.Feet - at).Magnitude <= reach + length then
+			table.insert(list, treader)
+		end
+	end
+
+	return list, treaders
 end
 
 function Walkers.Reach(): number

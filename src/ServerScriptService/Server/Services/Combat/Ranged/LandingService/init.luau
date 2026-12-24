@@ -6,6 +6,7 @@
 	- **`Lodge`** is for a shot that hit a body: its drop falls beside them when they die, or after its `LodgeTime`
 	- **`Forget`** leaves nothing for a shot after all, taking back whatever it already left
 	- **`Pin`** sticks an impaling throw's drop into the wall its victim was carried into (`RangedService/Pin`); it stays until picked up, or falls after its `LodgeTime` when too high to reach
+	- **`Struck`** fires with the place as a shot meets the ground, or the water (true)
 	- **`Kept`** drops are never lost
 	  - Stuck too high to reach, they fall after their `LodgeTime`
 	  - Landing nowhere, or with no ground below, they fall where they were launched from
@@ -18,7 +19,15 @@ local Drops = require("@self/Drops")
 local Flight = require("@self/Flight")
 local Types = require("@self/Types")
 
-local LandingService = Jloader.CreateService({ Name = script.Name })
+local LandingService = Jloader.CreateService({ Name = script.Name, Signals = { Basic = { "Struck" } } })
+
+local function strike(shot: Types.Shot, at: number, position: Vector3, water: boolean)
+	task.delay(math.max(shot.FiredAt + at - workspace:GetServerTimeNow(), 0), function()
+		if not shot.Lodged then
+			LandingService.Struck:Fire(position, water)
+		end
+	end)
+end
 
 local function lodgeTime(drop: Types.Drop): number
 	return drop.LodgeTime or Config.LodgeTime
@@ -30,6 +39,8 @@ function LandingService:Track(shot: Types.Shot, drop: Types.Drop)
 	local result, at, entry = Flight.Find(shot)
 
 	if entry then
+		strike(shot, at, entry, true)
+
 		local surfacing, point, heading = ProjectileService.Surfacing(entry, ProjectileService.VelocityAt(shot, at))
 
 		task.delay(math.max(shot.FiredAt + at - workspace:GetServerTimeNow(), 0) + surfacing, function()
@@ -39,6 +50,10 @@ function LandingService:Track(shot: Types.Shot, drop: Types.Drop)
 		end)
 
 		return
+	end
+
+	if result then
+		strike(shot, at, result.Position, false)
 	end
 
 	if not result and not drop.Kept then return end

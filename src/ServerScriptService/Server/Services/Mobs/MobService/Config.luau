@@ -10,6 +10,7 @@ Config.Settings = {
 	OrbitReachRatio = 2.4,
 	MinOrbitRadius = 18,
 	SoloOrbitDrift = 0.5,
+	TreadRadius = 2,
 }
 
 local function isList(value): boolean
@@ -107,6 +108,10 @@ function Config.Derive(config, body)
 	end
 
 	config.ability_order = abilityOrder(config.abilities or {})
+
+	if config.tread == nil then
+		config.tread = body.Radius >= settings.TreadRadius and not config.flight
+	end
 
 	local orbitRadius = math.max(attack.reach * settings.OrbitReachRatio, settings.MinOrbitRadius)
 

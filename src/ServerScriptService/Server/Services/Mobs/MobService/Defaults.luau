@@ -34,6 +34,13 @@ return {
 		pack = 45, --@ Studs: packmates this close with no target go along; 0 for none
 	},
 
+	turning = false, --@ Turning with weight while it travels (states with `Travels`: prowl, search, creep, wander, return; `Body/Movement/Travel`): { radius, tight, most, swing, ease, slow, yield } (`MobTypes.Turning`); false turns on the spot at `turn_speed`
+	tread = nil, --@ Pushing and flattening grass under its whole body (`EnvironmentHandler/Foliage/Grass`); nil decides by size (`Config.Settings.TreadRadius`) and never for one that flies
+	bend = false, --@ Bending its body into a turn and looking round with its head (`Body/Gaze`, drawn by the client's `MobPoseHandler`): { bones, curve, most, look, glance } (`MobTypes.Bend`)
+	hearing = false, --@ Reacting to noises (`NoiseService`: voice chat): { kinds = { [kind] = { aggro, hunt } }, quiet, refresh, blur, pack, speed, ease, time, radius } (`MobTypes.Hearing`); inside `aggro` studs it attacks whoever made it, inside `hunt` it searches toward it. The `Hearing` branch puts it in a tree; the Hunter tree has it
+	prowl = false, --@ Hunting as a pack instead of waiting at home (Hunter tree, `Brain/Prowl`): { first, rest, time, range, leg, turn, pause, howl, speed, lope, stray, file, scent } (`MobTypes.Prowl`); its home moves along with it
+	creep = false, --@ Closing in unseen on a player it noticed before attacking (Hunter tree, `Combat/Creep`): { strike, speed, patience, nerve, view, seen, spread, forget } (`MobTypes.Creep`)
+
 	healing = { --@ Slow healing at home once calm (no prey, not returning or searching); false never heals
 		rate = 0.02, --@ Share of max health regained per second
 		delay = 10, --@ Seconds after its last hurt before healing starts
@@ -70,6 +77,9 @@ return {
 
 	path = { --@ Pathfinding for chase, return and stalk; false keeps straight lines only
 		min_distance = 12, --@ Closer than this it runs straight without probing
+		plan = 90, --@ Studs past which a place (never a target) is pathfound from the start, instead of run at until something is in the way; straight lines that long end on hillsides
+		climb = { height = 7, within = 45, after = 0.5 }, --@ A target standing this many studs above it, this close on the ground, for this long: it looks for a way up at once instead of running underneath
+		clearance = 0.5, --@ Studs a path keeps from walls and trunks, past its own width; where that doesn't fit it squeezes through
 		probe_range = 12, --@ Studs past its nose the lane probe reaches
 		probe_scale = 0.6, --@ Lane probe radius as a share of the body radius
 		probe_interval = 0.4, --@ Seconds between lane probes while running straight
@@ -82,6 +92,20 @@ return {
 		recheck = 4, --@ Seconds before an unreachable target is tested again
 		agent_height = 6, --@ Pathfinding agent height
 		can_jump = false, --@ Pathfinding agent may jump
+	},
+	patience = { --@ How it takes to a player it can see but can't reach (`Combat/Interest`, the `Stalk` state); false waits below for as long as it knows where they are
+		seek = { 11, 16 }, --@ Seconds it looks for a way, going round to try each side
+		linger = { 13, 20 }, --@ Seconds it then wanders about below, less and less keen
+		stagger = 5, --@ Seconds between the first and last of a pack to turn away
+		ignore = 40, --@ Seconds it then takes no notice of that player
+		moved = 14, --@ Studs they move that make them worth another try before that
+		hurt = 3, --@ Seconds of patience each hit from up there costs it
+		ring = { 5, 42 }, --@ Studs round the player it looks for ways up in
+		hang = { 14, 38 }, --@ Studs round the player it wanders about in
+		level = 12, --@ Most studs up or down it wanders while there
+		speed = 1.5, --@ Times `walk_speed` it moves at while looking for a way
+		pause = { 0.5, 1.3 }, --@ Seconds it stops at each, looking up at them
+		rest = { 1.6, 4.5 }, --@ Seconds it stops while wandering about
 	},
 	chase_lead = 0.45, --@ Seconds of target movement it cuts ahead of
 	vault = { --@ Hopping over a low obstacle in its way while it moves (`Body/Movement/Vault`); the lane probe treats a hoppable one as clear, so it hops instead of pathing round; false never hops

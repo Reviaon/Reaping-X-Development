@@ -9,6 +9,7 @@
 	- **Dash:** a random take per dash, on each dash clip's takeoff
 	- **Eat:** looped from the moment `EatingLoop` starts (feeding or gnawing) until it stops
 	- **Screech:** from the screech's visual (its `Begin` frame), faded out as the clip ends
+	- **Growl:** low and steady while it stares somebody down (`MobPoseHandler/Growl`), cut off as it moves
 	- **Howl:** the screech's sound, carried further, from the howl's visual, faded out as the clip ends
 ]]
 local SoundTypes = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Effects/SoundTypes")
@@ -24,6 +25,7 @@ local Wolf: SoundTypes.Group = {
 	Dash = { Ids = { 90913329057796, 103602610466447, 72942236665861 } }, --@ Dash 1–3, a random one per dash
 	Eat = { Ids = { 94479769626405 }, Looped = true }, --@ Wolf eating, looped while it eats or gnaws
 	Screech = { Ids = { 124748827098090 } }, --@ Wolf screech, the low-health rally
+	Growl = { Ids = { 9120788178, 9120789029, 9120789312 }, Pitch = 0.05, RollOffMaxDistance = 90 }, --@ Pro Sound Effects: Wolf Growl 2, Wolf Growls 2, Wolf Growls 4
 	Howl = { Ids = { 124748827098090 }, RollOffMaxDistance = 200 }, --@ The screech's sound for the passive howl, heard out to the howl's `range`
 }
 

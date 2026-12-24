@@ -1,3 +1,4 @@
+local Path = require("../../../Path")
 local Perception = require("../../../Senses/Perception")
 
 local REFRESH = 0.3
@@ -34,7 +35,7 @@ return {
 		local flee = mob.Config.rally.flee
 
 		data.MovedAt = now
-		mob:MoveTo(awayPoint(mob, Perception.RootOf(data.Threat), flee.distance), flee.speed)
+		mob:MoveTo(Path.Round(mob, awayPoint(mob, Perception.RootOf(data.Threat), flee.distance)), flee.speed)
 	end,
 
 	Exit = function(mob)

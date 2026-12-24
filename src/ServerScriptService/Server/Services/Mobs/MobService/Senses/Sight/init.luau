@@ -1,3 +1,4 @@
+local Interest = require("../Combat/Interest")
 local Perception = require("./Perception")
 local Eyes = require("@self/Eyes")
 local Memory = require("@self/Memory")
@@ -43,6 +44,8 @@ function Sight.Sees(mob, target: Model): boolean
 end
 
 function Sight.Notices(mob, target: Model): boolean
+	if Interest.Lost(mob, target) then return false end
+
 	if Stealth.Hides(mob, target) then
 		local close = distanceTo(mob, target) <= Stealth.Reach(mob)
 
@@ -60,6 +63,19 @@ function Sight.Notices(mob, target: Model): boolean
 	end
 
 	return noticed
+end
+
+function Sight.Placed(mob, target: Model, position: Vector3)
+	local entry = Memory.Entry(mob, target)
+	local now = os.clock()
+
+	entry.SeenAt = now
+	entry.SeenPosition = position
+	Stealth.Alert(mob, target)
+
+	if mob.Team then
+		mob.Team:NoteSighting(target, now, position)
+	end
 end
 
 function Sight.LastSeen(mob, target: Model): (number, Vector3?)
@@ -80,9 +96,17 @@ function Sight.LastSeen(mob, target: Model): (number, Vector3?)
 end
 
 function Sight.Knows(mob, target: Model): boolean
+	if Interest.Lost(mob, target) then return false end
+
 	local settings = mob.Config.sight
 	if not settings then return true end
-	if Sight.Notices(mob, target) then return true end
+
+	if Sight.Notices(mob, target) then
+		Interest.Placed(mob, target)
+		return true
+	end
+
+	if Interest.Holds(mob, target) then return true end
 
 	return os.clock() - (Sight.LastSeen(mob, target)) <= settings.memory
 end
