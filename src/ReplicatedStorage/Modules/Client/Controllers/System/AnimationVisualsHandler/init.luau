@@ -10,6 +10,7 @@ local Config = require("@self/Config")
 local GlobalFunctions = Jloader.GlobalFunctions
 
 local visualsById = {}
+local cutters: { [string]: boolean } = {}
 local watched = setmetatable({}, { __mode = "k" })
 
 local function find(root: Instance, path: { string }): Instance?
@@ -29,6 +30,15 @@ end
 local function index()
 	local library = find(ReplicatedStorage, Config.Animations)
 	if not library then return end
+
+	for _, name in Config.Airborne.CutBy do
+		local animation = library:FindFirstChild(name, true)
+		local id = animation and animation:IsA("Animation") and idOf(animation.AnimationId)
+
+		if id then
+			cutters[id] = true
+		end
+	end
 
 	for _, source in { Config.Visuals, Config.Sounds } do
 		for name, entries in source do
@@ -108,15 +118,25 @@ local function holdWhileAirborne(effect, character: Model, follow: boolean?)
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = ignoreList()
 
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
 	local began = os.clock()
+	local fade = airborne.Fade
+	local cut = false
 	local landed
 	local connection
+
+	local clips = animator and animator.AnimationPlayed:Connect(function(track)
+		if track.Animation and cutters[idOf(track.Animation.AnimationId) or ""] then
+			cut = true
+		end
+	end)
 
 	connection = RunService.Heartbeat:Connect(function()
 		local now = os.clock()
 		local alive = root ~= nil and root.Parent ~= nil and effect.Effect ~= nil and effect.Effect.Parent ~= nil
 
-		if follow and alive then
+		if follow and alive and not cut then
 			local cframe = travelFrame(character)
 
 			if cframe then
@@ -126,18 +146,24 @@ local function holdWhileAirborne(effect, character: Model, follow: boolean?)
 
 		if not landed then
 			local elapsed = now - began
-			local grounded = alive and elapsed >= airborne.MinTime
+			local grounded = cut or alive and elapsed >= airborne.MinTime
 				and workspace:Raycast(root.Position, Vector3.new(0, -airborne.GroundDistance, 0), params) ~= nil
 
 			if alive and not grounded and elapsed < airborne.MaxTime then return end
 
 			landed = now
-			effect:FadeOutParticles(airborne.Fade)
+			fade = if cut then airborne.CutFade else airborne.Fade
+			effect:FadeOutParticles(fade)
 		end
 
-		if alive and now - landed < airborne.Fade then return end
+		if alive and now - landed < fade then return end
 
 		connection:Disconnect()
+
+		if clips then
+			clips:Disconnect()
+		end
+
 		effect:Toggle(false)
 		effect:SetRemoval(airborne.Linger)
 	end)

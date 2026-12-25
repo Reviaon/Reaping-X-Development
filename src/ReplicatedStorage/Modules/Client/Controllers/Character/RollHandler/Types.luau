@@ -1,6 +1,8 @@
 export type Catch = {
-	Status: string,
+	Jumped: string,
+	Ran: string,
 	Height: number,
+	Most: number,
 	Airtime: number,
 	MaxWatch: number,
 }

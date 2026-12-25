@@ -1,3 +1,5 @@
+local Paint = require("@game/ReplicatedStorage/Libraries/ProjectileLibrary/Paint")
+
 local Types = require("./Types")
 
 return {
@@ -60,6 +62,29 @@ return {
 		SplashPitch = NumberRange.new(0.95, 1.3), --@ Its pitch, picked per splash
 		SoundGap = 0.15, --@ Seconds between splash sounds from one swimmer
 		Linger = 1.5, --@ Seconds spray lingers after a swimmer leaves before it is taken away
+	},
+
+	Silt = { --@ Sand a swimmer's kicks lift off the bed as they pass close over it; every player nearby
+		Reach = 90, --@ Studs from the camera within which it is drawn
+		Least = 0.5, --@ Share of that, and of the puffs, kept at the lowest detail
+		Scan = 0.1, --@ Seconds between looks at each body
+		Under = 3.5, --@ Studs of water over the root that count as under it
+		Near = NumberRange.new(4, 9), --@ Studs from the root down to the bed: up to the first it lifts most, past the second nothing (a dive stops 3.5 off it)
+		Speed = NumberRange.new(2.5, 14), --@ Studs/s the body must move to lift any, and to lift the most
+		Slow = 0.4, --@ Share of a sprinting swimmer's that the slowest stroke lifts
+		Weakest = 0.12, --@ Share of a full patch under which none is laid
+		Jumped = 80, --@ Studs/s past which the body was put there, not swimming
+		Every = 2, --@ Studs swum from one patch to the next
+		Loose = { [Enum.Material.Sand] = true, [Enum.Material.Ground] = true, [Enum.Material.Mud] = true }, --@ Beds that give it, by material
+		Patch = Vector3.new(3, 3, 0.2), --@ Studs of bed one lifts off, wide enough that no single source shows
+		Over = 0.3, --@ Studs off the bed it starts
+		Behind = 1.5, --@ Studs behind the root, under the legs that kick
+		Stray = 0.9, --@ Most studs to either side of that
+		Lean = 25, --@ Degrees off the bed's upright it is thrown, back against the way they swim
+		Pale = 0.55, --@ Share of white in the bed's own colour, or it can't be seen against it
+		Puffs = { --@ A slow, low breath that spreads, hangs in the water and settles
+			{ Texture = Paint.Haze, Tint = true, Count = 7, Color = Paint.Shade(Color3.new(1, 1, 1)), Size = Paint.Fade(0.8, 2.4, 3.4, 4.2), Transparency = Paint.Fade(1, 0.25, 0.48, 0.76, 1), Life = NumberRange.new(1.8, 3.2), Speed = NumberRange.new(1.2, 3.8), Drag = 1.6, Spread = 50, Fall = 0.2, Glow = 0, Bright = 1.7 },
+		},
 	},
 
 	Underwater = { --@ While the camera is under: the `Underwater` environment overlay (lighting, bed, muffle) and the field

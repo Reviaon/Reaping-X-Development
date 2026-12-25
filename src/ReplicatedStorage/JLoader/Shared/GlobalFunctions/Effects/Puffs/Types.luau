@@ -19,5 +19,6 @@ export type PuffSettings = {
 }
 
 export type Puff = { Emitter: ParticleEmitter, Count: number, Color: ColorSequence, Tint: boolean }
+export type Burst = { Part: BasePart, Puffs: { Puff } }
 
 return {}

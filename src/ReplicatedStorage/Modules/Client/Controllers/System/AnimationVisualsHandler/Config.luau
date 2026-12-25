@@ -22,6 +22,8 @@ return {
 		MaxTime = 3,
 		Fade = 0.3,
 		Linger = 1,
+		CutBy = { "CatHang", "CatHangOverhang", "ClimbPullUp" }, --@ Clips that end the flight without a landing: hands on a ledge, or a vault over it
+		CutFade = 0.1,
 	},
 
 	Visuals = {
@@ -131,6 +133,10 @@ return {
 
 		M1s_DashB = {
 			{ At = 10 / 60, Sound = "Mobs.Wolf.Dash" },
+		},
+
+		UniversalHeavyLand = {
+			{ At = 0, Sound = "Movement.Land.Heavy" }, --@ The clip starts on the touchdown
 		},
 
 		TackleMiss = {

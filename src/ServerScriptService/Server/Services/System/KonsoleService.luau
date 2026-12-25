@@ -14,6 +14,7 @@ local WeaponTiers = require(Libraries:WaitForChild("TierLibrary"):WaitForChild("
 
 local CombatConfig = require("@game/ReplicatedStorage/Modules/Client/Controllers/Character/CombatHandler/Config")
 local EnvironmentLibrary = require("@game/ReplicatedStorage/Libraries/EnvironmentLibrary")
+local FallLibrary = require("@game/ReplicatedStorage/Libraries/CharacterLibrary/FallLibrary")
 local Glass = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Glass")
 
 local ServerStorage = game:GetService("ServerStorage")
@@ -79,6 +80,8 @@ KonsoleService.Settings = {
 		Placeable = "Campfire",
 		Ahead = 6, --@ Studs away it is put down
 	},
+
+	FallTest = { Studs = 30, Most = 200, Head = 3 }, --@ `fall`: studs the caller is dropped when none are given, the most, and the open air wanted over their head
 
 	NoiseTest = { Kind = "Voice", Loudness = 60, Seconds = 3, Every = 0.3 }, --@ `noise`: the kind, percent of full loudness and seconds it lasts when none are given, and seconds between renewals
 
@@ -1173,6 +1176,37 @@ function Implementations.fireServer(context)
 	Jloader.GetService("PlacementService"):Put(settings.Placeable, pivot)
 
 	return context.reply("a campfire is burning ahead of you; bring an arrow or a torch to it")
+end
+
+local function fallWorth(studs: number, rolled: boolean): string
+	local harm = FallLibrary.Harm(studs, rolled)
+
+	return if harm <= 0 then "costs nothing" elseif harm >= 1 then "kills" else ("costs %d%% of your health"):format(math.round(harm * 100))
+end
+
+function Implementations.fallServer(context)
+	local settings = KonsoleService.Settings.FallTest
+	local character = context.entity and context.entity.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local word = argumentsOf(context)[1]
+	local asked = if word then tonumber(word) else settings.Studs
+
+	if not root or not root:IsA("BasePart") then return context.err("no-character", "you need a character to drop") end
+	if not asked or asked <= 0 then return context.err("bad-argument", ("'%s' is not a number of studs"):format(tostring(word))) end
+
+	local studs = math.min(asked, settings.Most)
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { livingFolder() :: Instance }
+	params.RespectCanCollide = true
+
+	local roof = workspace:Raycast(root.Position, Vector3.yAxis * (studs + settings.Head), params)
+	if roof then return context.err("covered", ("there are only %d studs of open air over you"):format(roof.Distance)) end
+
+	character:PivotTo(character:GetPivot() + Vector3.yAxis * studs)
+
+	if studs >= FallLibrary.Limp then return context.reply(("dropping you %d studs: too far to land, so you go limp and it %s"):format(studs, fallWorth(studs, false))) end
+
+	return context.reply(("dropping you %d studs: that %s, or %s if you land running and roll"):format(studs, fallWorth(studs, false), fallWorth(studs, true)))
 end
 
 function Implementations.noiseServer(context)
@@ -2285,6 +2319,22 @@ function KonsoleService:Init()
 				type = "string",
 				required = false,
 				suggestions = { "head", "torso", "leftarm", "rightarm", "leftleg", "rightleg", "all" },
+			},
+		},
+	})
+
+	Konsole.define({
+		name = "fall",
+		rank = settings.CommandRank,
+		aliases = { "drop", "falldamage" },
+		description = "Drops you from that many studs up (30 when you give none), and says what the fall costs.",
+		server = "fallServer",
+		args = {
+			{
+				name = "studs",
+				type = "string",
+				required = false,
+				suggestions = { "15", "20", "30", "45", "60", "75" },
 			},
 		},
 	})

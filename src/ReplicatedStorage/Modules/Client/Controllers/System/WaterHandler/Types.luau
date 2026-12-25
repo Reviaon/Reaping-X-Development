@@ -1,3 +1,5 @@
+local Puffs = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Effects/Puffs")
+
 export type Foam = {
 	Enabled: boolean,
 	Reach: number,
@@ -147,6 +149,32 @@ export type LimbSwimmer = {
 	Splashed: boolean,
 }
 
+export type SiltSettings = {
+	Reach: number,
+	Least: number,
+	Scan: number,
+	Under: number,
+	Near: NumberRange,
+	Speed: NumberRange,
+	Slow: number,
+	Weakest: number,
+	Jumped: number,
+	Every: number,
+	Loose: { [Enum.Material]: boolean },
+	Patch: Vector3,
+	Over: number,
+	Behind: number,
+	Stray: number,
+	Lean: number,
+	Pale: number,
+	Puffs: { Puffs.PuffSettings },
+}
+
+export type SiltBody = {
+	Last: Vector3,
+	Gone: number,
+}
+
 export type UnderwaterSettings = {
 	Key: string,
 	Overlay: string,
@@ -170,6 +198,7 @@ export type Config = {
 	Stylized: StylizedSettings,
 	Wade: WadeSettings,
 	Limbs: LimbSettings,
+	Silt: SiltSettings,
 	Underwater: UnderwaterSettings,
 	Foam: Foam,
 }

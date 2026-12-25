@@ -5,6 +5,7 @@ local WaterHandler = Jloader.CreateHandler({ Name = script.Name })
 local Foam = require("@self/Foam")
 local Limbs = require("@self/Limbs")
 local Scroll = require("@self/Scroll")
+local Silt = require("@self/Silt")
 local Stylized = require("@self/Stylized")
 local Underwater = require("@self/Underwater")
 local Wade = require("@self/Wade")
@@ -16,6 +17,7 @@ function WaterHandler:Load()
 	Wade.Run()
 	Underwater.Run()
 	Limbs.Run()
+	Silt.Run()
 end
 
 function WaterHandler:Under(): boolean

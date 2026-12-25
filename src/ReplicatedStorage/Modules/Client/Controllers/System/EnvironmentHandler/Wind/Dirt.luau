@@ -9,6 +9,8 @@ local Types = require("./Types")
 
 local Dirt = {}
 
+local CORNERS = { Vector3.new(1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, 1), Vector3.new(-1, 0, -1) }
+
 local rng = Random.new()
 local live: { Types.Scuff } = {}
 local idle: { Types.Scuff } = {}
@@ -98,6 +100,18 @@ local function grassy(at: Vector3): boolean
 	return found
 end
 
+--@ Water that reaches any corner of the patch keeps the sand down, however dry its middle.
+local function lapped(patch: CFrame): boolean
+	local settings = Config.Dirt
+	local ground = patch * CFrame.new(0, -settings.Height, 0)
+
+	for _, corner in CORNERS do
+		if Probe.Wet(ground * (settings.Patch / 2 * corner)) then return true end
+	end
+
+	return false
+end
+
 local function launch(air: Types.Air)
 	local settings = Config.Dirt
 	local floor = Probe.Spot(air, settings.Spots, 0, rng)
@@ -105,12 +119,15 @@ local function launch(air: Types.Air)
 	if not hit or not settings.Loose[hit.Material] then return end
 	if grassy(hit.Position) or Probe.Roofed(hit.Position + hit.Normal) then return end
 
-	local scuff = table.remove(idle) or build()
 	local along = air.Heading - hit.Normal * air.Heading:Dot(hit.Normal)
+	local patch = CFrame.lookAlong(hit.Position + hit.Normal * settings.Height, along, hit.Normal)
+	if lapped(patch) then return end
+
+	local scuff = table.remove(idle) or build()
 
 	scuff.Age = 0
 	scuff.Life = pick(settings.Life)
-	scuff.Patch.CFrame = CFrame.lookAlong(hit.Position + hit.Normal * settings.Height, along, hit.Normal)
+	scuff.Patch.CFrame = patch
 	scuff.Emitter.Color = ColorSequence.new(tint(hit))
 	switch(scuff, true)
 	table.insert(live, scuff)

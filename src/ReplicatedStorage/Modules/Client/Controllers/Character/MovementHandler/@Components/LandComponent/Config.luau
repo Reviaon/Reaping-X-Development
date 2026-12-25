@@ -1,7 +1,5 @@
 return {
-	MaxAirtime = 5,
-
-	HeavyAirtime = 3,
+	HeavyAirtime = 3, --@ Seconds in the air a morph lands heavy from; anyone else does from any fall that hurts (`FallLibrary`)
 	MinJumpShare = 0.25, --@ Share of a full jump's airtime a fall needs before it counts as a landing
 
 	FadeTime = 0.1,

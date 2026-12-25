@@ -10,6 +10,7 @@ local Types = require("@self/Types")
 local Water = {}
 
 local parts: { [BasePart]: boolean }? = nil
+local solid: RaycastParams? = nil
 
 local function gather(): { [BasePart]: boolean }
 	if parts then return parts end
@@ -67,6 +68,7 @@ function Water.Top(part: BasePart): Types.Top?
 		Normal = normal,
 		Centre = cframe.Position + normal * ((best[2] :: number) / 2),
 		Axis = best[3] :: Types.Axis,
+		Tall = best[2] :: number,
 	}
 end
 
@@ -74,27 +76,46 @@ local function round(part: BasePart, axis: Types.Axis): boolean
 	return axis == "X" and part:IsA("Part") and part.Shape == Enum.PartType.Cylinder
 end
 
-local function inside(part: BasePart, point: Vector3, axis: Types.Axis, slack: number): boolean
-	local size = part.Size
+local function across(part: BasePart, point: Vector3, axis: Types.Axis): boolean
+	local half = part.Size / 2
 	local spot = part.CFrame:PointToObjectSpace(point)
 
 	if round(part, axis) then
-		local radius = math.min(size.Y, size.Z) / 2
+		local radius = math.min(half.Y, half.Z)
 
-		return math.abs(spot.X) <= size.X / 2 + slack and spot.Y * spot.Y + spot.Z * spot.Z <= radius * radius
+		return spot.Y * spot.Y + spot.Z * spot.Z <= radius * radius
 	end
 
-	local half = size / 2
+	return (axis == "X" or math.abs(spot.X) <= half.X)
+		and (axis == "Y" or math.abs(spot.Y) <= half.Y)
+		and (axis == "Z" or math.abs(spot.Z) <= half.Z)
+end
 
-	if axis == "X" then
-		half += Vector3.new(slack, 0, 0)
-	elseif axis == "Y" then
-		half += Vector3.new(0, slack, 0)
-	else
-		half += Vector3.new(0, 0, slack)
-	end
+local function solids(): RaycastParams
+	if solid then return solid end
 
-	return math.abs(spot.X) <= half.X and math.abs(spot.Y) <= half.Y and math.abs(spot.Z) <= half.Z
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.RespectCanCollide = true
+	params.FilterDescendantsInstances = { workspace.Terrain, workspace:WaitForChild("World"):WaitForChild("Map") }
+	solid = params
+
+	return params
+end
+
+--@ The first solid thing of the map straight down from a point.
+function Water.Bed(point: Vector3, reach: number): RaycastResult?
+	return workspace:Raycast(point, Vector3.yAxis * -reach, solids())
+end
+
+--@ The water under a part that stops short of its bed. `under` is how far below the part the point is.
+local function bedded(point: Vector3, under: number): boolean
+	local settings = Config.Bed
+	if under > settings.Reach then return false end
+
+	local bed = Water.Bed(point + Vector3.yAxis * under, under)
+
+	return bed == nil or under - bed.Distance <= settings.Slack
 end
 
 local function plane(top: Types.Top, point: Vector3): number
@@ -118,18 +139,22 @@ function Water.At(point: Vector3, slack: number?): (number?, BasePart?, number?)
 		if not part.Parent then continue end
 
 		local top = Water.Top(part)
+		if not top or not across(part, point, top.Axis) then continue end
 
-		if top and inside(part, point, top.Axis, give + rise) then
-			local flat = plane(top, point)
-			local surface = if rise > 0 then waves(point, flat) else flat
+		local over = (point - top.Centre):Dot(top.Normal)
+		if over > give + rise then continue end
 
-			if rise > 0 and not inside(part, point, top.Axis, give + math.max(surface - flat, 0)) then continue end
+		local flat = plane(top, point)
+		local surface = if rise > 0 then waves(point, flat) else flat
+		if over > give + math.max(surface - flat, 0) then continue end
 
-			local depth = surface - point.Y
+		local under = -over - top.Tall
+		if under > give and not bedded(point, under) then continue end
 
-			if not bestDepth or depth > bestDepth then
-				bestSurface, bestPart, bestDepth = surface, part, depth
-			end
+		local depth = surface - point.Y
+
+		if not bestDepth or depth > bestDepth then
+			bestSurface, bestPart, bestDepth = surface, part, depth
 		end
 	end
 

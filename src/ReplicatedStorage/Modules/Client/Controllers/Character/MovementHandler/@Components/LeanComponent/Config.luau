@@ -18,7 +18,7 @@ return {
 	TeleportDistance = 20,
 	RestEpsilon = math.rad(0.05),
 
-	UprightStatuses = { "IsStunned", "IsRagdolled", "IsDiving", "IsSwimming" },
+	UprightStatuses = { "IsStunned", "IsRagdolled", "IsDiving", "IsSwimming", "IsClimbing" },
 	OwnerAttribute = "RootJointOwner", --@ Set by whatever has taken the root joint (the swim); Lean stands aside while it's there
 	UprightDuringImpulse = true,
 
@@ -29,6 +29,6 @@ return {
 		Least = 2, --@ Studs/s they must move
 		Most = 45, --@ Over this they are dashing or thrown, and stay upright
 		TurnUnder = 16, --@ Studs/s under which they are walking and turn to a diagonal; a sprint already faces its way
-		Upright = { "IsRagdolled", "InPairScene", "IsStunned" },
+		Upright = { "IsRagdolled", "InPairScene", "IsStunned", "IsClimbing" },
 	},
 } :: Types.Config

@@ -100,6 +100,7 @@ dip.Damper = 1
 local fovHolds = {}
 local heightHolds: { [any]: number? } = {}
 local lockHolds: { [any]: boolean? } = {}
+local offsetHolds: { [any]: Vector3? } = {}
 local viewHolds: { [any]: boolean? } = {}
 local viewBefore: { Mode: Enum.CameraMode, Distance: number }? = nil
 local viewReturn: {
@@ -290,6 +291,16 @@ local function getOriginCache()
 	return originCache
 end
 
+local function heldOffset(): Vector3
+	local total = Vector3.zero
+
+	for _, held in offsetHolds do
+		total += held
+	end
+
+	return total
+end
+
 local function getTorso(Character)
 	return Character
 		and (
@@ -410,6 +421,7 @@ function CameraHandler:Cleanup(controller)
 	table.clear(heightHolds)
 	table.clear(lockHolds)
 	table.clear(viewHolds)
+	table.clear(offsetHolds)
 	applyView()
 
 	for _, spring in { punchFov, punchRoll, sceneFov, swayRoll, kickFov, heldFov, sink, dip } do
@@ -508,6 +520,11 @@ end
 --@ One give of the view, `studs` deep at its lowest, that comes back up on its own.
 function CameraHandler:Dip(studs: number)
 	dip.Velocity -= studs * dip.Speed * math.exp(1)
+end
+
+--@ Studs the view is moved by in its own axes, set anew every frame by whoever moves it (a run, a climb); nil takes it off.
+function CameraHandler:HoldOffset(key: any, studs: Vector3?)
+	offsetHolds[key] = studs
 end
 
 --@ ShiftLock's view without ShiftLock itself: while anything holds it, the mouse turns the camera
@@ -790,7 +807,7 @@ function CameraHandler:UpdateCamera(DeltaTime, controller)
 	swayOffset.Target = swayTo
 	swayRoll.Target = rollTo
 
-	local totalOffset = CameraHandler.cameraOffsetSpring.Position + shakeSpring.Position + drift + swayOffset.Position
+	local totalOffset = CameraHandler.cameraOffsetSpring.Position + shakeSpring.Position + drift + swayOffset.Position + heldOffset()
 
 	Camera.CFrame = Camera.CFrame
 		* CFrame.new(totalOffset)

@@ -52,6 +52,7 @@ return {
 		IsDiving = true,
 		IsTackling = true,
 		IsSwimming = true,
+		IsClimbing = true,
 		IsBlocking = true,
 		IsAttacking = true,
 		InPairScene = true,

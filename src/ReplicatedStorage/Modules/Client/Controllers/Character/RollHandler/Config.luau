@@ -1,3 +1,5 @@
+local FallLibrary = require("@game/ReplicatedStorage/Libraries/CharacterLibrary/FallLibrary")
+
 local Types = require("./Types")
 
 return {
@@ -30,11 +32,13 @@ return {
 		Brake = 0.3, --@ Seconds of travel the room left must cover; less room, slower roll
 		Ignore = { "Live", "Visuals" }, --@ Folders under Workspace.World the probes pass through
 	},
-	Refused = { IsRagdolled = true, InPairScene = true, IsSwimming = true, IsStunned = true }, --@ Any of these stops a roll or a wait for one
-	Catch = { --@ A sprint jump that falls far or stays up long catches the landing with the roll
-		Status = "IsRunJumping", --@ RunJumpComponent's armed status marks a sprint jump
-		Height = 16, --@ Studs fallen from the jump's peak; a sprint jump on level ground falls about 10.6, and 13 down a slope
+	Refused = { IsRagdolled = true, InPairScene = true, IsSwimming = true, IsClimbing = true, IsStunned = true }, --@ Any of these stops a roll or a wait for one
+	Catch = { --@ A sprint jump, or a sprint off an edge, that falls far or stays up long catches the landing with the roll
+		Jumped = "IsRunJumping", --@ RunJumpComponent's armed status marks a sprint jump
+		Ran = "IsSprinting", --@ and this a sprint that ran out of ground
+		Height = FallLibrary.Safe, --@ Studs fallen from the highest point: the drop that starts to hurt anyone who doesn't roll
+		Most = FallLibrary.Limp, --@ and the drop nobody rolls out of; from here the body goes limp
 		Airtime = 1.1, --@ Seconds in the air; one on level ground lasts about 0.85
-		MaxWatch = 6, --@ Seconds a jump is watched before it's dropped
+		MaxWatch = 6, --@ Seconds a fall is watched before it's dropped
 	},
 } :: Types.Config

@@ -33,6 +33,7 @@ return {
 
 	Yield = { --@ Statuses under which something else moves the body
 		IsSwimming = true,
+		IsClimbing = true,
 		IsRagdolled = true,
 		IsTackling = true,
 		IsSliding = true,

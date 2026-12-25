@@ -5,6 +5,7 @@ export type Config = {
 	Fade: number,
 	Stop: number,
 	Off: { [string]: boolean },
+	Lifted: { [Enum.HumanoidStateType]: boolean },
 	Square: { [string]: boolean },
 }
 

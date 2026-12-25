@@ -134,13 +134,13 @@ local function ApplyStrip(effect: Instance, names)
 	end
 end
 
---@ A `Ground` spec drops the asset's pivot to that many studs above the floor under it, so dust authored on the ground stays there while the host flies
+--@ A `Ground` spec drops the asset's pivot to that many studs above the floor under it, so dust authored on the ground stays there while the host flies. The second value is whether that floor lies under water, where no dust lifts
 local function GroundIgnore(): Instance?
 	local world = workspace:FindFirstChild("World")
 	return world and world:FindFirstChild("Live")
 end
 
-local function Grounded(pivot: CFrame, height: number, ignore: { Instance? }): CFrame
+local function Grounded(pivot: CFrame, height: number, ignore: { Instance? }): (CFrame, boolean)
 	local filter = {}
 
 	for _, instance in ignore do
@@ -155,12 +155,12 @@ local function Grounded(pivot: CFrame, height: number, ignore: { Instance? }): C
 
 	local origin = pivot.Position + Vector3.yAxis * GROUND_LIFT
 	local hit = workspace:Raycast(origin, Vector3.yAxis * -GROUND_REACH, params)
-	if not hit then return pivot end
+	if not hit then return pivot, false end
 
-	return pivot + Vector3.yAxis * (hit.Position.Y + height - pivot.Y)
+	return pivot + Vector3.yAxis * (hit.Position.Y + height - pivot.Y), Jloader.GlobalFunctions.Water.Submerged(hit.Position)
 end
 
---@ A grounded effect that rides its host follows it along the floor instead of welding, so it neither trails behind nor sinks as the host lands
+--@ A grounded effect that rides its host follows it along the floor instead of welding, so it neither trails behind nor sinks as the host lands. Over water it waits at the shore
 local function FollowGround(effect, host: Instance, offset: CFrame, height: number, ignore: { Instance? })
 	local connection
 	connection = RunService.Heartbeat:Connect(function()
@@ -170,7 +170,11 @@ local function FollowGround(effect, host: Instance, offset: CFrame, height: numb
 			return
 		end
 
-		effect:SetCFrame(Grounded(host:GetPivot() * offset, height, ignore))
+		local pivot, wet = Grounded(host:GetPivot() * offset, height, ignore)
+
+		if not wet then
+			effect:SetCFrame(pivot)
+		end
 	end)
 end
 
@@ -346,7 +350,13 @@ function VisualsCore.SpawnEffect(controller, settings, asset, host, spec)
 	local ignore = { character, attack_vfx.Effect, GroundIgnore() }
 
 	if ground then
-		pivot = Grounded(pivot, ground, ignore)
+		local wet
+		pivot, wet = Grounded(pivot, ground, ignore)
+
+		if wet then
+			attack_vfx:Destroy()
+			return
+		end
 	end
 
 	attack_vfx:SetCFrame(pivot)

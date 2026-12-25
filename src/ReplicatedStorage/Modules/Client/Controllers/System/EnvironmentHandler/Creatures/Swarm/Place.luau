@@ -36,7 +36,8 @@ function Place.Ground(def: any, at: Vector3): number?
 end
 
 function Place.Clear(def: any, at: Vector3, radius: number?): boolean
-	return #workspace:GetPartBoundsInRadius(at, math.max(radius or def.ClearRadius, 0.05), room) == 0
+	return not Jloader.GlobalFunctions.Water.Submerged(at)
+		and #workspace:GetPartBoundsInRadius(at, math.max(radius or def.ClearRadius, 0.05), room) == 0
 end
 
 function Place.Bunch(flock: Types.Flock, origin: Vector3): Types.Bunch?

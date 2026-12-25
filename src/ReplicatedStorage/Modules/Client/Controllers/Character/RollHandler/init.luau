@@ -51,7 +51,9 @@ function RollHandler:InitCharacter(controller)
 
 	self.Watch = humanoid.StateChanged:Connect(function(_, new)
 		if new == Enum.HumanoidStateType.Jumping then
-			self:_jumped()
+			self:_left(Config.Catch.Jumped)
+		elseif new == Enum.HumanoidStateType.Freefall then
+			self:_left(Config.Catch.Ran)
 		end
 	end)
 
@@ -86,15 +88,12 @@ function RollHandler:IsRolling(): boolean
 	return self.Rolling ~= nil
 end
 
-function RollHandler:_jumped()
+function RollHandler:_left(status: string)
 	local character, root = self.Character, self.Root
-	if not character or not root or self.Rolling then return end
-
-	local current: Types.Touchdown? = self.Touchdown
-	if current and current.Forced then return end
+	if not character or not root or self.Rolling or self.Touchdown then return end
 
 	task.defer(function()
-		if self.Touchdown or self.Rolling or character:GetAttribute(Config.Catch.Status) == nil then return end
+		if self.Touchdown or self.Rolling or character:GetAttribute(status) == nil then return end
 
 		self.Touchdown = {
 			Began = os.clock(),
@@ -122,14 +121,16 @@ function RollHandler:_step()
 	local elapsed = now - touchdown.Began
 	local limit = if touchdown.Forced then Config.ArmTime else Config.Catch.MaxWatch
 
-	if humanoid.Health <= 0 or elapsed > limit or self:_refused() then
+	touchdown.Apex = math.max(touchdown.Apex, root.Position.Y)
+
+	local fallen = touchdown.Apex - root.Position.Y
+
+	if humanoid.Health <= 0 or elapsed > limit or fallen >= Config.Catch.Most or self:_refused() then
 		self:_unroll()
 		return
 	end
 
-	touchdown.Apex = math.max(touchdown.Apex, root.Position.Y)
-
-	if not touchdown.Due and (touchdown.Apex - root.Position.Y >= Config.Catch.Height or elapsed >= Config.Catch.Airtime) then
+	if not touchdown.Due and (fallen >= Config.Catch.Height or elapsed >= Config.Catch.Airtime) then
 		self:_due(touchdown)
 	end
 

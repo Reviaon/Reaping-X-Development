@@ -9,6 +9,6 @@ return {
 	StopFade = 0.22,
 
 	YieldTo = { IsBlocking = true, IsAiming = true }, --@ Any of these ends the sprint
-	SuppressedBy = { ComboLocked = true, IsStunned = true, IsSwimming = true }, --@ The sprint stays on but isn't drawn
+	SuppressedBy = { ComboLocked = true, IsStunned = true, IsSwimming = true, IsClimbing = true }, --@ The sprint stays on but isn't drawn
 	RefusedBy = { IsSprinting = true, IsBlocking = true, IsAiming = true, IsCrouching = true },
 }

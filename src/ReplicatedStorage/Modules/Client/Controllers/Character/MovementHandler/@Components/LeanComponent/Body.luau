@@ -64,7 +64,8 @@ function Body.Clear(body: Body)
 	end
 end
 
-function Body.Measure(body: Body, dt: number)
+--@ `simulated` bodies are moved by this client, so their own speed is exact. Read off their places it isn't: on uneven frames a steady run looks like bursts, and the lean shakes and shrinks with it
+function Body.Measure(body: Body, dt: number, simulated: boolean?)
 	local position = body.Root.Position
 	local travelled = (position - body.Position) * FLAT
 	body.Position = position
@@ -76,7 +77,7 @@ function Body.Measure(body: Body, dt: number)
 	end
 
 	local step = math.max(dt, 1e-4)
-	local velocity = travelled / step
+	local velocity = if simulated then body.Root.AssemblyLinearVelocity * FLAT else travelled / step
 
 	body.Accel = body.Accel:Lerp((velocity - body.Velocity) / step, follow(Config.AccelRate, dt))
 	body.Velocity = velocity

@@ -3,7 +3,7 @@ local Jloader = require("@game/ReplicatedStorage/JLoader")
 
 local CrouchComponent = {}
 
-local REFUSED_BY = { IsCrouching = true, IsBlocking = true, IsSprinting = true, IsSwimming = true }
+local REFUSED_BY = { IsCrouching = true, IsBlocking = true, IsSprinting = true, IsSwimming = true, IsClimbing = true }
 local START_FADE = 0.3
 local STOP_FADE = 0.2
 local CAMERA_DROP = -0.65 --@ Studs the camera sinks with the crouch; the slide's -1.3 takes over from it

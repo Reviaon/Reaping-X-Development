@@ -18,6 +18,7 @@
 	- **`Planted`** fires with the character, the leg and its speed on every plant, so anything else can move in time with the feet (`GearHandler`)
 	- **Sounds** (`Sounds`): each plant plays the kind's takes from `Storage.Sounds.Movement.FootstepsSfx` (Studio Sound instances, cloned as authored) from the leg, `Run` at `Config.Sounds.RunSpeed` and over, `Walk` under it
 	- **Pebbles** (`Pebbles`): at sprint speed each plant flicks a few tiny blocks of the floor's material and colour back behind the runner
+	- **Under water** (`Config.Wet`) a foot raises no puff, leaves no print and kicks no pebbles; `WaterHandler/Wade` draws its crest instead
 	- **A new ground** is a new part under `Footstep` and lines in `Config.Kinds` / `Config.Materials`
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -211,12 +212,15 @@ local function step(watch: Types.Watch)
 		local ground = Ground.Under(tip)
 		if not ground then continue end
 
-		Prints.Step(ground, heading)
-		Marks.Leave(foot.Leg, ground, heading)
 		Sounds.Step(foot.Leg, ground, speed)
 
-		if speed >= Config.Pebbles.Speed then
-			Pebbles.Kick(ground, heading)
+		if not ground.Wet then
+			Prints.Step(ground, heading)
+			Marks.Leave(foot.Leg, ground, heading)
+
+			if speed >= Config.Pebbles.Speed then
+				Pebbles.Kick(ground, heading)
+			end
 		end
 
 		FootstepHandler.Planted:Fire(watch.Character, foot.Leg, speed)

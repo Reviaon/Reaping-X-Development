@@ -45,7 +45,7 @@ function LeanComponent:Update(controller, dt: number, turn: number)
 		return
 	end
 
-	Body.Measure(body, dt)
+	Body.Measure(body, dt, true)
 	Body.Lean(body, dt, heldUpright(controller, body), turn)
 end
 

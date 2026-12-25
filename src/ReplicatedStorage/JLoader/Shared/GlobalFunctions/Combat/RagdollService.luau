@@ -22,9 +22,14 @@ RagdollService.Settings = {
 		Drag = 10, --@ Share of a submerged part's speed the water takes away each second; a 32-stud drop plunges about 5 studs
 		Slack = 1, --@ Studs past a water part's sides the torso still counts as in it
 	},
+	Soak = { --@ A body that has fallen hard folds up where it lands (`Soak`), instead of springing back off its own stiff legs
+		Time = 0.4, --@ Seconds after the landing,
+		Rise = 2, --@ and the most studs/s any limb goes up at in them
+	},
 }
 
 local rigs = setmetatable({}, { __mode = "k" })
+local soaked: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 
 local function float(_model: Model, parts: { BasePart }, torso: BasePart, dt: number)
 	local settings = RagdollService.Settings.Float
@@ -44,7 +49,30 @@ local function float(_model: Model, parts: { BasePart }, torso: BasePart, dt: nu
 	end
 end
 
-Simulator.onForces = float
+local function soak(model: Model, parts: { BasePart })
+	local till = soaked[model]
+	if not till then return end
+
+	if os.clock() > till then
+		soaked[model] = nil
+		return
+	end
+
+	for _, part in parts do
+		if not part.Parent or part.Anchored or part.AssemblyRootPart ~= part then continue end
+
+		local over = part.AssemblyLinearVelocity.Y - RagdollService.Settings.Soak.Rise
+
+		if over > 0 then
+			part:ApplyImpulse(Vector3.yAxis * (-over * part.AssemblyMass))
+		end
+	end
+end
+
+Simulator.onForces = function(model: Model, parts: { BasePart }, torso: BasePart, dt: number)
+	float(model, parts, torso, dt)
+	soak(model, parts)
+end
 
 local function isAlive(character: Model): boolean
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
@@ -111,6 +139,11 @@ function RagdollService.Ragdoll(character: Model, duration: number, gravity: num
 	character:SetAttribute(RagdollService.Settings.EnabledAttribute, true)
 
 	return handle
+end
+
+--@ Only where the body is simulated: its owner's client, or the server for an NPC.
+function RagdollService.Soak(character: Model)
+	soaked[character] = os.clock() + RagdollService.Settings.Soak.Time
 end
 
 local function tumble(velocity: Vector3, spin: number?): Vector3?

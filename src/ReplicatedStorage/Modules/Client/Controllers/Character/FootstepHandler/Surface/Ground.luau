@@ -1,3 +1,5 @@
+local Water = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Water")
+
 local Config = require("../Config")
 local Textures = require("./Textures")
 local Types = require("../Types")
@@ -58,6 +60,7 @@ function Ground.Under(position: Vector3): Types.Ground?
 
 	local instance = result.Instance
 	local look, paint = colorOf(result)
+	local _, _, depth = Water.At(result.Position, 0)
 
 	return {
 		Position = result.Position,
@@ -67,6 +70,7 @@ function Ground.Under(position: Vector3): Types.Ground?
 		Color = look,
 		Paint = paint,
 		Kind = Config.Materials[result.Material] or Config.Fallback,
+		Wet = depth ~= nil and depth > Config.Wet,
 	}
 end
 

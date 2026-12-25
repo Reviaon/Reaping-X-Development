@@ -294,10 +294,25 @@ Walking, sprinting and crouching share four small systems in `Character/Movement
   - The default `Animate` script only plays the idle, jump and fall now; it used to play a second walk under this one.
 - **Lean** (`@Components/LeanComponent`) tips the body on a spring: into a run, back against a stop, sideways into a turn.
   - **Other players lean too** (`Others`), within 70 studs, worked out on each client from how they move. Nothing is sent.
+  - **Your own body** is read from the physics' own speed. Speed worked out from positions jumps on uneven frames, so the lean shook and shrank.
+  - **It stands aside** while something else holds the root joint (`RootJointOwner`: the swim, the climb). Whoever takes the joint must let it go, or the run stays stiff until the next life.
 - **Jump** (`@Components/JumpComponent`): a jump pressed up to 0.18 s early goes off as soon as it is allowed, and one up to 0.09 s after an edge still counts.
   - **A sprint or slide jump** swings the arms from 0.3 s in until the landing (`SWING_AT` in `Animate`).
 - **Camera height** has one owner. A move asks with `CameraHandler:HoldHeight(name, studs?)`, a landing with `CameraHandler:Dip(studs)`. Crouch holds −0.65, the slide −1.3, and a landing dips up to 0.9 by how hard it was.
+- **Moving the view** every frame: `CameraHandler:HoldOffset(name, studs?)`, in the camera's own axes. Offsets add up, and nil takes one off. It can only shift the view, never turn it.
 - **After a sprint** the body eases back round to the camera instead of snapping. An attack, a block or an aim still snaps it.
+
+### Running with weight
+
+`Controllers/Camera/RunCameraHandler` lets a sprint be felt in the view: it gives a little as each foot lands.
+
+- **One movement:** straight down and back, 0.06 studs (`Drop`), read off the sprint clip's own place in its stride. Camera and body never fall out of step.
+- **Nothing else moves on a run** (Jae, 2026-12-24: the first version was "way too nauseating"). The horizon stays still.
+  - **Taken out:** the roll, the nod, the sway over each foot, the bank into turns, and the camera being left behind.
+  - **Before, at a full sprint:** 0.2 studs down, 0.18 across, 0.85° of roll, 1.6° of bank.
+  - **Now, measured:** 0.06 studs down, no roll, no change in pitch.
+- **The weight is in the body instead:** the lean, the clip's own pace, and the narrower view a sprint holds.
+- **Gone when it should be:** in the air, against a wall, in a scripted camera, and for a player with Reduced Motion on.
 
 ### Sprint and crouch
 
@@ -387,9 +402,88 @@ Pressing C while sprinting at speed slides instead of crouching (`@Components/Sl
   - **Asset:** `Storage.Particles.MovementVFX.SlideDust` (place only), imported from Workspace 2026-12-20: a 4 × 1 × 2 part, four `Recolor` emitters, and a V wake of two beams from its `start` attachment. Its textures are uploaded by malnurp, like the Dodge and Footstep sets.
   - **Placed every frame:** the copy is anchored, hidden and non-colliding. The part sits under the root and the `start` attachment lands on the floor ahead, facing the way the body travels (below `Turn` 1 studs/s it keeps the last facing) and tilted to the slope. Over a ledge its emitters and beams pause.
   - **Recolour:** every `Recolor` emitter takes the floor's colour from `FootstepHandler/Surface/Ground` (the same look the footprints use), checked every `Repaint` 0.1 s.
+  - **Not off a wet floor:** the dust pauses while the floor under it is under water.
   - **Ending:** the emitters stop with the slide and the copy goes after `Linger` 1.6 s, so its last particles play out. `Timeout` 6 s clears one whose stop never arrives.
   - Measured: the dust stayed under the body with its floor face at the floor, turned with the slide through the carve, took the grass colour, and was gone 1.6 s after the slide ended.
 - **Tuning:** every number is in `SlideComponent/Config` and `SlideDust/Config`.
+
+### Climbing
+
+`Controllers/Character/ClimbHandler` hangs from ledges and climbs between holds. Ported from Untitled Forest Game's climb, with its own clips.
+
+- **Controls:**
+  - **Grab:** hold a key toward a ledge while in the air. Stepping off an edge while crouched catches that edge.
+  - **Climb:** the movement keys. Along a ledge is a shimmy, corners included; any other way is a hand to the hold there.
+  - **Over the top:** up held for 0.3 s with nothing higher to reach for, or Space.
+  - **Space** with a way held leaps there, and does nothing if there is no hold there.
+  - **C** lets go, which is also the way off a ledge with nowhere to go. Holding down with the ground near steps off.
+- **Answering the keys:**
+  - **Early Space is remembered** for 0.4 s (`Buffer`), with the way held then. It goes off the moment the hands are free.
+  - **No dead wind-up:** a leap's clip is joined 0.07 s before the body sets off (`WindUp`). The rest was crouch, felt as a late key.
+  - **A shimmy stops with the key,** between holds too (`Moves._rest`), and moves at 6 studs/s, between a crouch and a walk.
+  - **A run carries over:** 70% of the speed at the wall is still there past a vault (`PullUp.Carry`).
+- **The vault** (`Motion/Vault`): one clip, `ClimbPullUp`, is the way over everything. Don't add a second.
+  - **By itself** (`Motion/Auto`, `Vault.Auto`), with only a movement key:
+    - **Running** (14 studs/s or more) at a wall whose top is 2 to 6.4 studs up: over without breaking stride.
+    - **Slower:** lean on the wall for 0.2 s, so standing beside one is still possible.
+    - **In the air:** a ledge no higher than the chest, unless falling faster than 20 studs/s. Then the hands take the weight first.
+  - **Never by itself** up stairs, while backing, sidling or crouched, or where the drop behind is past 16 studs (`FallLibrary.Safe`). Space still does those.
+  - **With Space:** a low wall at once, or a taller ledge with no hang if it is still held as the hands reach it. A tap hangs instead.
+  - **It needn't cover every wall** (Jae, 2026-12-24). Measured in the Forest: 127 of 160 low walls went over by themselves.
+  - The clip is joined at the height the body is already at, and a key held past 0.7 s of it walks straight on.
+  - **On the real edge:** the clip is pinned to the ledge, not to where the body stood, so the hand is always on the stone.
+  - **One press, one move:** Space still held at the top does not jump. `JumpSpent` lasts until the key is let go, and `JumpComponent` keeps no press made under it.
+  - A wall too thin to stand on is gone over, landing on the far side. There must be room to stand up either way.
+- **Room for the body** (`Graph/Room`): a hold, a way or a stand is offered only if the torso and head fit all along it. Rough rock used to snag or throw a climber.
+  - **Rock doesn't push a climber.** On a ledge or in a move the body passes the rock, and these checks keep it out instead. Letting go in a tight spot puts it clear first (`Room.Free`).
+  - **How it hangs:** 0.5, 0.85 or 1.2 studs off the face, the nearest that fits. A move swings out 0, 0.6 or 1.2 studs round what is between its holds.
+  - **No jumps from place to place:** anything that would move the body faster than 60 studs/s is swung through (`Mover.Most`).
+  - **Measured:** a test climber made 146 climbs on Forest rock, with 0 stuck and 0 teleports.
+- **The graph** (`Graph`): no part is set up by hand.
+  - `Scan` tiles a face into patches and casts rays for the lips on it. `Nodes` keeps each hold and what it reaches: a shimmy, a reach (4.5 studs) or a leap (9.5 across, 7.5 up, 9 down). `Corners` is the way round a corner.
+  - **What can be held** (`Surface`) is judged by the part: anchored, solid, 3 studs or longer, in the map. Glass, leaves, water, doors, gates and anything the wind sways never can. Tag anything `NoClimb` to refuse it.
+  - **On foot it costs one ray a frame** with a key held. Faces are read in the air with a key held, or on one, for 0.7 ms a frame (`Scan.Budget`); a patch that needs longer goes on in the next. Worst whole frame in the Forest: 2 ms.
+  - **Ledges within arm's reach** are read at once (`Scan.Touch`), so a jump doesn't pass one before it is known.
+- **The motion** (`Motion`): the body follows the path each clip was animated on (`Paths`, through `GlobalFunctions.RootMotion`), drawn in or out to land on the hold. Every clip plays at the pace it was animated to, never faster.
+- **The look** (`Visuals`): the shoulders turn until each hand is on the hold, and the torso tips into a leap. That fine placement is the climber's own; other players see the clips.
+- **Survival limits:**
+  - A fall past 46 studs a second is too fast to catch.
+  - Any damage, stun or ragdoll tears the climber off.
+  - A hold that moves or breaks drops them, and the faces around it are read again.
+  - `IsClimbing` is in `StatusLibrary.CombatLock`, so nobody fights from a wall.
+- **Changed from the original:** the super dyno, carried speed, blind leaps and leaps over 9.5 studs are out.
+- **Roblox's own ladder climb** takes any stack of thin ledges for a ladder. It is now on only in front of a `TrussPart` (`Config.Ladder`).
+- **Clips:** `Storage.Animations.Player.Movement.Climbing` (place only), 21 of them, found by name.
+- **A new leap** is one `Launches` entry in `Config.Dyno` with its angle, clip and `Paths` module.
+
+### Falling
+
+One rule says what a fall does to a body: `Libraries/CharacterLibrary/FallLibrary`. The server hurts by it, and each client lands by it.
+
+| Studs fallen | Landing | Health lost | With a roll |
+| --- | --- | --- | --- |
+| up to 16 | on the feet | none | none |
+| 16 to 40 | heavy: held in place for 1.13 s | 2% to 44%, growing evenly | 14 studs less, so free up to 30 |
+| 40 to 70 | limp: the body hits as a ragdoll and lies there | 44% to almost all | nobody rolls out of it |
+| 70 and up | limp | all of it | |
+
+- **Counted from the highest point,** however the body left the ground. The numbers are `Safe`, `Rolled`, `Limp` and `Deadly`.
+- **Judged on the server** (`Services/Player/FallService`). No client reports a fall, only its roll.
+  - **How far:** in a free fall, height plus `v² / 2g` stays the same all the way down. So any one frame gives the start of the fall, and a late or skipped frame loses none of it.
+  - **Landed** (`FallLibrary.Follow`): down to a quarter of its fastest speed within 0.6 s, with something solid within 5 studs under it.
+  - **That floor is looked for** for 0.5 s after the stop (`Config.Look`), since a body can glance off an edge and come to rest beside it.
+  - **Moved, not fallen:** a teleport, or a body held in the air, costs nothing.
+- **Never hurt by a fall:** mobs, morphs, anyone a scene is moving (`Config.Held`), and anyone who comes down in water 4.4 studs deep or more.
+- **Going limp** (`FallService/Limp`): the body is let go just before the ground, so it never stands the landing first.
+  - **When:** 0.15 s short of it. A player's is called 0.2 s and their ping sooner, because the server sees them late.
+  - **How long it lies:** 1.6 s from 40 studs, up to 3 s just short of 70. It gets up as from any ragdoll. The dead stay down.
+  - **It folds up where it lands** (`RagdollService.Soak`): for 0.4 s no limb may rise faster than 2 studs/s. Without that, its stiff legs sprang the body back up.
+- **What each client adds:**
+  - **On the feet:** `LandComponent` plays the heavy landing for any fall that hurts. It used to go by time in the air.
+  - **Limp:** `FallHandler` follows every ragdolled body. On the frame it stops there is a thud, dust pushed out round it, and a shake and dip for the one who fell.
+- **Sounds:** `Movement.Land.Heavy` and `Movement.Land.Limp`. All five files are stand-ins from Roblox's own library until the game has its own.
+- **For other systems:** `FallService.Landed(character, fallen, harm)` fires for every fall past `Safe`.
+- **Trying it:** `fall 30`, `fall 45` or `fall 75` in the console.
 
 ---
 
@@ -1299,6 +1393,7 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
     - **Colour:** the hue is tan (`Dry`, `Tan`), and the brightness is the floor's own times `Lift`, never under `Least`. One fixed brightness glowed like fire on the City's dark dirt.
     - **`Shade`** dims it at night and in shadow, found by one ray toward the sun. It pales as it dims, since the colour grading turns dark tan orange.
     - None lifts under a roof or tree, or within `Grass` (3 studs) of standing grass.
+    - **None lifts under water:** a patch with any corner in it is refused. The sand of a lake bed is `WaterHandler/Silt`'s.
   - **Sheet images:** a Beam runs an image's height along its length, so level art is stored turned on its side. From the other side it draws upside down, so `Left` lists a second set.
     - A Beam is a solid slab until its image has loaded. `Kept` holds a speck of each in view.
   - **`Air`:** two looped sounds under `Environment.Wind`: a steady `Breeze`, and a `Gust` that swells as a front passes the camera.
@@ -1657,6 +1752,7 @@ lights the world, plays its ambience and runs its VFX from them and from the zon
   - **Fireflies** (`Swarms/Fireflies`, asset `FireFly` under `Storage.Particles.EnvironmentVFX`, place-only):
     - **Knots:** `Bunches` (5) of `BunchSize` (4–6) hung `SpawnNear`–`SpawnFar` (22–75 studs) out, over the
       ground or a lake's surface. They fade in, drift on noise, and are re-hung past `RecallDistance` (110).
+    - **Never under water** (`Swarm/Place.Clear`). Measured over the Forest's big lake at night: 22 of 26 were, now 0 of 24.
     - **Passers-by:** `Travellers` (2) cross near the player and fade out.
     - **Glow:** each one's light opens only while it pulses (`EmitInterval`, `EmitTime`, `EmitRange` 2.5);
       the dust keeps `EmitIdle` of its brightness between pulses.
@@ -1941,7 +2037,11 @@ the part is the volume, its top face is the surface.
 
 - **`GlobalFunctions.Water`:** `At(point, slack)` returns the surface height, the part and the depth
   (negative above the surface). A Cylinder whose axis stands upright is a round pool, so the Forest's lakes
-  are tested as circles. Box tests only, no rays.
+  are tested as circles. Box tests only, with one ray for a point under the part.
+  - **The water reaches its bed,** even where the part stops short of it (`Config.Bed`). Under a part, one ray looks for the first solid thing below the water; whatever lies above that is wet, down to 16 studs.
+    - **Why:** over a third of the big lake's bed lies 1 to 7 studs under its part. Anything asked there read as dry land, so fireflies hung on the bed, the wind lifted its sand, and a diver fell out of the swim.
+    - **Measured:** all 2428 open-water spots now read wet, and 1 of 1611 on land.
+  - **`Bed(point, reach)`** gives the first solid part of the map straight down.
   - **On stylized water** (client): where a `StylizedWater` body covers the part, the surface is the drawn wave
     height (`StylizedWater.SurfaceAt`), and the part counts up to the crest. So swimming, limbs, wading,
     splashes, ripples and the underwater camera all follow the waves. The server has no bodies and stays flat.
@@ -1981,8 +2081,8 @@ the part is the volume, its top face is the surface.
     - **Which way:** the sheet faces and drifts the way the hand is moving at that frame (measured: out and back at about 45°), read from the hand's last-frame motion in the swimmer's level frame; under `MinSweep` it faces straight out to its side.
     - **Attached:** the ripples are attached to the swimmer (`Attach`), so turning or drifting carries them along.
   - **Jumping out:** `Space` at the surface ends the swim and launches straight up at `LeapSpeed` (50, the
-    normal jump). No swim starts again while the body is still rising (`LeapGrace`). This stands in for a
-    ledge climb, which comes later.
+    normal jump). No swim starts again while the body is still rising (`LeapGrace`). A key held toward a
+    bank catches its ledge, since the climb takes hold of anything in reach once the swim has ended.
   - **Dive leap** (`Leap.luau`, `DiveLeap`): `Space` while sprinting at the surface, in any direction,
     leaps out of the water along the input, facing it, and back in, with the sprint jump's afterimages
     (README "Movement afterimages").
@@ -2135,6 +2235,10 @@ the part is the volume, its top face is the surface.
     spray, a `Drip` sheet (at least `RippleLeast` of its size), and a quiet splash sound at a random pitch.
     In the crawl that's once per stroke (8 in 6 s).
   - **Cost:** about 0.02 ms of script and 9 emitters per swimmer. Add a part (head, legs) in `Parts`.
+- **WaterHandler/Silt:** sand a swimmer lifts off the bed by passing close over it. Nothing else lifts any: there is no wind down there.
+  - **Where:** one patch for every `Every` studs swum within `Near` (4 to 9 studs) of a loose bed (`Loose`: sand, ground, mud). Closer and faster lift more; hanging still lifts none.
+  - **Each patch** is a slow, low breath in the bed's own colour, thrown back off the kick. It hangs, settles, and never follows the swimmer.
+  - **Everyone nearby sees it,** worked out on each client from where the bodies are, so a trail gives a swimmer away. Nothing is sent.
 - **WaterHandler/Underwater:** while the camera is under, it holds the `Underwater` overlay (lighting set, the
   `Underwater.Beds.Ambience` bubbles and the muffle), and runs `Underwater/Field`: motes, rising bubbles and
   a blur that thickens looking down.
@@ -2185,8 +2289,8 @@ the part is the volume, its top face is the surface.
   - The clips are in `Storage.Animations.Player.Movement.Swimming`, re-uploaded to the group from UFG's.
   - `Wake`, `Body`, `Splash`, `Wade` and `Droplet` are in `Storage.Particles.MovementVFX.Swimming`.
   - The `Underwater` set (Day and Night) is in `Storage.Lighting`.
-- **Banks:** UFG left the water over banks by climbing. Until the ledge climb exists, the jump clears a bank
-  about 2 studs over the water. Most of the Forest lake's banks stand 2–9 studs over it.
+- **Banks:** most of the Forest lake's banks stand 2–9 studs over the water. `Space` at the surface jumps, and a
+  key held toward the bank catches its ledge on the way (see "Climbing"). The jump alone clears about 2 studs.
 
 ---
 
@@ -3124,6 +3228,9 @@ like a body. `RagdollService` (GlobalFunctions) is the game's adapter onto it:
 - Observers don't simulate a ragdoll. They play back the simulator's pose stream (root plus one
   rotation per joint, 20 Hz, jitter-buffered) with the joints rigid, so a body never tears at the
   hips. `Settings.Replication = "Native"` swaps that for plain physics replication, for A/B tests.
+- `Soak` folds a body up where it lands: for `Settings.Soak.Time` (0.4 s) no limb may rise faster than
+  `Rise` (2 studs/s). It is called where the body is simulated, by whatever dropped it (`FallHandler` for
+  a player, `FallService` for an NPC).
 - `Launch` flings on the simulating machine (`spin` in degrees per second); `Sever` removes a limb's
   sockets, muscles and motor; `Adopt` gives a copied body (a corpse) its own stream id.
 - A pair scene that holds a ragdolled body (the wolf grab, its throw) pins it to an anchored root.
@@ -3392,9 +3499,12 @@ own screen.
 - **Two ways in:**
   - **`Arm(heading)`:** the swim's land leap; it always rolls on touchdown, and the facing is held along
     the path in the air too.
-  - **Catching a sprint jump** (`Catch`): a jump that starts with `IsRunJumping` is watched. Once it has
-    fallen `Height` (16 studs) from its peak or been up `Airtime` (1.1 s), the roll is due (`IsLandRolling`
-    goes on mid-air, so LandComponent skips) and the touchdown rolls.
+  - **Catching a run's fall** (`Catch`): a sprint jump (`IsRunJumping`), or a sprint off an edge
+    (`IsSprinting`), is watched. Once it has fallen `Height` (`FallLibrary.Safe`, 16 studs) from its peak or
+    been up `Airtime` (1.1 s), the roll is due (`IsLandRolling` goes on mid-air, so LandComponent skips) and
+    the touchdown rolls.
+  - **What it saves:** 14 studs of the fall (see "Falling"). Past `Most` (`FallLibrary.Limp`, 40 studs) nobody
+    rolls: the body goes limp.
   - **Measured:** a flat sprint jump down a slope (0.91 s, 13 studs) lands normally; one off a 28-stud ledge
     (24.9 studs) rolls with no landing clip.
 - **AutoRotate:** PropertiesHandler never applies a status's `AutoRotate`, so the roll turns it off while
@@ -3416,6 +3526,7 @@ own screen.
     AnimationVisualsHandler tints every effect it spawns; before this, the jump showed the authored skin tone.
   - **Swim dive leap:** the same `StumbleRunJump` on `SwimDive2` (`FullJump`, so only the leap's rise
     fires it, not the ordinary plunges on that clip).
+- **Cut short:** a sprint or swim jump's afterimages end when a clip in `AnimationVisualsHandler` `Airborne.CutBy` plays: a hang or a vault. It reads the clip, so every client sees them end (measured 0.11 s after the catch).
 - **Measured:** all three tinted the same (204,142,105, the Torso colour), with none on an E plunge.
 
 ### Smear frames
@@ -3451,6 +3562,7 @@ own screen.
 - **Where:** `Storage.Particles.CombatVFX.Mobs.<Mob>`, one Model per effect, each with a `RootPart` PrimaryPart standing where the authoring rig's root stood, so `VisualsCore` sets it on the mob's own `RootPart` (`Settings.Host`).
 - **Timelines:** `Combat.Mobs.<Mob>Visuals`; each `OneShots` entry's `Frame` is the Moon marker frame at 60 fps.
 - **`Ground = <studs>`** on a one-shot drops the asset's pivot that far above the floor under it (a ray that ignores `World.Live` and the effect itself). With `Weld = false` it stays where it landed (the MockingJay's `Land`). Otherwise it follows its host along the floor every frame instead of welding, so it neither trails behind a flying mob nor sinks as it lands (the MockingJay's `WingFlap`).
+  - **No dust over water:** when that floor lies under water, nothing is thrown up. One already following its host waits at the shore (`VisualsCore.Grounded`).
 - **Already-scaled kits:** a kit authored round a rig at its own scale wants `ScaleWithCharacter = false` (the TrackerBee's, at 1.83).
 
 ### Footsteps
@@ -3494,6 +3606,7 @@ own screen.
     - **A new floor texture** is a line in `Textures.Variants`. A variant that isn't listed falls back to the part colour.
     - **One-off override:** a `FootstepColor` Color3 attribute on a part (`Config.ColorAttribute`) sets its print colour outright.
   - **Pebbles** keep the bare part colour (`Paint`). They copy the floor's material and texture, so the texture already tints them.
+  - **A wet floor gives off nothing dry** (`Wet`: more than `Config.Wet`, 0.2 studs, of water over it): no print, mark or pebble. The step's sound still plays, and `Wade` draws its crest. The dodge's smoke, the dash's debris, the slide's dust and a limp landing's dust follow the same rule.
 - **The print** (`Prints`): that kind's part under `Storage.Particles.MovementVFX.Footstep` (`grass gray`, `sand gray`, `ground gray`) is recoloured to the floor's colour and emitted through ForgeVFX.
   - The parts are authored in grey; each emitter keeps its shade relative to the brightest emitter in its part.
   - `PrintPool` copies per kind are used in turn, so recolouring one never repaints prints still fading on another floor.
@@ -3517,7 +3630,7 @@ Every sound effect lives in `Libraries/SoundLibrary` or as a Sound instance unde
 
 - **The library** is folders of modules, found by path: folders, module name and keys joined by dots.
   - `Weapons/Dagger.luau`'s `Hit` is `Weapons.Dagger.Hit`; the bow's `Impact.Rock` is `Weapons.Bow.Impact.Rock`.
-  - Categories: `Weapons` (keyed like `WeaponsLibrary`, so the fists are `Melee`), `Abilities` (`Push`, `Grab` = the chokehold, `Tackle` = the dive), `Mobs` (keyed like `MobLibrary`), `Environment` (`Arenas.<Arena>`: an arena's looped track, named by its `Sounds`).
+  - Categories: `Weapons` (keyed like `WeaponsLibrary`, so the fists are `Melee`), `Abilities` (`Push`, `Grab` = the chokehold, `Tackle` = the dive), `Movement` (`Land.Heavy`, `Land.Limp`), `Mobs` (keyed like `MobLibrary`), `Environment` (`Arenas.<Arena>`: an arena's looped track, named by its `Sounds`).
 - **Adding a sound for something already wired** is data only. For example, `Hit` in `Mobs/Wolf.luau` would play at once on the wolf's bites. A new clip cue is a line in `AnimationVisualsHandler/Config.Sounds`.
   - An entry is `{ Ids = { … } }` plus optional `Volume`, `PlaybackSpeed`, `Pitch`, `Looped`, `StartAt`, `Trim`, `Region` (the stretch of the file a loop keeps to), `RollOffMinDistance`, `RollOffMaxDistance`, `Cycle` (`SoundTypes.Entry`).
   - **`Pitch = 0.08`** makes each play's `PlaybackSpeed` stray up to 8% either way at random (0.92–1.08×, on top of any set speed), so repeats don't sound identical. Player footsteps use it.
@@ -3599,10 +3712,14 @@ archer [miss|hit|fire|off] [count]
 fire [camp|me|arrow|off]
 noise [kind] [loudness%] [seconds]
 disaster [kind|stop] [1-12|here]
+fall [studs]
 ```
 
 `spawn Dummy Sword 2` drops two sword dummies; `arm` re-equips every NPC in `World.Live` (Melee
 disarms) and `aggro` flips their `Aggressive` attribute — see "The attacking dummy".
+
+`fall 45` lifts the caller 45 studs and lets go, and says what that fall costs with and without a roll.
+It is 30 when no number is given, and it refuses with a roof overhead.
 
 `debug` drives everything debug-gated at once — hitbox volumes, the per-swing hit report and the
 status UI (including the mob brain line any server system can set through the `DebugService.Settings.Overhead`

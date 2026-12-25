@@ -13,8 +13,8 @@ DodgeVisuals.Settings = {
 	Lifetime = 3,
 	Sustain = "Recolor",
 
-	Ground = { --@ Emitters only kicked up when the dodge starts on the floor
-		Emitters = { "Smoke" }, --@ Dropped from the kit when the body is off the ground as it dodges
+	Ground = { --@ Emitters only kicked up when the dodge starts on a dry floor
+		Emitters = { "Smoke" }, --@ Dropped from the kit when the body is off the ground as it dodges, or in water
 		Reach = 4, --@ Studs below the root the floor must be within (a standing root is 3 up)
 	},
 
@@ -28,7 +28,7 @@ DodgeVisuals.Settings = {
 
 local active = setmetatable({}, { __mode = "k" })
 
-local function grounded(character: Model, root: BasePart): boolean
+local function dusty(character: Model, root: BasePart): boolean
 	local ignore: { Instance } = { character }
 	local world = workspace:FindFirstChild("World")
 
@@ -45,7 +45,9 @@ local function grounded(character: Model, root: BasePart): boolean
 	params.FilterDescendantsInstances = ignore
 	params.RespectCanCollide = true
 
-	return workspace:Raycast(root.Position, Vector3.yAxis * -DodgeVisuals.Settings.Ground.Reach, params) ~= nil
+	local floor = workspace:Raycast(root.Position, Vector3.yAxis * -DodgeVisuals.Settings.Ground.Reach, params)
+
+	return floor ~= nil and not Jloader.GlobalFunctions.Water.Submerged(floor.Position)
 end
 
 local function replace(character: Model)
@@ -85,7 +87,7 @@ DodgeVisuals.Dodge = function(Info)
 	if not asset then return end
 
 	local entry = replace(character)
-	local strip = if grounded(character, root) then nil else settings.Ground.Emitters
+	local strip = if dusty(character, root) then nil else settings.Ground.Emitters
 	local delay = Info.Redirect and 0 or asset:GetAttribute("EmitDelay") or 0
 	local sustain = typeof(Info.Duration) == "number" and {
 		Name = settings.Sustain,

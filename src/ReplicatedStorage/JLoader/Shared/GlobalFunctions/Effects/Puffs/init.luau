@@ -4,11 +4,13 @@
 	- **`Tint`** colours the ones marked `Tint` by what was struck
 	- **`Emit`** lets each go once, at a share of its count
 	- **`Longest`** is how long the slowest lasts, for pooling
+	- **`Pooled`** keeps bursts to use again: `build` makes one, and what comes back places it, colours it and lets it go. `Host` is the unseen part one is built on
 ]]
 local Types = require("@self/Types")
 
 export type PuffSettings = Types.PuffSettings
 export type Puff = Types.Puff
+export type Burst = Types.Burst
 
 local Puffs = {}
 
@@ -72,6 +74,38 @@ function Puffs.Longest(list: { Types.PuffSettings }): number
 	end
 
 	return most
+end
+
+function Puffs.Host(name: string, size: Vector3?): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Transparency = 1
+	part.Size = size or Vector3.one * 0.1
+
+	return part
+end
+
+function Puffs.Pooled(build: () -> Types.Burst, life: number): (at: CFrame, color: Color3, share: number) -> ()
+	local free: { Types.Burst } = {}
+
+	return function(at, color, share)
+		local burst = table.remove(free) or build()
+
+		burst.Part.CFrame = at
+		burst.Part.Parent = workspace.World.Visuals
+		Puffs.Tint(burst.Puffs, color)
+		Puffs.Emit(burst.Puffs, share)
+
+		task.delay(life, function()
+			burst.Part.Parent = nil
+			table.insert(free, burst)
+		end)
+	end
 end
 
 return Puffs

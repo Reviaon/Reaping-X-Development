@@ -34,6 +34,8 @@ local function release(controller, state, humanoid: Humanoid)
 end
 
 local function press(controller, state, humanoid: Humanoid)
+	if controller.StatusService:CheckStatuses(controller.Character, Config.Unheard) then return end
+
 	local now = os.clock()
 	state.pressed = now
 

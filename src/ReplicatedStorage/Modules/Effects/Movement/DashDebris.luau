@@ -1,6 +1,8 @@
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local Water = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Water")
+
 local DashDebris = {}
 
 DashDebris.Settings = {
@@ -101,7 +103,7 @@ local function spawnPiece(settings, pieces, root: BasePart, across: Vector3, sid
 		+ across:Cross(Vector3.yAxis) * random:NextNumber(-jitter, jitter)
 
 	local result = workspace:Raycast(origin, Vector3.new(0, -settings.RayDepth, 0), params)
-	if not result then return end
+	if not result or Water.Submerged(result.Position) then return end
 
 	local scale = random:NextNumber(settings.Scale.Min, settings.Scale.Max)
 	local block = pieces.Blocks:GetPart()

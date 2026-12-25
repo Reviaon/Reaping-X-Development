@@ -3,7 +3,7 @@
 	- **Started and stopped** by `SlideComponent` through `AttackService:BroadcastVisual`, with `{ Character, On }`.
 	- **Placed every frame** on the floor under the body: the part sits under the character with its `Start` attachment on the floor ahead, facing the way the body travels and tilted to the slope.
 	- **Recoloured** as the slide crosses floors: every `Recolor` emitter takes the floor's colour.
-	- **Off the floor** (over a ledge) its emitters and beams pause until it lands again.
+	- **Off the floor** (over a ledge), or with water over it, its emitters and beams pause until there is dry floor again.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -62,7 +62,7 @@ local function place(entry: Types.Worn)
 	local root = entry.Root
 	local floor = Ground.Under(root.Position)
 
-	if not floor then
+	if not floor or floor.Wet then
 		show(entry, false)
 		return
 	end

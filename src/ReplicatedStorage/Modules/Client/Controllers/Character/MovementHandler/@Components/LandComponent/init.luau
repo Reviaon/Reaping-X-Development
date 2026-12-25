@@ -1,6 +1,7 @@
 --@ Landing
 local Jloader = require("@game/ReplicatedStorage/JLoader")
 local Config = require("@self/Config")
+local FallLibrary = require("@game/ReplicatedStorage/Libraries/CharacterLibrary/FallLibrary")
 local PropertiesConfig = require("@game/ReplicatedStorage/Modules/Client/Controllers/Character/PropertiesHandler/Config")
 
 local LandComponent = {}
@@ -59,13 +60,13 @@ local function dip(speed: number)
 	end
 end
 
-local function land(controller, state, airtime: number)
+local function land(controller, state, speed: number)
 	local character = controller.Character
 	local humanoid = controller.Humanoid
 
 	if controller.StatusService:CheckStatuses(character, Config.SkipStatuses) then return end
 
-	local landing = airtime >= Config.HeavyAirtime and Config.Heavy or Config.Light
+	local landing = if FallLibrary.Hurts(speed) then Config.Heavy else Config.Light
 
 	if not controller.AnimatorService:HasAnimation(landing.Animation) then return end
 
@@ -138,11 +139,11 @@ function LandComponent:Init(controller)
 
 		if not since or not GROUNDED[new] then return end
 
-		local airtime = os.clock() - since
+		if os.clock() - since >= minAirtime() then
+			local speed = -controller.HumanoidRootPart.AssemblyLinearVelocity.Y
 
-		if airtime >= minAirtime() then
-			dip(-controller.HumanoidRootPart.AssemblyLinearVelocity.Y)
-			land(controller, state, math.min(airtime, Config.MaxAirtime))
+			dip(speed)
+			land(controller, state, speed)
 		end
 	end))
 

@@ -47,7 +47,7 @@ local function update(controller, state: State)
 	local sprint = controller.SprintTrack
 	local heading = humanoid.MoveDirection
 
-	if heading.Magnitude <= 0 or PaceComponent.Wish(controller) == Vector3.zero or (sprint and sprint.IsPlaying) or statuses:CheckStatuses(controller.Character, Config.Off) then
+	if Config.Lifted[humanoid:GetState()] or heading.Magnitude <= 0 or PaceComponent.Wish(controller) == Vector3.zero or (sprint and sprint.IsPlaying) or statuses:CheckStatuses(controller.Character, Config.Off) then
 		stop(state)
 		return
 	end

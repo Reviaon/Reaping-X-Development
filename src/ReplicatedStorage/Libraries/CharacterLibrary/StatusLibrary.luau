@@ -10,7 +10,7 @@ return{
 	HitYield = { "IsStunned", "GuardBroken", "IsGrappled", "IsChoked" },
 	HitGuard = { "IsGuarding" },
 	ActionLock = { "IsPushing", "IsSprintPushing", "IsTackling", "InPairScene", "IsCarrying", "IsGettingUp", "InOpening" },
-	CombatLock = { "IsSwimming", "IsPlacing" }, --@ No attack, push, tackle, shot or block starts under these, and one under way is dropped; movement (sprint) still works
+	CombatLock = { "IsSwimming", "IsClimbing", "IsPlacing" }, --@ No attack, push, tackle, shot or block starts under these, and one under way is dropped; movement (sprint) still works
 
 	PropertyModes = { JumpPower = "Min" },
 	
@@ -186,6 +186,12 @@ return{
 			Priority = 6;
 		};
 
+		IsClimbing = { --@ Held by ClimbHandler, whose constraints hold the body on the wall
+			WalkSpeed = 0,
+			JumpPower = 0,
+			Priority = 6;
+		};
+
 		IsCrouching = { --@ Caps walking at 5 under any status, aiming included
 			JumpPower = 0,
 			Priority = 1,
@@ -199,6 +205,11 @@ return{
 			JumpPower = 50,
 			Priority = 1,
 		},
+
+		JumpSpent = { --@ The key that vaulted a ledge is still down (ClimbHandler); JumpComponent forgets presses under it
+			JumpPower = 0,
+			Priority = 3;
+		};
 
 		NoJump = {
 			JumpPower = 0,

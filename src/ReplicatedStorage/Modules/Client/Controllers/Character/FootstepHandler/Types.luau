@@ -6,6 +6,7 @@ export type Ground = {
 	Color: Color3,
 	Paint: Color3,
 	Kind: string,
+	Wet: boolean,
 }
 
 export type Foot = {
@@ -98,6 +99,7 @@ export type Config = {
 	Swing: LowSwing,
 	RayUp: number,
 	RayDepth: number,
+	Wet: number,
 	ColorAttribute: string,
 	Sounds: StepSounds,
 	PrintPool: number,

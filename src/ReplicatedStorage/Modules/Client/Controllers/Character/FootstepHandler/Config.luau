@@ -41,6 +41,7 @@ return {
 	
 	RayUp = 1, --@ Studs above a foot the floor probe starts
 	RayDepth = 6, --@ Studs the floor probe reaches down
+	Wet = 0.2, --@ Studs of water over a floor from which nothing dry comes off it: no puffs, prints or pebbles, no dust under a slide or a fallen body
 	ColorAttribute = "FootstepColor", --@ Color3 attribute on a floor part that sets its print colour outright, over `Textures`
 
 	Sounds = { --@ A step sound from the planted leg, picked by the ground's kind and the speed

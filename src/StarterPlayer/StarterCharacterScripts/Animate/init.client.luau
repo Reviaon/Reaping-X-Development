@@ -513,7 +513,7 @@ function move(time)
 	elseif (pose == "Dead" or pose == "GettingUp" or pose == "FallingDown" or pose == "Seated" or pose == "PlatformStanding") then
 --		print("Wha " .. pose)
 		stopAllAnimations()
-		amplitude = Figure:GetAttribute("IsSwimming") and 0 or 0.1
+		amplitude = (Figure:GetAttribute("IsSwimming") or Figure:GetAttribute("IsClimbing")) and 0 or 0.1
 		frequency = 1
 		setAngles = true
 	end
