@@ -81,8 +81,15 @@ return function(ClimbHandler)
 		return copy
 	end
 
-	--@ Where in its clip a leap is joined: just before the body sets off
-	local function joining(path: RootMotion.Path): number
+	--@ Where in its clip a leap is joined: just before the body sets off, or for one already on its way up, where the clip rises as fast as it does
+	local function joining(path: RootMotion.Path, speed: number?): number
+		if speed then
+			for index = 2, #path.T do
+				local rate = (path.Y[index] - path.Y[index - 1]) / (path.T[index] - path.T[index - 1])
+				if rate >= speed then return path.T[index - 1] end
+			end
+		end
+
 		for _, time in path.T do
 			if RootMotion.Point(path, time).Magnitude >= SET_OFF then return math.max(time - Settings.WindUp, 0) end
 		end
@@ -243,7 +250,7 @@ return function(ClimbHandler)
 		local landing = ClimbHandler.Facing(self:_hangPoint(edge.To), edge.To.Normal)
 		local path = fitted(self:_path(launch.Path), start:VectorToObjectSpace(landing.Position - start.Position), launch.Aim)
 
-		return launch, path, landing, joining(path)
+		return launch, path, landing, joining(path, node.Speed)
 	end
 
 	--@ Whether a body fits all the way along a leap's own path
@@ -275,6 +282,7 @@ return function(ClimbHandler)
 		local mover = self.Climb:Add(RootMotion.new(root, path, landing, root.CFrame * RootMotion.Sample(path, begun):Inverse()))
 
 		track.TimePosition = begun
+		self.Run = nil
 		self:_movers(false)
 		self.LeapReady = os.clock() + (window.To - begun) / launch.Rate
 		self.Flight = {
@@ -309,5 +317,9 @@ return function(ClimbHandler)
 
 		self:_give(flight.Velocity.Magnitude)
 		self:_attach(flight.Target, flight.Velocity)
+
+		if flight.Onward then
+			self:_onward(flight.Target)
+		end
 	end
 end

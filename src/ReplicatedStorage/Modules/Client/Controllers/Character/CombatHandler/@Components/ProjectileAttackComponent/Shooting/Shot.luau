@@ -120,7 +120,7 @@ function Shot.Fire(controller, state, projectile)
 	})
 end
 
-function Shot.Observe(controller, shooter, weaponId, origin, direction, firedAt, id, tier, litAt)
+function Shot.Observe(controller, shooter, weaponId, origin, direction, firedAt, id, tier, litAt, speed)
 	if shooter == controller.Character then return end
 	if typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3" or typeof(firedAt) ~= "number" then return end
 
@@ -129,9 +129,15 @@ function Shot.Observe(controller, shooter, weaponId, origin, direction, firedAt,
 	if not projectile then return end
 
 	local thrower = if typeof(shooter) == "Instance" then shooter else nil
-	local shot = controller.ProjectileService.NewShot(origin, direction, projectile, thrower, if typeof(tier) == "string" then tier else nil)
+	local named = if typeof(tier) == "string" then tier else nil
+	local shot
 
-	Sounds.Release(thrower, projectile)
+	if typeof(speed) == "number" then
+		shot = controller.ProjectileService.Fallen(origin, direction, speed, projectile, named)
+	else
+		shot = controller.ProjectileService.NewShot(origin, direction, projectile, thrower, named)
+		Sounds.Release(thrower, projectile)
+	end
 
 	shot.FiredAt = firedAt
 	shot.Id = if typeof(id) == "string" then id else nil

@@ -62,7 +62,7 @@ return function(ClimbHandler)
 		end
 	end
 
-	function ClimbHandler:_shot(name: string, rate: number): AnimationTrack?
+	function ClimbHandler:_shot(name: string, rate: number, fade: number?): AnimationTrack?
 		local track = self:_track(name)
 		if not track then return nil end
 
@@ -70,7 +70,7 @@ return function(ClimbHandler)
 
 		track.Priority = Settings.Priority
 		track.Looped = false
-		track:Play(Settings.Fade, 1, rate)
+		track:Play(fade or Settings.Fade, 1, rate)
 		track.TimePosition = 0
 
 		self:_stopLoop()

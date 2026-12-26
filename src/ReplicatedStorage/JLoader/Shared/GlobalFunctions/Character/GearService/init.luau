@@ -29,6 +29,12 @@ function GearService.Find(path: { string }, name: string): Model?
 	return if model and model:IsA("Model") then model else nil
 end
 
+--@ The weapon a Tool is: what it is marked with, else its name
+function GearService.Weapon(tool: Instance): string
+	local marked = tool:GetAttribute(Config.Weapon)
+	return if typeof(marked) == "string" then marked else tool.Name
+end
+
 function GearService.Centre(model: Model): BasePart?
 	local centre = model:FindFirstChild(Config.Centre)
 	return if centre and centre:IsA("BasePart") then centre else nil

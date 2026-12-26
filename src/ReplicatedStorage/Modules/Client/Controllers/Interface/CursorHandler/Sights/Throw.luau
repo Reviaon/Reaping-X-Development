@@ -1,13 +1,13 @@
 --[[@
-	**Throw**: the dot between the same two limbs as the bow's, which close in as the arm winds up
+	**Throw**: the ring, opening and closing as the arm winds up
 ]]
-local Limbs = require("../Limbs")
+local Draw = require("../Draw")
 local Types = require("../Types")
 
 local Throw = {}
 
-function Throw.new(parent: Instance, look: Types.ThrowLook): Types.Sight
-	return Limbs.new(parent, look.Limbs, look.Steady)
+function Throw.new(_: Instance, look: Types.ThrowLook): Types.Sight
+	return Draw.new(look.Draw, look.Steady)
 end
 
 return Throw

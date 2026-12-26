@@ -26,6 +26,7 @@ return {
 		Interval = 0.1, --@ Seconds between looks
 		FadeIn = 0.2,
 		FadeOut = 0.4,
+		Pitch = NumberRange.new(0.92, 1.08), --@ Times its sounds' speed, drawn again each time they start
 		Spray = false, --@ The kit's 3D spray at the waterline; off now that each step draws a crest
 		Crest = "Wade", --@ Ripples kind laid at each foot planted under the water, facing the wader's travel; every player nearby, from FootstepHandler's plants
 		CrestSpeed = 0.75, --@ Least studs a second of travel that draws one

@@ -3,6 +3,8 @@
 	- **Anything** can be left: a shot's `Drop` names a `PickupService` kind, an item and its details. Arrows (`QuiverService`) and thrown weapons (`RangedService/Spend`) both land here
 	- **`Track`** follows the shot through the world (`Flight`), then leaves its drop where it hit (`Drops`)
 	- **Into water** it glides on, floats back up, and its drop lies on the surface where it comes up (`ProjectileService.Surfacing`, shared with every client's copy)
+		- A shot that `Rebounds` (a rock) sinks to the bed instead
+	- **On level ground** one that `Rebounds` lies where it stops, at once, exactly as every client's copy does (`World/Lay`)
 	- **`Lodge`** is for a shot that hit a body: its drop falls beside them when they die, or after its `LodgeTime`
 	- **`Forget`** leaves nothing for a shot after all, taking back whatever it already left
 	- **`Pin`** sticks an impaling throw's drop into the wall its victim was carried into (`RangedService/Pin`); it stays until picked up, or falls after its `LodgeTime` when too high to reach
@@ -41,9 +43,17 @@ function LandingService:Track(shot: Types.Shot, drop: Types.Drop)
 	if entry then
 		strike(shot, at, entry, true)
 
-		local surfacing, point, heading = ProjectileService.Surfacing(entry, ProjectileService.VelocityAt(shot, at))
+		local velocity = ProjectileService.VelocityAt(shot, at)
+		local wait = math.max(shot.FiredAt + at - workspace:GetServerTimeNow(), 0)
 
-		task.delay(math.max(shot.FiredAt + at - workspace:GetServerTimeNow(), 0) + surfacing, function()
+		if shot.Rebounds then
+			task.delay(wait, Drops.Sink, shot, entry, velocity)
+			return
+		end
+
+		local surfacing, point, heading = ProjectileService.Surfacing(entry, velocity)
+
+		task.delay(wait + surfacing, function()
 			if not shot.Lodged then
 				Drops.Float(shot, point, heading)
 			end
@@ -52,11 +62,25 @@ function LandingService:Track(shot: Types.Shot, drop: Types.Drop)
 		return
 	end
 
-	if result then
+	if result and not (shot.Rebounds and shot.Skips) then
 		strike(shot, at, result.Position, false)
 	end
 
 	if not result and not drop.Kept then return end
+
+	if result and shot.Rebounds then
+		task.delay(math.max(shot.FiredAt + at - workspace:GetServerTimeNow(), 0), function()
+			if shot.Lodged then return end
+
+			if ProjectileService.Rests(result) then
+				Drops.Rest(shot, result, ProjectileService.VelocityAt(shot, at))
+			else
+				Drops.FallFrom(shot, result)
+			end
+		end)
+
+		return
+	end
 
 	local high = drop.Kept == true and result ~= nil and Drops.High(result)
 	local remaining = shot.FiredAt + at - workspace:GetServerTimeNow()

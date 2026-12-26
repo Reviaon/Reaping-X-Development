@@ -12,4 +12,11 @@ return {
 	Allowed = function(player: Player): boolean
 		return AmmoService.CanTake(player.Character)
 	end,
+
+	Refusal = function(player: Player): PickupTypes.Refusal?
+		local count = AmmoService.Count(player.Character)
+		local capacity = AmmoService.Capacity(player.Character)
+
+		return if count and capacity then { Text = "Quiver full", Count = `{count}/{capacity}` } else nil
+	end,
 } :: PickupTypes.Rule

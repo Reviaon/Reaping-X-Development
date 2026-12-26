@@ -1,6 +1,6 @@
 --[[@
 	SmearHandler (client): drawn-style smear frames. A fast limb's edge tears, then for one held moment slashes along its path replace it.
-	- **Moves** (`Config.Moves`): the clips that smear. Nothing is timed by hand; a limb's own speed decides
+	- **Moves** (`Config.Moves`): the clips that smear, in groups with an `On` switch. Nothing is timed by hand; a limb's own speed decides
 	- **Swing**: how fast each limb is going, how far it has swept, and when it has earned a drawing
 	- **Teeth**: the torn trailing edge of a fast limb, stiff and short
 	- **Slash**: the drawing itself, ragged slashes along the path the limb took, made once and held
@@ -50,12 +50,16 @@ local function index()
 	local library = find(ReplicatedStorage, Config.Animations)
 	if not library then return end
 
-	for name, move in Config.Moves do
-		local animation = library:FindFirstChild(name, true)
-		local id = animation and animation:IsA("Animation") and idOf(animation.AnimationId)
+	for _, group in Config.Moves do
+		if not group.On then continue end
 
-		if id then
-			moves[id] = move
+		for name, move in group.Clips do
+			local animation = library:FindFirstChild(name, true)
+			local id = animation and animation:IsA("Animation") and idOf(animation.AnimationId)
+
+			if id then
+				moves[id] = move
+			end
 		end
 	end
 end
@@ -339,6 +343,7 @@ end
 
 function SmearHandler:Load()
 	index()
+	if not next(moves) then return end
 
 	task.spawn(function()
 		local live: Instance = workspace

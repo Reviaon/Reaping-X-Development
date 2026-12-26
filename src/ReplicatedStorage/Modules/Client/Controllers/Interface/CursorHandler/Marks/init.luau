@@ -1,5 +1,5 @@
 --[[@
-	**Marks**: four short hairline strokes that flash on the cursor when a hit lands
+	**Marks**: four worn slivers of the same metal as the mouse that flash on the cursor when a hit lands
 	- **Kinds** (`Config.Marks.Kinds`): `Hit` is white, `Head` is red and held, `Kill` is red, longer and held longest
 	- **A head shot** also writes one small word under the cursor, unless it killed
 	- **One at a time:** a lesser mark never cuts off a greater one still held
@@ -25,13 +25,16 @@ function Marks.new(parent: Instance): any
 	root.ZIndex = 3
 	root.Parent = parent
 
-	local strokes = {}
+	local slivers = {}
 
-	for index in settings.Angles do
-		strokes[index] = Ink.Stroke(root, `Stroke{index}`)
+	for index, angle in settings.Angles do
+		slivers[index] = Ink.Picture(root, `Sliver{index}`, settings.Image)
+		slivers[index].Label.Rotation = angle
 	end
 
-	return setmetatable({ Root = root, Strokes = strokes, Word = Word.new(root), Age = 0, LastAt = 0 }, Marks)
+	task.spawn(Ink.Load, { settings.Image })
+
+	return setmetatable({ Root = root, Slivers = slivers, Word = Word.new(root), Age = 0, LastAt = 0 }, Marks)
 end
 
 local function held(self: any, kind: Types.MarkKind): boolean
@@ -64,6 +67,10 @@ function Marks.Strike(self: any, kind: Types.MarkKind, point: Vector2?)
 	self.Age = 0
 end
 
+function Marks.Showing(self: any): boolean
+	return self.Kind ~= nil and self.Point == nil
+end
+
 function Marks.Clear(self: any)
 	self.Point = nil
 end
@@ -79,14 +86,18 @@ function Marks.Step(self: any, dt: number, cursor: Vector2, unit: number)
 	local look = settings.Kinds[kind]
 	self.Age += dt
 
+	local scale = math.max(unit, settings.Least)
 	local alpha = 1 - math.clamp((self.Age - look.Hold) / look.Fade, 0, 1)
-	local middle = (look.From + look.Length / 2 + settings.Open * (1 - Motion.Out(self.Age / settings.Settle))) * unit
+	local middle = (look.From + look.Length / 2 + settings.Open * (1 - Motion.Out(self.Age / settings.Settle))) * scale
 
-	for index, stroke in self.Strokes do
-		local angle = settings.Angles[index]
-		local radians = math.rad(angle)
+	local width = settings.Size.X * look.Length / settings.Long * scale
+	local height = settings.Size.Y * settings.Thick * scale
 
-		Ink.SetStroke(stroke, math.cos(radians) * middle, math.sin(radians) * middle, look.Length * unit, settings.Thickness * unit, look.Color, alpha, angle, settings.Edge * unit)
+	for index, sliver in self.Slivers do
+		local radians = math.rad(settings.Angles[index])
+
+		sliver.Label.Position = UDim2.fromOffset(math.cos(radians) * middle, math.sin(radians) * middle)
+		Ink.SetPicture(sliver, width, height, look.Color, alpha)
 	end
 
 	if alpha <= 0 then

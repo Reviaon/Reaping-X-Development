@@ -1,7 +1,8 @@
 --[[@
-	**CursorHandler**: the mouse cursor for the whole game, drawn live from a few plain strokes (`Ink`), never from images
-	- **Sights:** anything can show one in place of the everyday dot by calling `Present` every frame before `Config.Priority`; `Kick` plays its release
+	**CursorHandler**: the mouse cursor for the whole game, a worn arrow head while the camera is free, and a thin worn ring while it is locked or a weapon is drawn
+	- **Sights:** anything can show one in place of the plain shift lock by calling `Present` every frame before `Config.Priority`; `Kick` plays its release
 	- **Marks:** a hit the local player lands (`Hit.Dealt`) is marked on it, a head shot in red, and `Mark("Kill")` strikes a kill
+	- **Over:** whatever is under the mouse and can be used makes the mouse grow or the ring close in (`Over`, every frame before `Config.Priority`); buttons do so by themselves. `Over(true)` hides the ring, for something it would cover
 	- **Where:** always at the mouse, which is the middle of the screen while the camera is locked
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,6 +21,8 @@ local Hits = require("@self/Hits")
 
 local stage: any = nil
 local presented: Types.CursorView? = nil
+local over = false
+local covering = false
 local resting: Types.CursorView = { Sight = Config.Rest }
 
 local function get(): any
@@ -53,15 +56,33 @@ local function step(dt: number)
 
 	local point, jumped = Point.Resolve()
 
-	if UserInputService.MouseIconEnabled then
-		UserInputService.MouseIconEnabled = false
+	drawn:Step(view, {
+		Delta = dt,
+		Unit = drawn:Unit(),
+		Point = point,
+		Jumped = jumped,
+		Locked = Pointer.Locked(),
+		Hidden = view == resting and Pointer.Touch(),
+		Pressed = Pointer.Pressed(),
+		Hovering = over or Pointer.Hovering(point),
+		Covering = covering and view == resting,
+	})
+
+	local bare = drawn:Bare()
+
+	if UserInputService.MouseIconEnabled ~= bare then
+		UserInputService.MouseIconEnabled = bare
 	end
 
-	drawn:Step(dt, view, point, jumped, view == resting and Pointer.Touch(), Pointer.Pressed(), Pointer.Hovering(point))
+	over, covering = false, false
 end
 
 function CursorHandler:Present(view: Types.CursorView)
 	presented = view
+end
+
+function CursorHandler:Over(covers: boolean?)
+	over, covering = true, covers == true
 end
 
 function CursorHandler:Kick(sight: string)

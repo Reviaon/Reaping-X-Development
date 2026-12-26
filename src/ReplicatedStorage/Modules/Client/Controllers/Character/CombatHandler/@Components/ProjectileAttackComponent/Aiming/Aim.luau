@@ -2,6 +2,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require("../Config")
+local Drop = require("./Drop")
 
 local Aim = {}
 
@@ -54,10 +55,15 @@ function Aim.Release(projectile)
 	end
 end
 
-function Aim.Point(controller, projectile): Vector3
+local function sight(projectile): (Ray, Vector2)
 	local view = workspace.CurrentCamera
 	local from = if projectile.aim_lock then view.ViewportSize / 2 else UserInputService:GetMouseLocation()
-	local ray = view:ViewportPointToRay(from.X, from.Y)
+
+	return view:ViewportPointToRay(from.X, from.Y), from
+end
+
+function Aim.Point(controller, projectile): Vector3
+	local ray = sight(projectile)
 	local range = if typeof(projectile.max_range) == "number" then projectile.max_range else Config.FallbackRange
 
 	local params = controller.ProjectileService.Params({ Shooter = controller.Character })
@@ -66,6 +72,17 @@ function Aim.Point(controller, projectile): Vector3
 	local point = if result then result.Position else ray.Origin + reach
 
 	return controller.ProjectileService.Surface(ray.Origin, point) or point
+end
+
+local function pointFor(controller, state, projectile, muzzle: Vector3?): Vector3
+	if projectile.drop_aim ~= true or not muzzle then return Aim.Point(controller, projectile) end
+
+	local ray, from = sight(projectile)
+	local curve = Drop.Curve(controller, projectile, muzzle, ray)
+
+	state.drops = if typeof(projectile.drop_marks) == "table" then Drop.Marks(curve, projectile.drop_marks, from) else nil
+
+	return Drop.Point(curve)
 end
 
 local function turnFor(root: BasePart, muzzle: Vector3?, axis: Vector3?, distance: number): number
@@ -91,7 +108,7 @@ function Aim.Face(controller, state, projectile, dt: number, muzzle: Vector3?, a
 	local Humanoid = controller.Humanoid
 	if not root or not Humanoid then return end
 
-	local point = Aim.Point(controller, projectile)
+	local point = pointFor(controller, state, projectile, muzzle)
 	local origin = root.Position
 	local offset = point - origin
 	local flat = Vector3.new(offset.X, 0, offset.Z)

@@ -7,6 +7,8 @@ return {
 
 	Lifetime = 4,
 	MinWeight = 0.1,
+	Passed = 0.05, --@ Seconds behind the point a looped clip is entered at, past which a cue waits for the next time round
+	Joined = 0.15, --@ Seconds; a clip that plays once and is joined part way (a vault) plays the last of an entry's cues it is past, unless its next is due this soon
 	HoldFade = 0.2, --@ Seconds a Hold sound fades out over when its clip stops
 
 	TorsoParts = { "UpperTorso", "Torso" },
@@ -22,7 +24,7 @@ return {
 		MaxTime = 3,
 		Fade = 0.3,
 		Linger = 1,
-		CutBy = { "CatHang", "CatHangOverhang", "ClimbPullUp" }, --@ Clips that end the flight without a landing: hands on a ledge, or a vault over it
+		CutBy = { "WallRun", "CatHang", "CatHangOverhang", "ClimbPullUp", "ClimbCatch", "ClimbCatchLeft", "ClimbCatchRight" }, --@ Clips that end the flight without a landing: feet on a wall, hands on a ledge, or a vault over it
 		CutFade = 0.1,
 	},
 
@@ -86,7 +88,7 @@ return {
 		},
 	},
 
-	Sounds = { --@ Clip -> SoundLibrary paths cued on it: At (seconds, or a list) or Marker as in Visuals; Hold stops the sound with the clip (alone: from the clip's start; with At: restarted each loop); Fade overrides HoldFade for that sound; Number picks that numbered variant; Anchor = "Partner" plays from the scene partner; Hold = "Scene" stops it when the pair scene ends instead; InScene only cues it inside a pair scene
+	Sounds = { --@ Clip -> SoundLibrary paths cued on it: At (seconds, or a list) or Marker as in Visuals; Hold stops the sound with the clip (alone: from the clip's start; with At: restarted each loop); Fade overrides HoldFade for that sound; Number picks that numbered variant; Gain times its volume; Anchor = "Partner" plays from the scene partner; Hold = "Scene" stops it when the pair scene ends instead; InScene only cues it inside a pair scene
 		["M1s_M1 1"] = {
 			{ At = 0.3, Sound = "Mobs.Wolf.Bite", Number = 1 }, --@ Peak (0.15 s in) on the bite's 29/60 contact at the combo's 1.2 speed
 		},
@@ -137,6 +139,31 @@ return {
 
 		UniversalHeavyLand = {
 			{ At = 0, Sound = "Movement.Land.Heavy" }, --@ The clip starts on the touchdown
+		},
+
+		WallRun = { --@ Up a wall: the clothes between the strides. The body landing on it and each foot are `FootstepHandler/Walls`
+			{ At = { 0.24, 0.57 }, Sound = "Movement.ClothSfx", Gain = 0.55 },
+		},
+
+		ClimbPullUp = { --@ Over the top, from a hang or as a vault: the pull, the leg swung over, and standing up out of it
+			{ At = { 0.1, 0.4, 0.72 }, Sound = "Movement.ClothSfx", Gain = 0.85 },
+		},
+
+		ClimbCatch = { --@ A ledge taken out of a fall: the arms jerk straight, then the body comes into the wall
+			{ At = 0.06, Sound = "Movement.ClothSfx", Gain = 0.8 },
+			{ At = 0.24, Sound = "Movement.ThudSfx", Gain = 0.5 },
+		},
+
+		ClimbCatchLeft = { --@ and with one hand torn off it: swung open, back into the wall, and the hand slapped down
+			{ At = { 0.06, 0.3 }, Sound = "Movement.ClothSfx", Gain = 0.9 },
+			{ At = 0.74, Sound = "Movement.ThudSfx", Gain = 0.6 },
+			{ At = 0.92, Sound = "Movement.ClothSfx", Gain = 0.6 },
+		},
+
+		ClimbCatchRight = {
+			{ At = { 0.06, 0.3 }, Sound = "Movement.ClothSfx", Gain = 0.9 },
+			{ At = 0.74, Sound = "Movement.ThudSfx", Gain = 0.6 },
+			{ At = 0.92, Sound = "Movement.ClothSfx", Gain = 0.6 },
 		},
 
 		TackleMiss = {

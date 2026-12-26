@@ -28,19 +28,28 @@ export type Glyph = {
 	Strokes: { Stroke },
 }
 
+export type Picture = {
+	Label: ImageLabel,
+	Sweep: UIGradient,
+	Pixels: number?,
+}
+
 export type Text = {
 	Label: TextLabel,
 	Edge: UIStroke,
+	Mark: number,
 }
 
 export type TextLook = {
 	Weight: Enum.FontWeight,
 	Size: number,
 	Color: Color3,
+	Font: string?,
+	Edge: { Width: number, Opacity: number }?,
 }
 
 export type Config = {
-	Palette: { Bone: Color3, Blood: Color3 },
+	Palette: { Bone: Color3, White: Color3, Blood: Color3 },
 	Font: string,
 	Edge: { Color: Color3, Width: number, Mark: number, Text: number },
 	Hidden: number,

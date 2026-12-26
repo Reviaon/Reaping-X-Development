@@ -10,6 +10,7 @@ type Move = Types.Move
 return function(ClimbHandler)
 	local Settings = ClimbHandler.Settings
 	local UP = Vector3.yAxis
+	local GIVEN = math.sqrt(2 * workspace.Gravity * Settings.Catch.Fallen) --@ Studs/s of the hardest catch there is
 
 	local function onPlane(vector: Vector3, normal: Vector3): Vector3
 		return vector - normal * vector:Dot(normal)
@@ -34,7 +35,7 @@ return function(ClimbHandler)
 	end
 
 	function ClimbHandler:_target(): Node?
-		return (self.Move and self.Move.To) or (self.Flight and self.Flight.Target) or nil
+		return (self.Move and self.Move.To) or (self.Flight and self.Flight.Target) or (self.Run and self.Run.Goal) or nil
 	end
 
 	--@ A ledge with no wall under it, so the legs swing free
@@ -122,6 +123,7 @@ return function(ClimbHandler)
 		self.Move = nil
 		self.Flight = nil
 		self.PullUp = nil
+		self.Run = nil
 		node.Seen = os.clock()
 		self.Came = Vector3.zero
 
@@ -249,6 +251,8 @@ return function(ClimbHandler)
 			return
 		end
 
+		self:_sink(input, deltaTime)
+
 		if self:_rise(input, deltaTime) then return end
 
 		if not self.Move and not self:_stepping() then
@@ -270,7 +274,7 @@ return function(ClimbHandler)
 
 	function ClimbHandler:_give(speed: number)
 		local camera = Jloader.GetHandler("CameraHandler")
-		local share = math.clamp(speed / Settings.Catch.Fall, 0, 1)
+		local share = math.clamp(speed / GIVEN, 0, 1)
 
 		if camera and share > 0.1 then
 			camera:Dip(Settings.Catch.Give * share)

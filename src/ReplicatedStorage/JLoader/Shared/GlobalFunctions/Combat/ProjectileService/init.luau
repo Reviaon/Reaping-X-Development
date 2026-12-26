@@ -3,6 +3,7 @@ local RunService = game:GetService("RunService")
 
 local Border = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Border")
 local Carrier = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Carrier")
+local Lay = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Lay")
 local Glass = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Glass")
 local Kindle = require("@self/Kindle")
 local DebugService = require("../Debug/DebugService")
@@ -89,9 +90,36 @@ function ProjectileService.NewShot(origin: Vector3, direction: Vector3, projecti
 		Look = projectile.look or projectile.thrown or projectile.model,
 		Drag = pick(tier, projectile, "drag", Config.Defaults.Drag),
 		Flammable = projectile.flammable == true,
+		Rebounds = projectile.rebounds == true,
 		Shooter = shooter,
 		FiredAt = workspace:GetServerTimeNow(),
 	}
+end
+
+--@ Which way and how fast a shot that rebounds comes back off the body it struck
+function ProjectileService.Recoil(velocity: Vector3): (Vector3, number)
+	local settings = Config.Rebound.Recoil
+	local back = if velocity.Magnitude > 1e-3 then -velocity.Unit else Vector3.yAxis
+
+	return (back + Vector3.yAxis * settings.Up).Unit, math.clamp(velocity.Magnitude * settings.Share, settings.Least, settings.Most)
+end
+
+--@ That shot from there on: falling, and harmless
+function ProjectileService.Fallen(origin: Vector3, direction: Vector3, speed: number, projectile, tierName: string?)
+	local shot: any = ProjectileService.NewShot(origin, direction, projectile, nil, tierName)
+
+	shot.Speed = speed
+	shot.MaxRange = speed * Config.Rebound.Life
+	shot.Gravity *= Config.Rebound.Heavier
+	shot.Skips = 1
+	shot.Glances = 1
+	shot.Spent = true
+
+	return shot
+end
+
+function ProjectileService.Rests(result: RaycastResult): boolean
+	return result.Normal.Y >= Config.Rebound.Floor
 end
 
 ProjectileService.Kindle = Kindle.Set
@@ -107,14 +135,23 @@ function ProjectileService.Lifetime(shot): number
 end
 
 function ProjectileService.Params(shot, ignore: { Instance }?): RaycastParams
-	local exclude = { visualsFolder() }
+	local exclude: { Instance } = { visualsFolder() }
 
 	if shot.Shooter then
 		table.insert(exclude, shot.Shooter)
 	end
 
-	for _, instance in ignore or {} do
+	for _, instance in (ignore or {}) :: { Instance } do
 		table.insert(exclude, instance)
+	end
+
+	if shot.Spent then
+		local world = workspace:FindFirstChild("World")
+		local bodies = world and world:FindFirstChild(Config.Bodies.Folder)
+
+		if bodies then
+			table.insert(exclude, bodies)
+		end
 	end
 
 	for _, pane in Glass.Parts() do
@@ -138,8 +175,8 @@ end
 
 ProjectileService.Dodging = Ray.Dodging
 
-function ProjectileService.Ray(origin: Vector3, delta: Vector3, params: RaycastParams): RaycastResult?
-	return Ray.Cast(origin, delta, params)
+function ProjectileService.Ray(origin: Vector3, delta: Vector3, params: RaycastParams, radius: number?): RaycastResult?
+	return Ray.Cast(origin, delta, params, radius)
 end
 
 function ProjectileService.Cast(shot, from: number, to: number, params: RaycastParams): (RaycastResult?, number)
@@ -322,6 +359,11 @@ function ProjectileService.Fire(shot, callbacks)
 
 	local function turned(leg, at: number)
 		shot = leg
+
+		if shot.Spent then
+			params = ProjectileService.Params(shot, callbacks.ignore)
+		end
+
 		lifetime = ProjectileService.Lifetime(shot)
 		started += at
 		last = 0
@@ -350,7 +392,13 @@ function ProjectileService.Fire(shot, callbacks)
 			Impact.Strike(look, result, velocity)
 		end
 
-		if part and body then
+		if part and shot.Rebounds then
+			if owner or not ProjectileService.Rests(result) then
+				Pool.GiveBack(pool, part)
+			else
+				Stuck.Stick(pool, part, Lay.Frame(part.Size, Lay.Surface(result, velocity)), result, shot.Id)
+			end
+		elseif part and body then
 			local depth = ProjectileService.DepthOf(shot, result)
 			local strength = if owner then 1 else ProjectileLibrary.Surface(result).Quiver
 			local frame = ProjectileService.Stuck(part, result.Position, velocity, depth)
@@ -419,7 +467,9 @@ function ProjectileService.Fire(shot, callbacks)
 
 			doused()
 
-			if part then
+			if part and shot.Rebounds then
+				Pool.GiveBack(pool, part)
+			elseif part then
 				Sink.Run(pool, part, entry.Position, velocity, params, shot.Id, ProjectileService.Place)
 			end
 

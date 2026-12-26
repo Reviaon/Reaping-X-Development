@@ -1,3 +1,5 @@
+local RunService = game:GetService("RunService")
+
 local Jloader = require("@game/ReplicatedStorage/JLoader")
 
 local Config = require("./Config")
@@ -8,6 +10,11 @@ type Clip = Types.Clip
 
 local Feel = {}
 
+local RUSH = Config.Source .. "Rush"
+
+local rush = 0
+local closing: RBXScriptConnection? = nil
+
 local function load(state: State, clip: Clip, looped: boolean): AnimationTrack
 	local track = state.controller.AnimatorService:GetTrack(state.character, clip.Track)
 	track.Priority = clip.Priority
@@ -16,11 +23,36 @@ local function load(state: State, clip: Clip, looped: boolean): AnimationTrack
 	return track
 end
 
-local function holdFov(fov: number?)
+local function holdFov(key: string, fov: number?)
 	local camera = Jloader.GetHandler("CameraHandler")
 	if not camera or typeof(camera.HoldFov) ~= "function" then return end
 
-	camera:HoldFov(Config.Source, fov)
+	camera:HoldFov(key, fov)
+end
+
+--@ `HoldFov` eases too, but quickly; this is what makes it build and fade with the speed
+local function open(target: number, dt: number)
+	local settings = Config.Rush
+
+	rush += (target - rush) * (1 - math.exp(-(if target > rush then settings.Open else settings.Close) * dt))
+	holdFov(RUSH, if rush > 0.05 then rush else nil)
+end
+
+local function close()
+	if closing then return end
+
+	closing = RunService.RenderStepped:Connect(function(dt: number)
+		open(0, dt)
+
+		if rush > 0.05 then return end
+
+		rush = 0
+
+		if closing then
+			closing:Disconnect()
+			closing = nil
+		end
+	end)
 end
 
 local function dropCamera(drop: number?)
@@ -52,15 +84,24 @@ end
 function Feel.Start(state: State)
 	local windup = load(state, Config.Windup, false)
 
+	if closing then
+		closing:Disconnect()
+		closing = nil
+	end
+
 	state.loop = load(state, loopClip(state), true)
 	state.windup = windup
 
 	windup:Play(Config.Windup.Fade, 1, Config.Windup.Speed)
-	holdFov(Config.Fov)
+	holdFov(Config.Source, Config.Fov)
 	dropCamera(Config.CameraDrop)
 end
 
-function Feel.Step(state: State)
+function Feel.Step(state: State, dt: number)
+	local speeds = Config.Rush.Speed
+
+	open(if state.grade > 0 then Config.Rush.Fov * math.clamp((state.speed - speeds.Min) / (speeds.Max - speeds.Min), 0, 1) else 0, dt)
+
 	local windup = state.windup
 	if not windup then return end
 
@@ -90,7 +131,8 @@ function Feel.Stop(state: State, fade: number)
 		state.loop = nil
 	end
 
-	holdFov(nil)
+	holdFov(Config.Source, nil)
+	close()
 	dropCamera(nil)
 end
 

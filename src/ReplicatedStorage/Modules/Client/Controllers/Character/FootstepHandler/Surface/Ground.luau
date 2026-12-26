@@ -1,6 +1,7 @@
 local Water = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Water")
 
 local Config = require("../Config")
+local Surfaces = require("./Surfaces")
 local Textures = require("./Textures")
 local Types = require("../Types")
 
@@ -54,10 +55,7 @@ function Ground.Height(position: Vector3): number?
 	return if result then result.Position.Y else nil
 end
 
-function Ground.Under(position: Vector3): Types.Ground?
-	local result = probe(position)
-	if not result then return nil end
-
+local function read(result: RaycastResult): Types.Ground
 	local instance = result.Instance
 	local look, paint = colorOf(result)
 	local _, _, depth = Water.At(result.Position, 0)
@@ -70,8 +68,20 @@ function Ground.Under(position: Vector3): Types.Ground?
 		Color = look,
 		Paint = paint,
 		Kind = Config.Materials[result.Material] or Config.Fallback,
+		Surface = Surfaces.Of(instance, result.Material),
 		Wet = depth ~= nil and depth > Config.Wet,
 	}
+end
+
+function Ground.Under(position: Vector3): Types.Ground?
+	local result = probe(position)
+	return if result then read(result) else nil
+end
+
+--@ What a foot meets that way, which may be a wall
+function Ground.Ahead(position: Vector3, way: Vector3): Types.Ground?
+	local result = workspace:Raycast(position, way, params)
+	return if result then read(result) else nil
 end
 
 return Ground

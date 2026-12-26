@@ -1,8 +1,10 @@
 --[[@
 	**FallHandler**: a limp body hitting the ground, on every client
-	- **Seen, not told:** every ragdolled body in `World.Live` is followed here by the rule the server hurts by (`FallLibrary.Follow`), so its thud comes on the frame this client sees it stop, whoever is moving it
-	- **From `FallLibrary.Safe` studs:** a thud, and dust off the floor in the floor's own colour (`Dust`), both by how far it fell. A body that came down in water is `WaterHandler`'s
+	- **Seen, not told:** every ragdolled body in `World.Live` is followed here by the rule the server hurts by (`FallLibrary.Follow`), so it is heard on the frame this client sees it stop, whoever is moving it
+	- **Sounds** like the ground it lands on, as a landing on the feet does (`FootstepHandler/Sounds.Land`), with a short heavy thud and its clothes over that (`Config.Body`). Fallen, thrown by a wolf, tackled or knocked down: any drop from `Light.Speed` on, quieter the lighter, and one hit to a bounce (`Again`)
+	- **From `FallLibrary.Safe` studs** there is dust off the floor too, in the floor's own colour (`Dust`). A body that came down in water is `WaterHandler`'s
 	- **The one who fell** feels it in the camera too, and their body folds up where it lands (`RagdollService.Soak`): their own client is what moves it
+	- **Through the air,** limp or not, the clothes tear at the wind (`Rush`)
 	- **A fall landed on the feet** is `LandComponent`'s
 ]]
 local Players = game:GetService("Players")
@@ -11,9 +13,11 @@ local RunService = game:GetService("RunService")
 local Jloader = require("@game/ReplicatedStorage/JLoader")
 local FallLibrary = require("@game/ReplicatedStorage/Libraries/CharacterLibrary/FallLibrary")
 local Ground = require("./FootstepHandler/Surface/Ground")
+local Sounds = require("./FootstepHandler/Sounds")
 
 local Config = require("@self/Config")
 local Dust = require("@self/Dust")
+local Rush = require("@self/Rush")
 local Types = require("@self/Types")
 
 local FallHandler = Jloader.CreateHandler({ Name = script.Name })
@@ -23,6 +27,13 @@ local started = false
 
 local function by(range: NumberRange, harm: number): number
 	return range.Min + (range.Max - range.Min) * harm
+end
+
+--@ How near a drop is to one that counts as a fall, by the speed it ends at
+local function light(fallen: number): number
+	local range = Config.Light.Speed
+
+	return math.clamp((math.sqrt(2 * workspace.Gravity * fallen) - range.Min) / (range.Max - range.Min), 0, 1)
 end
 
 local function jolt(harm: number)
@@ -39,8 +50,17 @@ local function landed(character: Instance, root: BasePart, fallen: number)
 
 	local harm = FallLibrary.Harm(fallen)
 	local floor = Ground.Under(root.Position)
+	local gain = by(Config.Gain, harm) * by(Config.Light.Gain, light(fallen))
 
-	GlobalFunctions.SoundService:Play(Config.Sound, { Parent = root, Gain = by(Config.Gain, harm) })
+	if floor then
+		Sounds.Land(root, floor, fallen, gain)
+	end
+
+	for _, path in Config.Body do
+		GlobalFunctions.SoundService:TryPlay(path, { Parent = root, Gain = gain })
+	end
+
+	if fallen <= FallLibrary.Safe then return end
 
 	if floor and not floor.Wet then
 		Dust.Burst(floor, harm)
@@ -71,9 +91,15 @@ local function step(delta: number)
 
 		body.Height = height
 
-		local fallen = FallLibrary.Follow(body.Fall, down, height, now)
+		if character:GetAttribute("InPairScene") then
+			body.Fall = FallLibrary.New() --@ Held: whatever moves it is the scene
+			continue
+		end
 
-		if fallen > FallLibrary.Safe then
+		local fallen = FallLibrary.Follow(body.Fall, down, height, now, Config.Light.Speed.Min)
+
+		if fallen > 0 and now >= body.Again then
+			body.Again = now + Config.Again
 			landed(character, root, fallen)
 		end
 	end
@@ -91,7 +117,7 @@ local function track(character: Instance)
 		local root = character:FindFirstChild("HumanoidRootPart")
 
 		if not limp[character] and root and root:IsA("BasePart") then
-			limp[character] = { Root = root, Height = root.Position.Y, Down = 0, Fall = FallLibrary.New() }
+			limp[character] = { Root = root, Height = root.Position.Y, Down = 0, Fall = FallLibrary.New(), Again = 0 }
 		end
 	end
 
@@ -114,7 +140,12 @@ function FallHandler:Load()
 		track(character)
 	end
 
-	RunService.Heartbeat:Connect(step)
+	Players.PlayerRemoving:Connect(Rush.Forget)
+
+	RunService.Heartbeat:Connect(function(delta: number)
+		step(delta)
+		Rush.Step(delta)
+	end)
 end
 
 return FallHandler

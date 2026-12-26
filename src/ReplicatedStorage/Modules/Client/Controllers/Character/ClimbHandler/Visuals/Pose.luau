@@ -85,7 +85,7 @@ return function(ClimbHandler)
 	end
 
 	function ClimbHandler:_stepTorso(pose, dt: number)
-		local flying = self.Active and self.State == "Dyno"
+		local flying = self.Active and (self.State == "Dyno" or self.State == "Run")
 		local slant = 0
 		local move: Types.Move? = self.Move
 
@@ -163,7 +163,7 @@ return function(ClimbHandler)
 
 	--@ The hold a hand goes to now and how much of it is held: the old one until it lifts, none in the air, the new one as it lands
 	function ClimbHandler:_handOn(side: Side): (Node?, number, any)
-		if not self.Active or self.Flight or self.PullUp then return nil, 0, nil end
+		if not self.Active or self.Flight or self.PullUp or self.Run then return nil, 0, nil end
 
 		local step: Types.Step? = self.Step
 
@@ -181,6 +181,7 @@ return function(ClimbHandler)
 			return step.To, 0, step
 		end
 
+		if self.State == "Catch" then return self.Node, self:_gripOf(side), self.Catch end
 		if self.State ~= "Hang" then return nil, 0, nil end
 
 		local on = self.Move and self.Move.Rest or self.Node
@@ -194,6 +195,7 @@ return function(ClimbHandler)
 
 		local torso = self.Root.CFrame * joint.C0 * joint.Transform * joint.C1:Inverse()
 		local bent = false
+		local told = self.Step ~= nil or self.State == "Catch" --@ The clip says how much of a hand is on
 
 		for side: Side, arm: Arm in pose.Arms do
 			local node, want, source = self:_handOn(side)
@@ -202,7 +204,7 @@ return function(ClimbHandler)
 			pose["Source" .. side] = source
 
 			if changed then
-				arm.Taking = if want > arm.Weight + 1e-3 then { From = arm.Weight, Clock = 0 } else nil
+				arm.Taking = if self.State ~= "Catch" and want > arm.Weight + 1e-3 then { From = arm.Weight, Clock = 0 } else nil
 			end
 
 			if arm.Taking then
@@ -214,7 +216,7 @@ return function(ClimbHandler)
 				if share >= 1 then
 					arm.Taking = nil
 				end
-			elseif self.Step and node then
+			elseif told and node then
 				arm.Weight = want
 			else
 				arm.Weight += (want - arm.Weight) * follow(Hands.Rate, dt)

@@ -26,6 +26,8 @@ export type Shot = {
 	Taken: boolean?,
 	Consumed: boolean?,
 	Pinned: boolean?,
+	Rebounds: boolean?,
+	Skips: number?,
 }
 
 export type Config = {

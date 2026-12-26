@@ -6,6 +6,8 @@ local Types = require("../Types")
 
 local LENS = "SwimBoost"
 
+local random = Random.new()
+
 return function(SwimHandler)
 	local fades: { [Sound]: Tween } = {}
 
@@ -211,7 +213,7 @@ return function(SwimHandler)
 				child.Enabled = false
 				table.insert(emitters, child)
 			elseif child:IsA("Sound") then
-				table.insert(sounds, { Sound = child, Volume = child.Volume })
+				table.insert(sounds, { Sound = child, Volume = child.Volume, Speed = child.PlaybackSpeed })
 				child.Volume = 0
 			end
 		end
@@ -246,6 +248,7 @@ return function(SwimHandler)
 		for _, entry in worn.Sounds do
 			if on then
 				if not entry.Sound.IsPlaying then
+					entry.Sound.PlaybackSpeed = entry.Speed * random:NextNumber(settings.EffectPitch.Min, settings.EffectPitch.Max)
 					entry.Sound:Play()
 				end
 

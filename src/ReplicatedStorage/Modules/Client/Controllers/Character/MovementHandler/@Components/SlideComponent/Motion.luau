@@ -46,7 +46,10 @@ function Motion.Params(character: Model): RaycastParams
 end
 
 function Motion.Probe(state: State): RaycastResult?
-	return workspace:Raycast(state.root.Position, Vector3.new(0, -Config.ProbeDepth, 0), state.params)
+	local settings = Config.Downhill
+	local depth = math.max(Config.ProbeDepth, settings.Rest + settings.Reach * math.min(state.speed / settings.Speed, 1))
+
+	return workspace:Raycast(state.root.Position, Vector3.new(0, -depth, 0), state.params)
 end
 
 function Motion.Flat(vector: Vector3): Vector3
@@ -91,23 +94,55 @@ local function wall(state: State, dt: number): boolean
 	return false
 end
 
+--@ How far down the way it goes the floor falls for each stud along; negative is uphill
+local function gradeOf(state: State, normal: Vector3): number
+	return flat(normal):Dot(state.direction) / math.max(normal.Y, 0.1)
+end
+
+--@ Moving this fast the floor drops away quicker than the body does, so it is given the slope's own way down
+local function settle(state: State, hit: RaycastResult)
+	local root = state.root
+	if state.grade <= 0 or hit.Distance <= Config.Downhill.Rest then return end
+
+	local velocity = root.AssemblyLinearVelocity
+	local down = -state.speed * gradeOf(state, hit.Normal)
+
+	if velocity.Y > down then
+		root.AssemblyLinearVelocity = Vector3.new(velocity.X, down, velocity.Z)
+	end
+end
+
+function Motion.Begin(state: State)
+	local hit = Motion.Probe(state)
+	state.grade = if hit then gradeOf(state, hit.Normal) else 0
+end
+
 function Motion.Step(state: State, dt: number, hit: RaycastResult): Reason?
 	if hit.Material == Enum.Material.Water then return "Water" end
 
+	local settings = Config.Downhill
 	local normal = hit.Normal
-	local slope = flat(normal)
-	local pull = workspace.Gravity * Config.GravityScale * slope:Dot(state.direction)
-	local friction = Config.Friction * frictionOf(hit) * normal.Y
+
+	state.grade += (gradeOf(state, normal) - state.grade) * (1 - math.exp(-settings.Smooth * dt))
+
+	local grade = state.grade
+	local downhill = grade >= settings.Grade
+	local share = math.clamp((grade - settings.Grade) / (settings.Full - settings.Grade), 0, 1)
+	local along = grade / math.sqrt(1 + grade * grade)
+	local pull = workspace.Gravity * Config.GravityScale * along * normal.Y
+	local friction = Config.Friction * frictionOf(hit) * normal.Y * (1 + (settings.Friction - 1) * share)
 
 	steer(state, dt)
+	settle(state, hit)
 
-	state.speed = math.clamp(state.speed + (pull - friction) * dt, 0, Config.MaxSpeed)
+	state.speed = math.clamp(state.speed + (pull - friction) * dt, 0, settings.MaxSpeed)
+	state.spent = math.max(state.spent + (if downhill then -settings.Recover * dt else dt), 0)
 
 	if wall(state, dt) then return "Wall" end
 
 	local elapsed = os.clock() - state.began
 
-	if elapsed >= Config.MaxTime then return "Time" end
+	if state.spent >= Config.MaxTime then return "Time" end
 	if elapsed >= Config.MinTime and state.speed < Config.EndSpeed then return "Speed" end
 
 	return nil

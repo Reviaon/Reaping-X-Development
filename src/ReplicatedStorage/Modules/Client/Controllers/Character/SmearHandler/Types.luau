@@ -8,6 +8,8 @@ export type Move = {
 	Under: { string }?,
 }
 
+export type Group = { On: boolean, Clips: { [string]: Move } }
+
 export type Swing = {
 	From: number,
 	Peak: number,
@@ -152,7 +154,7 @@ export type Config = {
 
 	Color: { Material: Enum.Material, Attribute: string },
 
-	Moves: { [string]: Move },
+	Moves: { [string]: Group },
 }
 
 return {}

@@ -2,6 +2,7 @@
 	**Glance**: a shot turned aside by something hard, instead of sticking in it
 	- **`Off`** bounces it off the retrieval carrier's hull (`GlobalFunctions.World.Carrier`), however it struck
 	- **`Skips`** says whether it met the world flat enough to skip along it: under the struck surface's own `Skip` angle (`ProjectileLibrary/Surfaces`), still fast, and not too often. **`Skip`** gives the shot it becomes: slower, and falling harder now it no longer flies straight
+	- **Rebounds:** a shot whose settings say so (`Config.Rebound`) skips off everything until it is slow enough to lie on level ground
 	- **The same everywhere:** the stray is seeded from where the first shot was loosed, so the server and every client work out the same bounce with nothing sent
 ]]
 local ProjectileLibrary = require("@game/ReplicatedStorage/Libraries/ProjectileLibrary")
@@ -59,7 +60,16 @@ function Glance.Spent(shot): boolean
 	return (shot.Glances or 0) >= Config.Glance.Most
 end
 
+local function rebounds(shot, result: RaycastResult, velocity: Vector3): boolean
+	local settings = Config.Rebound
+	if (shot.Skips or 0) >= settings.Most or Bodies.Owner(result.Instance) then return false end
+
+	return result.Normal.Y < settings.Floor or -velocity:Dot(result.Normal) > settings.Rest
+end
+
 function Glance.Skips(shot, result: RaycastResult, velocity: Vector3): boolean
+	if shot.Rebounds then return rebounds(shot, result, velocity) end
+
 	local settings = Config.Skip
 	local speed = velocity.Magnitude
 	if speed < settings.Speed or (shot.Skips or 0) >= settings.Most then return false end
@@ -75,10 +85,12 @@ end
 
 function Glance.Skip(shot, result: RaycastResult, at: number, velocity: Vector3)
 	local strike = { Id = 0, Share = 1, Position = result.Position, Normal = result.Normal, Velocity = Vector3.zero }
-	local leg = turned(shot, strike, at, velocity, Config.Skip)
+	local settings: any = if shot.Rebounds then Config.Rebound else Config.Skip
+	local leg = turned(shot, strike, at, velocity, settings)
 
 	leg.Skips = (shot.Skips or 0) + 1
-	leg.Gravity = if shot.Skips then shot.Gravity else shot.Gravity * Config.Skip.Heavier
+	leg.Gravity = if shot.Skips then shot.Gravity else shot.Gravity * settings.Heavier
+	leg.Spent = shot.Rebounds
 
 	return leg
 end

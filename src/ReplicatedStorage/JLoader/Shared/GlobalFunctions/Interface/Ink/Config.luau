@@ -1,8 +1,9 @@
 local Types = require("./Types")
 
 local Config: Types.Config = {
-	Palette = { --@ The only two colours the drawn interface uses
+	Palette = { --@ The only colours the drawn interface uses
 		Bone = Color3.fromRGB(244, 242, 238),
+		White = Color3.new(1, 1, 1), --@ For a picture that already has its own bone tone
 		Blood = Color3.fromRGB(232, 48, 44), --@ Only where it means something: a head shot, a kill, nothing left to shoot
 	},
 	Font = "rbxasset://fonts/families/Montserrat.json",

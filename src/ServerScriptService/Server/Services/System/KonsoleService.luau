@@ -15,6 +15,7 @@ local WeaponTiers = require(Libraries:WaitForChild("TierLibrary"):WaitForChild("
 local CombatConfig = require("@game/ReplicatedStorage/Modules/Client/Controllers/Character/CombatHandler/Config")
 local EnvironmentLibrary = require("@game/ReplicatedStorage/Libraries/EnvironmentLibrary")
 local FallLibrary = require("@game/ReplicatedStorage/Libraries/CharacterLibrary/FallLibrary")
+local SupplyRules = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/SupplyRules")
 local Glass = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Glass")
 
 local ServerStorage = game:GetService("ServerStorage")
@@ -82,6 +83,8 @@ KonsoleService.Settings = {
 	},
 
 	FallTest = { Studs = 30, Most = 200, Head = 3 }, --@ `fall`: studs the caller is dropped when none are given, the most, and the open air wanted over their head
+
+	CourseTest = { Folder = "Courses", First = "Parkour", At = Vector3.new(0, 1500, 0), Stand = 4 }, --@ `course`: the ServerStorage folder of courses, the one given when none is named, where it is put, clear over any arena, and studs over its `PrimaryPart` you are put
 
 	NoiseTest = { Kind = "Voice", Loudness = 60, Seconds = 3, Every = 0.3 }, --@ `noise`: the kind, percent of full loudness and seconds it lasts when none are given, and seconds between renewals
 
@@ -310,6 +313,14 @@ local function riggedWeaponNames()
 end
 
 local function giveTool(target, backpack, weapon, tier)
+	if SupplyRules.Entry(weapon) then
+		if not Jloader.GetService("SupplyService"):Give(target, weapon) then
+			return nil, `{target.Name} can't carry another {weapon}`
+		end
+
+		return SupplyRules.Tool(target, weapon)
+	end
+
 	if KonsoleService.Settings.ReplaceExisting then
 		for _, place in { backpack, target.Character } do
 			local existing = place and place:FindFirstChild(weapon)
@@ -1207,6 +1218,72 @@ function Implementations.fallServer(context)
 	if studs >= FallLibrary.Limp then return context.reply(("dropping you %d studs: too far to land, so you go limp and it %s"):format(studs, fallWorth(studs, false))) end
 
 	return context.reply(("dropping you %d studs: that %s, or %s if you land running and roll"):format(studs, fallWorth(studs, false), fallWorth(studs, true)))
+end
+
+local cameFrom: { [Player]: CFrame } = setmetatable({}, { __mode = "k" }) :: any
+
+local function courseNames(): { string }
+	local folder = ServerStorage:FindFirstChild(KonsoleService.Settings.CourseTest.Folder)
+	local names = {}
+
+	for _, course in if folder then folder:GetChildren() else {} do
+		if course:IsA("Model") and course.PrimaryPart then
+			table.insert(names, course.Name)
+		end
+	end
+
+	table.sort(names)
+	table.insert(names, "off")
+
+	return names
+end
+
+function Implementations.courseServer(context)
+	local settings = KonsoleService.Settings.CourseTest
+	local player = context.entity
+	local character = player and player.Character
+	if not character or not character:FindFirstChild("HumanoidRootPart") then return context.err("no-character", "you need a character") end
+
+	local name, why = resolve(argumentsOf(context)[1] or settings.First, courseNames())
+	if not name then return context.err("unknown-course", why) end
+
+	local map = workspace.World.Map
+	local up = map:FindFirstChild(settings.Folder)
+
+	if name == "off" then
+		for visitor, back in cameFrom do
+			if visitor.Character then
+				visitor.Character:PivotTo(back)
+			end
+		end
+
+		table.clear(cameFrom)
+
+		if up then
+			up:Destroy()
+		end
+
+		return context.reply("the course is gone, and everyone on it is back where they were")
+	end
+
+	if not up then
+		up = Instance.new("Folder")
+		up.Name = settings.Folder
+		up.Parent = map
+	end
+
+	local course = up:FindFirstChild(name)
+
+	if not course then
+		course = ServerStorage[settings.Folder][name]:Clone()
+		course:PivotTo(CFrame.new(settings.At))
+		course.Parent = up
+	end
+
+	cameFrom[player] = cameFrom[player] or character:GetPivot()
+	character:PivotTo(course:GetPivot() + Vector3.yAxis * settings.Stand)
+
+	return context.reply(("you are on %s. 'course off' takes it away and puts you back"):format(name))
 end
 
 function Implementations.noiseServer(context)
@@ -2335,6 +2412,22 @@ function KonsoleService:Init()
 				type = "string",
 				required = false,
 				suggestions = { "15", "20", "30", "45", "60", "75" },
+			},
+		},
+	})
+
+	Konsole.define({
+		name = "course",
+		rank = settings.CommandRank,
+		aliases = { "parkour", "climbtest" },
+		description = "Puts up a test course over the map and takes you to it: walls to run up, ledges and gaps to catch. 'off' takes it away and puts you back.",
+		server = "courseServer",
+		args = {
+			{
+				name = "course",
+				type = "string",
+				required = false,
+				suggestions = courseNames(),
 			},
 		},
 	})

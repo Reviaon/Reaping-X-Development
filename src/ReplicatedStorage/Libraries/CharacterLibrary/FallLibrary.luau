@@ -46,9 +46,9 @@ function FallLibrary.New(): Fall
 	return { Speed = 0, Top = -math.huge, At = 0 }
 end
 
---@ Studs the fall was worth on the frame it ends, else 0.
-function FallLibrary.Follow(fall: Fall, down: number, height: number, now: number): number
-	if down >= FallLibrary.Falling then
+--@ Studs the fall was worth on the frame it ends, else 0. `falling` is the speed it counts from, where less than a real fall matters
+function FallLibrary.Follow(fall: Fall, down: number, height: number, now: number, falling: number?): number
+	if down >= (falling or FallLibrary.Falling) then
 		fall.Speed = math.max(fall.Speed, down)
 		fall.Top = math.max(fall.Top, height + FallLibrary.Of(down))
 		fall.At = now

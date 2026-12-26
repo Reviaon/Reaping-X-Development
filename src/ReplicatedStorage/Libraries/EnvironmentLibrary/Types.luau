@@ -240,6 +240,13 @@ export type Population = {
 	Cover: Cover?,
 }
 
+export type Scattered = {
+	Each: NumberRange,
+	Near: { string },
+	Reach: NumberRange,
+	Loose: number,
+}
+
 export type Shelter = {
 	Path: { string },
 	Share: number,
@@ -280,6 +287,7 @@ export type Arena = Layer & {
 	Habitat: Habitat?,
 	Mobs: Timed<{ [string]: Population }>?,
 	Border: Border?,
+	Supplies: { [string]: Scattered }?,
 	Features: { [string]: Feature }?,
 	Disasters: Disasters?,
 	Adrift: { string }?,

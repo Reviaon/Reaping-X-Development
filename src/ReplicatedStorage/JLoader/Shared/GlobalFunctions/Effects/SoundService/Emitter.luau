@@ -9,7 +9,7 @@ local SoundTypes = require("../SoundTypes")
 local Emitter = {}
 
 local function speed(Entry: SoundTypes.Entry, Options: SoundTypes.PlayOptions, Authored: number?): number
-	local Base = Options.PlaybackSpeed or Authored or Entry.PlaybackSpeed or Config.Defaults.PlaybackSpeed
+	local Base = (Options.PlaybackSpeed or Authored or Entry.PlaybackSpeed or Config.Defaults.PlaybackSpeed) * (Options.Rate or 1)
 	local Pitch = Entry.Pitch
 	if not Pitch or Pitch <= 0 then
 		return Base

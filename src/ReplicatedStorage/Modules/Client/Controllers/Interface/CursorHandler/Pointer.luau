@@ -7,10 +7,21 @@ local Config = require("./Config")
 local Pointer = {}
 
 local hovering = false
+local locked = false
 local lookedAt = 0
 
 function Pointer.Pressed(): boolean
 	return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) or UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+end
+
+function Pointer.Locked(): boolean
+	local mode = UserInputService.MouseBehavior
+
+	if mode ~= Enum.MouseBehavior.LockCurrentPosition then --@ Roblox's camera while right click is held, whichever way it was before
+		locked = mode == Enum.MouseBehavior.LockCenter
+	end
+
+	return locked
 end
 
 function Pointer.Touch(): boolean

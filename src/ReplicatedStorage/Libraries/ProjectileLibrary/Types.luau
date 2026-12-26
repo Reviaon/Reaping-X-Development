@@ -36,6 +36,8 @@ export type ImpactLook = {
 	Sound: string,
 	Pitch: NumberRange,
 	Gain: number,
+	Quiet: number,
+	Full: number,
 	Scale: number,
 }
 

@@ -4,6 +4,7 @@
 	- **The border** (`Launch`) turns back thrown weapons only, once each: a new leg starts just inside the shell, at the same speed, aimed (leading and arcing) at the living character inside the shell nearest the thrower within `Range`; with nobody, it glances off the shell like a mirror. The leg is sent to every client as a shot with no shooter
 	- **The carrier** (`Glance`) bounces any shot off its hull and is told who shot it. Every client bounces its own copy the same way (`ProjectileService.Glance`), so nothing is sent
 	- **Hard ground** (`Skip`): one that grazes stone or metal skips along it (`ProjectileService.Skips`), again the same on every client
+	- **A rock** (`rebounds`) bounces off everything the same way until it lies on level ground, and hurts nobody after its first bounce. Off a body it struck, `Rebound` sends it back for every client to show
 	- **`Fly`** steps a shot the server owns against bodies and lands what it hits
 	- **`Cancel`** calls off the legs of a shot that turns out to have hit someone before it turned
 	- **Every leg is the server's:** the server steps it against bodies itself and lands hits through `RangedService:Strike`, credited to the thrower, who can't be hit by their own shot; the drop goes with the leg. A shot that already hit someone is left alone
@@ -191,11 +192,18 @@ local function pass(service, shot, leg, drop, thrower: Model?, settings: Setting
 
 	Jloader.GetService("GlassService"):Shot(leg)
 	Ricochet.Follow(service, leg, drop, thrower, settings)
-	fly(service, leg, thrower, settings)
+
+	if not leg.Spent then
+		fly(service, leg, thrower, settings)
+	end
 end
 
 local function skip(service, shot, drop, thrower: Model?, result, at: number, settings: Settings)
 	if shot.Consumed or shot.Lodged then return end
+
+	if shot.Rebounds and not shot.Skips then
+		Jloader.GetService("LandingService").Struck:Fire(result.Position, false)
+	end
 
 	pass(service, shot, ProjectileService.Skip(shot, result, at), drop, thrower, settings)
 end
@@ -213,6 +221,22 @@ end
 Ricochet.Fly = fly
 
 local MEET = { Border = launch, Hull = glance, Skip = skip }
+
+function Ricochet.Rebound(service, shot, thrower: Model?, position: Vector3, velocity: Vector3, settings: Settings)
+	local projectile = CombatConfig:ResolveRanged(shot.Weapon)
+	if not projectile then return end
+
+	local direction, speed = ProjectileService.Recoil(velocity)
+	local leg = ProjectileService.Fallen(position, direction, speed, projectile, shot.Tier)
+
+	leg.Weapon = shot.Weapon
+	leg.Id = shot.Id
+	leg.Ricochet = true
+
+	Jloader.GetService("LandingService"):Forget(shot)
+	service.Shot:FireAll(nil, shot.Weapon, position, direction, leg.FiredAt, leg.Id, leg.Tier, nil, speed)
+	Ricochet.Follow(service, leg, shot.Drop, thrower, settings)
+end
 
 function Ricochet.Cancel(shot)
 	local leg = shot.Leg

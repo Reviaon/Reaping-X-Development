@@ -396,6 +396,12 @@ Pressing C while sprinting at speed slides instead of crouching (`@Components/Sl
   - A full draw takes 1.5 s and the slide about 2 s, so a draw started early fires mid-slide.
 - **Jump:** Space mid-slide or just after it settles back to sprint before the humanoid leaves the ground, so it's the plain sprint jump (`RunJumpComponent`, `sprintjump`), C held or not. Nothing extra is added.
 - **Length:** the drop adds `EntryBoost` 16 to the run (cap 60) and `Friction` is 17, so a 35 studs/s sprint on flat grass drops in at 50 and slides 2.35 s and 73 studs (Jae, 2026-12-20: slightly faster; 12 gave 57 studs). Slopes pull at 0.4 of gravity. A slide can't start again for `Cooldown` 2.5 s; C in that window just crouches.
+- **Downhill** (`Config.Downhill`): a slope of 4° or more keeps the slide going for as long as it lasts, and speeds it up.
+  - **Friction falls away** with the slope, down to 0.3 of itself by 14°. The most it reaches is 88 studs/s.
+  - **Time stands still:** the slide's length isn't spent going downhill, and what was spent comes back. On the flat again it runs out as any slide does.
+  - **It stays on the ground:** the slope's own downward speed is given to the body, so it doesn't skip off the hill.
+  - **The view opens** (`Config.Rush`): up to 30° wider between 48 and 88 studs/s. It closes again slowly after.
+  - **Measured** on a 20° hill 260 studs long: 49 to 88 studs/s in 2 s, the view from 55° to 92°, then 2.5 s of run-out on the flat.
 - **Steering:** the movement keys bend the slide at `TurnRate` 150° a second, losing `TurnCost` 0.2 of the speed per 180° turned; a key held against the slide brakes instead. Under a turning camera a held key steers too, since it's camera-relative. At 60° a second it read as locked to one direction.
   - Measured with D held from a 45 studs/s drop (before the boost went to 16): a 90° turn in about 0.6 s.
 - **Dust** (`Effects/Movement/SlideDust`, `Config.Dust`): the slide sends `{ Character, On }` through `AttackService:BroadcastVisual` as it starts and ends, so every client lays the dust under that body.
@@ -403,7 +409,7 @@ Pressing C while sprinting at speed slides instead of crouching (`@Components/Sl
   - **Placed every frame:** the copy is anchored, hidden and non-colliding. The part sits under the root and the `start` attachment lands on the floor ahead, facing the way the body travels (below `Turn` 1 studs/s it keeps the last facing) and tilted to the slope. Over a ledge its emitters and beams pause.
   - **Recolour:** every `Recolor` emitter takes the floor's colour from `FootstepHandler/Surface/Ground` (the same look the footprints use), checked every `Repaint` 0.1 s.
   - **Not off a wet floor:** the dust pauses while the floor under it is under water.
-  - **Ending:** the emitters stop with the slide and the copy goes after `Linger` 1.6 s, so its last particles play out. `Timeout` 6 s clears one whose stop never arrives.
+  - **Ending:** the emitters stop with the slide and the copy goes after `Linger` 1.6 s, so its last particles play out. `Timeout` 30 s clears one whose stop never arrives.
   - Measured: the dust stayed under the body with its floor face at the floor, turned with the slide through the carve, took the grass colour, and was gone 1.6 s after the slide ended.
 - **Tuning:** every number is in `SlideComponent/Config` and `SlideDust/Config`.
 
@@ -413,10 +419,13 @@ Pressing C while sprinting at speed slides instead of crouching (`@Components/Sl
 
 - **Controls:**
   - **Grab:** hold a key toward a ledge while in the air. Stepping off an edge while crouched catches that edge.
+  - **Run up a wall:** Space into a tall wall, from a run, a walk or a standstill. A jump that meets one runs up it by itself.
   - **Climb:** the movement keys. Along a ledge is a shimmy, corners included; any other way is a hand to the hold there.
   - **Over the top:** up held for 0.3 s with nothing higher to reach for, or Space.
   - **Space** with a way held leaps there, and does nothing if there is no hold there.
-  - **C** lets go, which is also the way off a ledge with nowhere to go. Holding down with the ground near steps off.
+  - **Let go** (Jae): C at once, or S pressed and held 0.15 s (`Sink`) on a hold with none below it.
+    - S still held from climbing down doesn't count; press it again.
+    - A ledge let go of isn't caught again without a key toward it, until the feet touch ground (`Released`).
 - **Answering the keys:**
   - **Early Space is remembered** for 0.4 s (`Buffer`), with the way held then. It goes off the moment the hands are free.
   - **No dead wind-up:** a leap's clip is joined 0.07 s before the body sets off (`WindUp`). The rest was crouch, felt as a late key.
@@ -429,11 +438,38 @@ Pressing C while sprinting at speed slides instead of crouching (`@Components/Sl
     - **In the air:** a ledge no higher than the chest, unless falling faster than 20 studs/s. Then the hands take the weight first.
   - **Never by itself** up stairs, while backing, sidling or crouched, or where the drop behind is past 16 studs (`FallLibrary.Safe`). Space still does those.
   - **With Space:** a low wall at once, or a taller ledge with no hang if it is still held as the hands reach it. A tap hangs instead.
+  - **Heard** (Jae): cloth foley as the hands take the weight and again as the body comes over (`AnimationVisualsHandler/Config.Sounds.ClimbPullUp`). A clip joined part-way plays only the last cue it skipped.
   - **It needn't cover every wall** (Jae, 2026-12-24). Measured in the Forest: 127 of 160 low walls went over by themselves.
   - The clip is joined at the height the body is already at, and a key held past 0.7 s of it walks straight on.
   - **On the real edge:** the clip is pinned to the ledge, not to where the body stood, so the hand is always on the stone.
   - **One press, one move:** Space still held at the top does not jump. `JumpSpent` lasts until the key is let go, and `JumpComponent` keeps no press made under it.
   - A wall too thin to stand on is gone over, landing on the far side. There must be room to stand up either way.
+- **The wall run** (`Motion/WallRun`, clip `WallRun`): straight up a wall too tall to vault, into whatever its top calls for.
+  - **One height, however it is met** (Jae): 13 studs over the ground (`Rise.Most`), walked up to, sprinted at or jumped at.
+    - What a jump had already risen counts toward it. A run always adds at least 3 (`Rise.Least`).
+    - **Measured** (blank wall): 13.0 from a walk, a sprint, a walking jump, and sprint jumps from 8 and 11 studs out. 13.5 from 14 out.
+  - **What comes next** is chosen on the way up:
+    - A top within reach goes straight into the vault's clip.
+    - A ledge further up, or to a side with that key held, is a leap off the foot that is on the wall.
+    - Key still held at the ledge: over the top in one go. Let go: a hang.
+    - Nothing to hold: the body drops off.
+  - **One run for each time off the ground.** With the leap to the top it goes over a 26-stud wall.
+  - **Sounds** (`FootstepHandler/Walls`), for every player, told by the clip: the first foot is a whole landing (`Lands`), each later one a step, with clothes between them.
+- **Catching yourself** (`Grab._watch`): a jump that comes up short takes the edge and hangs from it.
+  - **How far down:** up to 25 studs fallen (`Catch.Fallen`). A sprint jump reaches a ledge level with its take-off 10 down, and one 10 lower about 23 down.
+  - **With no key held** the hands still go out once the body falls at 55 studs/s (`Bare`): the way it drifts, else the way it faces. A key held away means no.
+  - **The weight comes first:** at that speed it is always a hang, never straight over.
+  - **Every frame counts:** hands are level with a ledge for two or three frames, so falling fast it is read every frame, and a lip passed within one still counts.
+  - **A due landing roll doesn't refuse it.** `IsLandRolling` is held while still in the air, so the climb asks `RollHandler:IsRolling()` instead.
+- **The weight of a catch** (`Motion/Catch`, numbers in `Catch.Weight`), from 35 studs/s down:
+  - **Reach:** the hands go out for the ledge up to 0.25 s before they are level with it (`ClimbReach`), so a flail turns into a grab.
+  - **Stop:** the arms brake the body over about 0.1 s. It sinks past its hang, then is drawn back up under the hands.
+  - **Under 9 studs fallen** both hands hold (`ClimbCatch`, 0.9 s): arms jerk straight, feet slam the wall, one slips and is put back.
+  - **From 9 studs** one hand is torn off (`ClimbCatchLeft` / `Right`, 1.45 s): the body swings open on one arm, comes back and grips again.
+  - **Keys wait** 0.5 s with both hands on, 1 s with one. Then any key cuts the rest short. A Space pressed too early goes off at that moment.
+  - **Bumped first:** a body the wall stops up to 0.1 s before the hands have it still counts as falling (`Bump`).
+  - **Sounds** are cued by the clip, so every player hears them: cloth on the jerk, thud and feet on the wall.
+  - **The clips are made** by `tools/climb-catch.luau`. Its times and `Weight.Clips` must agree.
 - **Room for the body** (`Graph/Room`): a hold, a way or a stand is offered only if the torso and head fit all along it. Rough rock used to snag or throw a climber.
   - **Rock doesn't push a climber.** On a ledge or in a move the body passes the rock, and these checks keep it out instead. Letting go in a tight spot puts it clear first (`Room.Free`).
   - **How it hangs:** 0.5, 0.85 or 1.2 studs off the face, the nearest that fits. A move swings out 0, 0.6 or 1.2 studs round what is between its holds.
@@ -447,13 +483,14 @@ Pressing C while sprinting at speed slides instead of crouching (`@Components/Sl
 - **The motion** (`Motion`): the body follows the path each clip was animated on (`Paths`, through `GlobalFunctions.RootMotion`), drawn in or out to land on the hold. Every clip plays at the pace it was animated to, never faster.
 - **The look** (`Visuals`): the shoulders turn until each hand is on the hold, and the torso tips into a leap. That fine placement is the climber's own; other players see the clips.
 - **Survival limits:**
-  - A fall past 46 studs a second is too fast to catch.
+  - A fall past 25 studs is too fast to catch.
   - Any damage, stun or ragdoll tears the climber off.
   - A hold that moves or breaks drops them, and the faces around it are read again.
   - `IsClimbing` is in `StatusLibrary.CombatLock`, so nobody fights from a wall.
 - **Changed from the original:** the super dyno, carried speed, blind leaps and leaps over 9.5 studs are out.
 - **Roblox's own ladder climb** takes any stack of thin ledges for a ladder. It is now on only in front of a `TrussPart` (`Config.Ladder`).
-- **Clips:** `Storage.Animations.Player.Movement.Climbing` (place only), 21 of them, found by name.
+- **Clips:** `Storage.Animations.Player.Movement.Climbing` (place only), 26 of them, found by name.
+- **Trying it:** `parkour` in the console puts up a course with a sign on each wall and gap, and takes you there. `course off` takes it away and puts you back.
 - **A new leap** is one `Launches` entry in `Config.Dyno` with its angle, clip and `Paths` module.
 
 ### Falling
@@ -472,6 +509,7 @@ One rule says what a fall does to a body: `Libraries/CharacterLibrary/FallLibrar
   - **How far:** in a free fall, height plus `v² / 2g` stays the same all the way down. So any one frame gives the start of the fall, and a late or skipped frame loses none of it.
   - **Landed** (`FallLibrary.Follow`): down to a quarter of its fastest speed within 0.6 s, with something solid within 5 studs under it.
   - **That floor is looked for** for 0.5 s after the stop (`Config.Look`), since a body can glance off an edge and come to rest beside it.
+  - **Bumped, not landed:** a floor nearer than 1.8 studs under the root (`Config.Stood`) is an edge the chest is against, unless the body is limp.
   - **Moved, not fallen:** a teleport, or a body held in the air, costs nothing.
 - **Never hurt by a fall:** mobs, morphs, anyone a scene is moving (`Config.Held`), and anyone who comes down in water 4.4 studs deep or more.
 - **Going limp** (`FallService/Limp`): the body is let go just before the ground, so it never stands the landing first.
@@ -480,8 +518,20 @@ One rule says what a fall does to a body: `Libraries/CharacterLibrary/FallLibrar
   - **It folds up where it lands** (`RagdollService.Soak`): for 0.4 s no limb may rise faster than 2 studs/s. Without that, its stiff legs sprang the body back up.
 - **What each client adds:**
   - **On the feet:** `LandComponent` plays the heavy landing for any fall that hurts. It used to go by time in the air.
-  - **Limp:** `FallHandler` follows every ragdolled body. On the frame it stops there is a thud, dust pushed out round it, and a shake and dip for the one who fell.
-- **Sounds:** `Movement.Land.Heavy` and `Movement.Land.Limp`. All five files are stand-ins from Roblox's own library until the game has its own.
+  - **Limp:** `FallHandler` follows every ragdolled body. On the frame it stops it sounds, pushes dust out round it, and shakes and dips the view of the one who fell.
+- **A limp body lands in three layers** (Jae), all on the same frame:
+  - **The ground:** the floor's own landing sound, as for a landing on the feet (`FootstepHandler/Sounds.Land`).
+  - **The weight:** a short, heavy thud (`Movement.ThudSfx`).
+  - **The clothes:** cloth foley (`Movement.ClothSfx`).
+  - **Louder the further it fell,** up to 1.8 times. Dust and shake still need 16 studs.
+  - **However it went limp:** thrown by a wolf, tackled, knocked down or fallen. It sounds from 10 studs/s down, at 0.4 of the volume, and in full from 40 (`Light`).
+  - **One landing to a bounce:** the same body isn't heard again for 0.35 s (`Again`). A pair scene moving it is never a landing.
+  - The last two are folders of Sound instances (place only), so takes and volumes are tuned in Studio. The files are from Pro Sound Effects.
+- **On the way down** (`FallHandler/Rush`): clothes tearing in the wind, on every player's body.
+  - **By speed:** from 58 studs/s down, about 8 studs of falling, and full at 130. An ordinary jump stays silent.
+  - **It stops** on the frame the fall does. Swimming, climbing and scenes have none.
+  - **The file** is `Storage.Sounds.Movement.ClothFreefall` (place only). It belongs to another group, so this game needs its owner's permission to play it live.
+- **On the feet,** a fall that hurts also plays `Movement.Land.Heavy`, a stand-in.
 - **For other systems:** `FallService.Landed(character, fallen, harm)` fires for every fall past `Safe`.
 - **Trying it:** `fall 30`, `fall 45` or `fall 75` in the console.
 
@@ -746,7 +796,7 @@ Notes that are not obvious:
 
 ### Throwing weapons
 
-The Spear, Trident and Dagger can be thrown. A thrown weapon leaves its owner's inventory, flies as itself, and becomes a pickup where it lands.
+The Spear, Trident, Dagger and Rock can be thrown. A thrown weapon leaves its owner's inventory, flies as itself, and becomes a pickup where it lands.
 
 - **Controls** (`ProjectileAttackComponent/Styles/Throw`):
   - **Hold right click** to wind up, then hold the aim. Let go to cancel, and the weapon swings as usual. Pressed mid-swing or while stunned, it winds up once that's over, if it's still held.
@@ -793,6 +843,15 @@ The Spear, Trident and Dagger can be thrown. A thrown weapon leaves its owner's 
 | Spear | 18 / 27 / 36 | 140 | 0.4 | 114009802519215 | 98851504451653 | 121468657061103 |
 | Trident | 22 / 33 / 44 | 120 | 0.5 | 122708308535262 | 84783072024983 | 95378681822892 |
 | Dagger | 14 / 21 / 28 | 150 | 0.35 | 93272436037835 | 85821064795789 | 90822037943106 |
+| Rock | 9 (no tiers) | 115 | 0.55 | the Dagger's | the Dagger's | the Dagger's |
+
+- **A throw that bounces** (`throw.rebounds`, `ProjectileService/Config.Rebound`): the Rock sticks in nothing.
+  - **Off the world:** up to 6 bounces, each keeping 0.3 of its speed into the surface and 0.6 along it. It then lies where it stops.
+  - **Off a body:** it hurts once, falls back off them, and can't hurt anyone after that.
+  - **Into water:** it sinks and lies on the bed.
+  - **Heard** (Jae: nothing that rings like metal): a dull thud on a body (`Weapons.Rock.Hit`), and a dry knock on stone, dirt or wood (`Weapons.Rock.Impact`).
+    - Each bounce is quieter: a look's `Impact.Quiet` and `Full` say how much of the loudness comes from the speed.
+  - **The same everywhere:** the server and every client work out the same bounces and the same resting pose (`World/Lay`).
 
 - **Source:**
   - **Trident:** `Workspace["SPEAR&TRIDENTTHROWEXAMPLE"]` (`ThrowWindup`, `ThrowHoldLoop`, `ThrowRelease`). Its release clip holds the weapon's frame-4 pose to the end (the original flies it 16 studs ahead).
@@ -802,29 +861,55 @@ The Spear, Trident and Dagger can be thrown. A thrown weapon leaves its owner's 
 
 ### Cursor and hit markers
 
-`Interface/CursorHandler` owns the mouse cursor for the whole game (rebuilt 2026-12-22). It is drawn live from a few plain strokes, so there are no images, sheets or uploads.
+`Interface/CursorHandler` owns the mouse cursor for the whole game (new look 2026-12-25, chosen by Jae).
 
-- **The look** (Jae: hardcore survival, not stylized, nothing over the top): everything is made with `GlobalFunctions/Interface/Ink`, and matches the kill line.
-  - 2 px strokes and arcs with a thin dark edge, a dot, and Montserrat text. Every sight fits in about 40 px across.
+- **The look:** thin bright lines, worn metal that fades out, and a soft shadow.
+  - No black outlines, bevels, chips, gold, glow or bounce: they read as "a wannabe simulator survival" (Jae).
   - Two colours (`Ink.Palette`): `Bone` for everything, and `Blood` only for a head shot, a kill, or no arrows.
-  - No gold, glows, filling rings, bounce or big shapes. The first version had them and was too much; the second, two bare strokes, was too little. This one sits between.
-- **Everyday dot** (`Sights/Dot`): one small dot, the same size as in the bow's and throws' sights (`Core` in `Config`). A thin ring opens round it over a button, and tightens while pressed. Nothing shows for touch.
-- **Bow** (`Sights/Bow`): the dot between two small curved limbs, which close in and bend round it with the real draw. At full draw they stand still, close and at their brightest; nothing else appears (Jae had a bar under the dot removed).
-  - With nothing on the string the limbs are short and dim, and grow back as an arrow is loaded.
-  - Crouching brings the limbs in tighter.
-  - **Arrows left** (`Bow/Count`): a tiny arrow and a number beside the bow's sight, so the number explains itself. It shows for a moment when the count changes, stays up at 2 or fewer, and is red at 0.
-- **Throwables** (`Sights/Throw`): the bow's limbs without the arrows, closing in as the arm winds up.
-- **Both** are drawn by `Limbs` from `Draw` (how far drawn, whether loaded), and are thrown out for a moment as the shot goes. One rule for every weapon: closed in means ready.
+- **Mouse** (`Head`): the worn head of an arrow, with its point on the exact spot. Shown while the camera is free.
+  - It grows a little over a button or an item in reach, and shrinks while pressed.
+  - It never draws under its real size (`Least`), on however small a screen: Roblox blurs its thin edges if it shrinks. The hit marks do the same.
+  - Until its image has loaded, the system's own mouse stands in. Nothing shows for touch.
+- **Shift lock** (`Scope`, `Sights/Lock`): one thin ring, solid at the bottom and worn away at the top, "almost like a half scope" (Jae).
+  - It is drawn live, not an image. `Open` is how much of the top is gone, and `Config.Scope.Wear` dims it unevenly.
+  - It closes a little over an item in reach. `CursorHandler:Over(true)` hides it, so it never covers a prompt's letter.
+- **Aim** (`Sights/Bow`, `Sights/Throw`, both through `Draw`): the shift lock's own ring. It opens as a draw starts, closes with the draw, and is whole at full draw. **A whole ring means shoot.**
+  - It is thrown open for a moment as the shot goes, and is dim with nothing to shoot.
+  - Crouching makes it smaller.
+  - It also shows with the camera free, but only while drawing (`Config.Aiming`); the mouse returns after.
+  - **Arrows left** (`Bow/Count`): a tiny arrow and a number beside it. It shows for a moment when the count changes, stays up at 2 or fewer, and is red at 0.
 - **Every part must tell the player something** (Jae), and a first-time player should get it unaided. Show a state by moving what is already there.
-- **Hit marks** (`Marks`): four short hairline strokes on the diagonals (1 px with a half-pixel dark edge; Jae found 2 px too thick), on any hit the local player lands (`Effects/Combat/Hit.Dealt`). Melee marks at once; projectiles only when the server lands the hit.
+- **Hit marks** (`Marks`): four worn slivers of the mouse's metal on the diagonals, points inward, on any hit the local player lands (`Effects/Combat/Hit.Dealt`). Melee marks at once; projectiles only when the server lands the hit.
   - **Hit** is white and brief. **Head shot** is red and held. **Kill** is red, longer, and held longest. A lesser mark never cuts off a greater one.
   - **`Headshot`** fades in small, thin and white under the cursor on a head shot, then fades out. The red mark carries it; the word stays quiet (Jae: big red capitals were "tacky & invasive"). When the hit kills, the kill line takes its place.
   - A head shot's damage is still doubled (`RangedService.Settings.HeadMultiplier`).
   - A throw's mark stays where it was aimed (`Expect`), since the weapon is gone.
 - **Sounds:** `Interface.Headshot` and `Interface.Kill` play if Sounds with those names are put in `Storage.Sounds.Interface`. Silent until then.
-- **A new sight** is a module in `Sights` plus its entry in `Config.Sights`; a drawn weapon's can reuse `Limbs`. Show it by calling `CursorHandler:Present({ Sight, Phase, Progress, ... })` every frame before `Config.Priority` (Camera + 4). Present nothing, and the dot is back.
+- **A new sight** is a module in `Sights` plus its entry in `Config.Sights`; a drawn weapon's can reuse `Draw`. Its `Step` returns how the ring stands (`Radius`, `Open`, `Opacity`). Show it by calling `CursorHandler:Present({ Sight, Phase, Progress, ... })` every frame before `Config.Priority` (Camera + 4). Present nothing, and the plain shift lock is back.
 - **Where it sits:** always at `UserInputService:GetMouseLocation()`, never on the aim line. When the camera locks, that is the middle of the screen, and the sight fades in there instead of travelling.
+- **Images** (group owned): `Config.Head.Image` (`Cursor_Head`) and `Config.Marks.Image` (`Cursor_HitMark`).
 - **Unused now:** the place-only template `Storage.UIFolder.RangedCursorUI` and the Open Notch images.
+
+### Interaction prompts
+
+Everything a player can use in the world looks the same: pickups, doors, fires, a bowing bird. Jae picked this look on 2026-12-25 ("Worn dial"), modelled on The Last of Us.
+
+- **What a player sees:**
+  - **Close by:** a small empty ring over the item. Only the nearest 4 show, never through a wall, and they make way for an open key.
+  - **In reach:** the ring opens into a pale key with a dark letter.
+  - **Words** ("Pick up Rock") show only while the mouse is within 120 px of the item. On gamepad and touch they always show.
+  - **Held:** the key's ring is dim, and brightens round as it is held. The words read "Hold to light fire".
+  - **Can't:** the key is dim and says why, such as "Pack full 5/5" with the count in red. It shows only when nothing usable is in reach.
+  - **Gamepad and touch:** the key shows the pad's own button, or "Tap" / "Hold" with at least 44 px to press.
+- **Who does what:**
+  - **`Interface/Prompts`** (`GlobalFunctions`, shared) makes every prompt. `Prompts.new({ Action, Object?, Reach, Hold? })` returns a Roblox ProximityPrompt with no look of its own.
+  - **`Prompts.Refuse(prompt, { Text, Count? })`** says why this player can't use one that is switched off. Nil takes it back.
+  - **`Interface/PromptHandler`** (client) draws them. Roblox still decides what is in reach, which prompt has the key, and when it is used.
+- **Adding one:** make it with `Prompts.new` and parent it to a part or an Attachment. Nothing on the client changes.
+- **The empty ring** is Roblox's own prompt indicator (`MaxIndicatorDistance`), set 9 studs past the prompt's reach (`Prompts/Config.Beyond`).
+- **Inside `PromptHandler`:** `View` is one prompt on screen, `Key` its ring and disc, `Caption` its words, `Face` what the key says, `Touch` its finger area. Sizes, times and distances are in `Config`.
+- **The wear:** two white images, tinted (`Config.Key.Worn.Key` and `.Ring`). Until both have loaded, the same shapes are drawn clean. A wide key ("Hold", "Shift") slices them, so its ends stay round.
+- **On a mouse** the key is pressed, never clicked, since left click attacks.
 
 ### Kills
 
@@ -843,7 +928,7 @@ The Spear, Trident and Dagger can be thrown. A thrown weapon leaves its owner's 
 
 - **Which sight:** `Cursor/Config.Styles.<Style>` names it: `Draw` shows `Bow`, `Throw` shows `Throw`.
 - **Progress** follows the phase's own `phaseStart` / `phaseLength`, so tiers' draw speeds carry over.
-- **Release:** `CursorHandler:Kick(sight)` plays it once per shot. After a throw the dot returns, since the weapon is gone.
+- **Release:** `CursorHandler:Kick(sight)` plays it once per shot. After a throw the mouse or the plain shift lock returns, since the weapon is gone.
 - **Aiming:** the sight follows the cursor; no weapon forces ShiftLock. Both locks remain opt-in per weapon: `aim_lock` aims from the middle of the screen with ShiftLock's view once a draw or windup starts, and `equip_lock` keeps that view the whole time the weapon is in hand (camera hold `Config.EquipKey`).
 - **Facing:** while aiming, the held arrow is pointed straight down the aim line by its own `Tip` frame (position plus X axis, `Shot.Muzzle`), whatever angle the bow clips hold it at.
   - **Turn:** `Aim.Face` turns the archer by the angle that puts the aim point on the line along the arrow's axis.
@@ -979,11 +1064,12 @@ Anything lying in the world that a player can pick up: spent arrows, weapons, an
 
 - **Who does what:**
   - **`PickupService`** (server) places pickups, checks whoever triggers one, and hands it over once.
-  - **`Kinds/<Kind>`** (in `PickupService`) build one kind's items and hand them over. Today: `Weapon` (any rigged weapon, in any tier), `Arrow`, `Placeable` (tents, campfires) and `Case` (below).
+  - **`Kinds/<Kind>`** (in `PickupService`) build one kind's items and hand them over. Today: `Weapon` (any rigged weapon, in any tier), `Arrow`, `Placeable` (tents, campfires), `Case` (below) and `Supply` (sticks and rocks, see "Sticks and stones").
   - **`Libraries/PickupLibrary/<Kind>`** (shared, optional) is the kind's rule: who may take it. Without one, anyone can.
   - **`PickupRules`** (shared) reads those rules, so the server and every client use the same answer.
-  - **`PickupHandler`** (client) hides the prompts its player can't use. The server still checks every one.
-- **The prompt** is Roblox's own ProximityPrompt (Jae, 2026-11-30).
+  - **`PickupHandler`** (client) turns off the prompts its player can't use, and passes on the reason when the rule has one. The server still checks every one.
+- **The prompt** is Roblox's own ProximityPrompt (Jae, 2026-11-30), drawn our way (see "Interaction prompts").
+  - **Saying why not:** a rule's `Refusal(player, offer)` returns `{ Text, Count? }`. Supplies say "Pack full 5/5" and arrows "Quiver full".
   - Its text, reach and hold time are `PickupRules/Config.Prompt`. A kind's rule can override them in its own `Prompt`.
   - Roblox shows one prompt per key, so a pile of items shows one at a time.
   - The kind, item and details are attributes on the prompt itself, so with streaming a client never has a prompt without them.
@@ -1052,6 +1138,36 @@ return Medicine
   - Names match by prefix across cases, weapons and NPCs; `spawn s` answers "could be Scythe, Spear, Staff, Sword". A trailing `case` forces a case.
   - `pickup <kind> <item>` still drops any pickup kind (placeables, arrows).
 - **Not built yet:** an inventory for items that aren't weapons, dropping or swapping weapons, and refilling every spot for a new match.
+
+### Sticks and stones
+
+What lies about an arena to be collected. Players pick it up, hold it, and (the rock) throw it. Crafting will spend it later.
+
+- **Carried as a stack:** one Tool for each kind, named `Rock x3`. Its count is the `Count` attribute, and `WeaponId` says what it is whatever the Tool is called.
+  - **5 of each** at most (`SupplyLibrary/<Name>.Carry`). A player with no room sees "Pack full 5/5" instead of a key to press.
+- **Held with no pose** (Jae): it hangs in the hand. `Animate` skips Roblox's straight tool arm for any Tool with a `WeaponId`.
+  - **Swings and blocks** are still the fists' (`fists = true`).
+- **Thrown one at a time:** the hand is empty for 0.45 s, then holds the next one (`SupplyService/Held`). The one thrown lies where it stops, to be picked up again.
+- **Where they lie** (`SupplyService/Scatter`), from the arena's own `Supplies` (`EnvironmentLibrary/Arenas/Forest`):
+  - **By what they come from:** rocks within 7 studs of the big stones, sticks within 12 of the trunks. A few lie anywhere.
+  - **On the map's ground only,** never on a steep slope or under water.
+  - **Only round the players:** the arena is a grid of 64-stud squares, laid out within 170 studs of someone and taken up past 230.
+  - **Remembered:** one picked up doesn't come back that match.
+- **Who does what:**
+  - **`Libraries/SupplyLibrary/<Name>`** says how many one player carries, and an optional `Label`.
+  - **`SupplyRules`** (shared) answers `Count`, `Room` and `Tool` for a player, the same on the server and every client.
+  - **`SupplyService`** (server) is the only one to change a stack: `Give`, `Spend` and `Throw`. `Spend(player, name, amount)` takes all of it or nothing, which is what a recipe needs.
+- **Assets** (place only):
+  - **On the ground:** `Storage.Models.Supplies/<Name>`, any number of looks. Rocks are the Forest's three stones scaled down to under a stud. Sticks wear `StylizedWoodTwig`, the trunks' material at a twig's scale.
+  - **In the hand:** `Storage.Rigs.RockRig` and `StickRig`.
+- **Trying it:** `give Rock`, or `pickup Supply Stick`.
+
+**Adding one:**
+
+1. A `SupplyLibrary` module of its name.
+2. A `WeaponsLibrary` entry of the same name with `plain = true`, `fists = true` and its `Rig`. Add `throw = {}` to make it throwable.
+3. Its looks in `Storage.Models.Supplies/<Name>`.
+4. A line in the `Supplies` of each arena it lies in.
 
 ### Sheathes and worn gear
 
@@ -2174,6 +2290,7 @@ the part is the volume, its top face is the surface.
   - **Seen by everyone:** `Movement.SwimBody` (bubbles and trails on the limbs while diving),
     `Movement.WaterSplash` (spray, sound, the `Entry` sheet and its splash; the kit's own flat ripple and splash emitters are skipped)
     and `Movement.DiveSplash` (droplets; its BasePart rings are gone) go out through `EffectService`.
+  - **Splash pitch** (Jae, 2026-12-25): every `WaterSplash` draws its own speed, 0.86–1.16 times the sender's `Pitch` (`Config.Stray`). That covers bodies, arrows, thrown weapons and turret rounds. The swim and wade loops stray 0.92–1.08 each time they start.
 - **Splashes** (`GlobalFunctions.Splashes`, client): the water thrown up over the ripple, as a crown of painted sheets. `Splashes.Emit(kind, at, scale?)`; a new kind is an entry in `Splashes/Config.Kinds`.
   - **Kinds:** `Entry` (a body going in: 8 studs, up to 11 for a hard dive), `Exit` (jumping out, 5.4) and `Shot` (an arrow or thrown weapon, 3).
   - **`WaterSplash` picks it:** the kind named like the ripple it lays, at the same scale. Ripples laid straight through `Ripples` (rain, storm chop, shore spray, wading) throw nothing up.
@@ -2420,7 +2537,7 @@ the mob (`ProjectileService.MarkDodge`, attributes `ProjectileDodgeFrom`/`Projec
 | `swoop` | `{ first, every }` (Alarm tree; off by default). Seconds (rolled) to the first attack run after it spots someone, then between runs. `Conditions/Alarm/SwoopDue` holds the run open until an `attack` lands: from the air it `Land`s, closes in with `Chase` (at `chase_speed`, slowing to `walk_speed` inside `chase_walk_within` studs), throws one `attack`, then the tree takes it back into `Flit`. A cry falling due goes first. The MockingJay had one (2026-11-22) until Jae made it passive; it no longer attacks. Types: `MobTypes.Swoop`. |
 | `flight` | `{ altitude, bob, climb, descent, band, speed, dart_speed, agility, hold, moves, pursue_beyond, pursue_speed, land, land_lift, land_settle, pace }` (off by default). `Body/Movement/Flight` lifts the mob by raising its Humanoid's `HipHeight` toward `mob.Altitude` (set by states) at `climb`/`descent` studs/s, stepped every frame before `Motion`. While lifted more than half a stud `Animation:Engaged` is true, so the `Engaged<Key>` clips are its flight set. With a target, `States/Alarm/Flit` (folder: `init`, `Config`, `Moves`) harries them instead of a fixed orbit: one move at a time, picked by weight from `moves` and never the same twice running: `drift` (sideways round them at `speed`), `retreat` (back out past `band`), `dart` (in to 60% of the near edge at `dart_speed`), `hover` (hang in place for `hold` seconds), `sweep` (over to the far side at `dart_speed`). It faces the target on every move but the sweep, so locomotion plays the flight set by direction (`Fly Left`/`Right`/`Backwards`/`Idle`); a sweep turns into the flight (`Fly Forward`/`Fast`). It curves onto each new heading at `agility` rad/s, chasing a point a few studs ahead, and each move picks its own height, `altitude` plus `bob`. A move ends on reaching its point, after its hover or after 3.5 s. A new move is one function in `Flit/Moves` and a weight in `moves`. A target past `pursue_beyond` ground-plane studs (default: the band's far edge + 8) gets the forced `pursue` move: it drops what it was doing and flies them down unfaced at `pursue_speed` (`Fly Fast`) until it is back inside the band. `States/Alarm/Land` sets the altitude to 0 and plays `land` once the lift is down to `land_lift`, then moves on `land_settle` seconds into the clip (default: its length), fading the clip out under whatever comes next. While airborne and stopped (a hover, an air cry) its locomotion is `Fly Idle`; the air cry clips carry no wing poses, so `Fly Idle` keeps the wings beating under them. `pace` is the studs/s its flight clips play at 1x: while airborne the walk/run pick and the playback match use `pace` and twice it instead of `walk_speed`/`run_speed`, so the wingbeat speeds up with the move's speed. The MockingJay cruises 32 up (±4; Jae, 2026-11-22), 14–26 studs out on the ground plane, drifts at 16 and darts or sweeps at 26 (`Fly Fast` past 20), pursues past 34 studs at 30, climbs at 14 and descends at 16, starts `Land` 6.7 up so it touches down on the clip's `land` frame, and runs off 0.6 s into it (`land_settle`). Types: `MobTypes.Flight`. |
 | `cry` | `{ start, loop, finish, air, air_finish, call, hold, air_hold, every, radius, kinds, shake }` (Alarm tree; off by default). On the ground `start` → looped `loop` for `hold` → `finish`; in the air the looped `air` for `air_hold` → `air_finish`, calling at once. With `air` it takes off first if it is on the ground (`Conditions/Alarm/CryPoised`) and cries on the wing, hovering at whatever height it started, even if it was dropping in to land; with no `air` it lands first (`Conditions/Alarm/LandToCry`). The first cry on a new target comes at once (`CriedAt` older than `AggroAt`), then every `every` seconds. It is `Armored`, so hits don't cut it. At `call` seconds `Combat/Reactions/Call` provokes every mob within `radius` (only `kinds` if set; the wolf's rally uses the same call for its own kind) onto its target. Players aren't stunned by it and play no reaction (their clips are the answer to its bow now: `greet.answer`). From the call until its loop ends the bird carries `IsCrying` and fires `shake` (the MockingJay's `CryShake` is the wolf screech's shake and 14° FOV widening, held for every player within 90 studs); the cry-loop effects are tied to the same attribute, so they end with the loop.  Types: `MobTypes.Cry`. |
-| `greet` | `{ range, circle, flight, distance, startup, bow, hold, answer = { action, object, reach, offset, press, start, loop, duration, spacing, side }, follow, follow_distance, follow_altitude, fly_chance, cooldown, give_up }` (Alarm tree; off by default). A passive bird's visit to a player it notices within `range` (`Conditions/Alarm/Visiting` keeps `Blackboard.Visit` and `Companion`): it flies round them for `circle` seconds (`States/Alarm/Escort`: `Flit` round the `Companion`, with `greet.flight` overriding parts of `flight`), lands, walks up to `distance` studs, plays `startup` then holds `bow` facing them for `hold` seconds (`States/Alarm/Greet`), tags along for `follow` seconds on foot (running to catch up) or, `fly_chance` of the time, at `follow_altitude` (`States/Alarm/Follow`), then leaves them be for `cooldown` seconds. A visit ends early if they walk off past 1.5× `range` or after `give_up` seconds. The MockingJay circles 10 up, 8–14 studs out, bows 3.5–4.5 s, follows 2–4 s, and waits 15–25 s before its next visit. **Answering the bow** (`answer`, off when nil): while it bows, `Combat/Reactions/Prompt` puts an interaction on the bird (`action`/`object` text, taken from within `reach` studs, sitting `offset` from its root, held `press` seconds). It is Roblox's ProximityPrompt for now, and `Combat/Reactions/Prompt` is the only module that knows, so the proper UI replaces it there. The first living player to take it (not stunned, ragdolled or in a pair scene) answers: `Combat/Reactions/Gesture` relays `Combat.Gesture` (`Effects/Combat/Gesture`), which stands them `spacing` studs from the bird's root on the line between the two, `side` studs to their right, looking straight down it (`Info.Stand`, `Info.Look`; slid there at `Gesture.Settings.SeatSpeed`, turned at `TurnSpeed`; with no `spacing` they only turn toward `Info.Source`), holds `NoRotate` so shift lock doesn't turn them back, and plays `start` then loops `loop` on their own client for `duration` seconds. The hand-off is timed off the start clip's length (waiting for it to load, resuming it if something stops it early), not its `Stopped`. Nothing holds the player: moving after `Gesture.Settings.MoveGrace` ends it early. The bird squares up to whoever answered (it faces the point `Gesture.Play` returns) and holds its bow until the gesture ends, then the visit carries on; the interaction comes down when it is taken or the bow ends. The MockingJay's is "Bow", 10 studs, `Player Jay Startup` → `Player Jay Loop` for 3 s, `spacing` 3.9 (measured: the hand reaches 1.9 studs ahead of the player's root, the bowed head sits 2 ahead of the bird's, and the heights already match). Types: `MobTypes.Greet`, `MobTypes.Answer` (`Offer & Gesture`). |
+| `greet` | `{ range, circle, flight, distance, startup, bow, hold, answer = { action, object, reach, offset, press, start, loop, duration, spacing, side }, follow, follow_distance, follow_altitude, fly_chance, cooldown, give_up }` (Alarm tree; off by default). A passive bird's visit to a player it notices within `range` (`Conditions/Alarm/Visiting` keeps `Blackboard.Visit` and `Companion`): it flies round them for `circle` seconds (`States/Alarm/Escort`: `Flit` round the `Companion`, with `greet.flight` overriding parts of `flight`), lands, walks up to `distance` studs, plays `startup` then holds `bow` facing them for `hold` seconds (`States/Alarm/Greet`), tags along for `follow` seconds on foot (running to catch up) or, `fly_chance` of the time, at `follow_altitude` (`States/Alarm/Follow`), then leaves them be for `cooldown` seconds. A visit ends early if they walk off past 1.5× `range` or after `give_up` seconds. The MockingJay circles 10 up, 8–14 studs out, bows 3.5–4.5 s, follows 2–4 s, and waits 15–25 s before its next visit. **Answering the bow** (`answer`, off when nil): while it bows, `Combat/Reactions/Prompt` puts an interaction on the bird (`action`/`object` text, taken from within `reach` studs, sitting `offset` from its root, held `press` seconds). It is made with `Interface/Prompts`, so it looks like every other interaction. The first living player to take it (not stunned, ragdolled or in a pair scene) answers: `Combat/Reactions/Gesture` relays `Combat.Gesture` (`Effects/Combat/Gesture`), which stands them `spacing` studs from the bird's root on the line between the two, `side` studs to their right, looking straight down it (`Info.Stand`, `Info.Look`; slid there at `Gesture.Settings.SeatSpeed`, turned at `TurnSpeed`; with no `spacing` they only turn toward `Info.Source`), holds `NoRotate` so shift lock doesn't turn them back, and plays `start` then loops `loop` on their own client for `duration` seconds. The hand-off is timed off the start clip's length (waiting for it to load, resuming it if something stops it early), not its `Stopped`. Nothing holds the player: moving after `Gesture.Settings.MoveGrace` ends it early. The bird squares up to whoever answered (it faces the point `Gesture.Play` returns) and holds its bow until the gesture ends, then the visit carries on; the interaction comes down when it is taken or the bow ends. The MockingJay's is "Bow to Mockingjay", 10 studs, `Player Jay Startup` → `Player Jay Loop` for 3 s, `spacing` 3.9 (measured: the hand reaches 1.9 studs ahead of the player's root, the bowed head sits 2 ahead of the bird's, and the heights already match). Types: `MobTypes.Greet`, `MobTypes.Answer` (`Offer & Gesture`). |
 | `startle` | `{ range, near, duration, altitude, speed, distance }` (off by default). An attack near a passive bird spooks it, hit or miss (`Combat/Reactions/Startle`, hooked to `CombatService.Swung` and `RangedService.Fired`): a swing from within `range` studs, or a shot whose line passes within `near` studs of it. It flies off (`States/Alarm/FlyOff`) up to `altitude`, away from the attacker at `speed`, for `duration` seconds; the spook ends any visit and puts the next on cooldown. A bird already alarmed ignores it; a hit that lands provokes it instead (alarm). The MockingJay: 14 studs, 5 for shots, 2.5–3.5 s at 26, climbing to 24. Types: `MobTypes.Startle`. |
 | `mourn` | `{ radius, kinds }` (off by default). When a mob dies (`Combat/Reactions/Mourn`, on `Mob.Died`), every living mob within `radius` of its own name (or of `kinds`) is provoked onto the killer (the dead mob's provoker, else `LastProvoker`, else the nearest player) and its cry falls due at once. The MockingJay: 90 studs, so a flock cries together when one is killed. Types: `MobTypes.Mourn`. |
 
@@ -3507,6 +3624,7 @@ own screen.
     rolls: the body goes limp.
   - **Measured:** a flat sprint jump down a slope (0.91 s, 13 studs) lands normally; one off a 28-stud ledge
     (24.9 studs) rolls with no landing clip.
+- **Sounds** (Jae): the landing, then clothes, a shoulder and the back over the ground, timed to the clip (see Footsteps → Landing).
 - **AutoRotate:** PropertiesHandler never applies a status's `AutoRotate`, so the roll turns it off while
   holding the facing and back on when it ends (it used to stay off after a land leap without shift lock).
 - **Stops** on `Refused` (ragdoll, pair scene, swimming, stun) or death; the rigid `AlignOrientation` and
@@ -3532,14 +3650,17 @@ own screen.
 ### Smear frames
 
 - **One client handler** (`SmearHandler`): a fast limb is replaced, for one held moment, by torn slashes along the path it took, like a drawn smear frame. It sits on top of the movement afterimages, which are unchanged.
+- **Fighting only** (`Config.Moves.Movement.On = false`, 2026-12-25): playtesters took the movement smears for a dropped frame rate, and they did not suit the game's style. The clips and their numbers are kept, so the switch brings them back.
 - **Three steps a swing**, taken from Jae's reference clip:
   - **`Teeth`:** past `Floor` studs a second, the limb's trailing edge tears. The teeth are at most 0.5 stud, stiff, and kept 1/24 s a set.
   - **`Slash`:** just past its fastest point, the limb goes (`Hide`) and slashes fill its path. They are drawn once and held 0.045 s.
   - **The limb is back** at its new pose, with teeth until it slows.
 - **Nothing stretches.** Earlier versions stayed joined to the limb and sprang back to it, which Jae read as "stretching gum". A drawing must never change shape while it shows.
 - **Speed decides, not timing** (`Swing`): a limb earns a drawing by its peak speed (`Slash`) and the studs it swept (`Least`). Slower limbs then join in (`Join`), so the body smears as one.
-- **Which clips** (`Config.Moves`, by clip name): the six melee hits, sprint, jumps, landings, dodges, slide, swim dashes and dives, pushes, tackles and the recovery.
-  - **Adding one** is a line there; `{}` takes the defaults. `Floor`, `Slash` and `Most` set when teeth start, when a drawing is earned and how long a path it covers.
+- **Which clips** (`Config.Moves`, by clip name), in groups with an `On` switch:
+  - **`Fighting`** (on): the six melee hits, pushes and tackles.
+  - **`Movement`** (off): sprint, jumps, landings, dodges, slide, swim dashes and dives, and the recovery.
+  - **Adding one** is a line in a group's `Clips`; `{}` takes the defaults. `Floor`, `Slash` and `Most` set when teeth start, when a drawing is earned and how long a path it covers.
   - **`Calm`** is for clips that loop (sprint, sprint fall). The limb never vanishes, and it keeps one set of teeth a swing in its true colour. Drawings on every stride flickered, with the limb's shadow going too.
   - **Calm teeth show side-on only** (`Teeth.SideOn`): pointed at the camera they were a flat panel flashing on the arm.
   - **`Leap`** lists moments of a clip that all four limbs are drawn, along their path through the air, body travel included. The sprint jump uses it at 0.08 and 0.2 s, because its limbs barely move; the jump out of a slide plays the same clip.
@@ -3592,7 +3713,7 @@ own screen.
       - **Other players:** this client can't see their slide status, so a lifted foot that hasn't touched down within `Stale` (1.2 s) starts over too.
       - **Measured** sprinting through a slide: steps every 0.29–0.30 s before it, the first 0.46 s after standing up, then every 0.3 s again. Before the fix: none in 5 s of sprinting.
     - Checked frame by frame on a rig against every walk, strafe, sprint and crouch clip: their steps land on exactly the same frames as before, and every crouched bow walk (and firing while walking) now steps on both feet.
-  - **Step files start at their impact.** Each footstep entry's `StartAt` (or per-id `Trim`) skips the file's near-silent lead-in, less 10 ms. Without it the impact lagged touchdown by 0.05–0.09 s, which is most noticeable at a sprint's 0.37 s cadence.
+  - **Step files start at their impact.** A take's `StartAt` attribute skips the file's near-silent lead-in, less 10 ms. Without it the impact lagged touchdown by 0.05–0.09 s, which is most noticeable at a sprint's 0.37 s cadence.
   - Measured in play: every step fires within 0.013 s of its touchdown, and with SoundService's resident copies (see Sounds → Preloading) its audio starts 0.005–0.02 s after that.
 - **Driving movement in Studio tests** (`MovementHandler`, Studio only): `DevMove` (a Vector3 on the character) moves it as if the keys were held, applied just after the control script each frame. `DevSprint` / `DevCrouch` = true/false press and release Shift / C, through `Posture` like the keys. MCP and command-bar code can't send input to the game, so this is how a sprint gets measured.
   - Only while moving faster than `MinSpeed` with a floor under the humanoid. Bodies without both R6 legs (morphs) are skipped.
@@ -3617,20 +3738,36 @@ own screen.
   - **Pool:** `Pool` 60 prints per client, oldest reused first. They live in `World.Visuals`, which the floor raycast ignores.
 - **Pebbles** (`Pebbles`): at `Pebbles.Speed` studs/s or more (sprint runs at 30; sprint status is client-only, so speed stands in for it), each plant flicks 2–3 tiny blocks cut from `DashGroundDebree.Ground`, in the floor's material and colour, back and up behind the runner. They arc under light gravity, spin, and shrink away within half a second. Pooled with `PartCache`.
 - **A new ground** is a new part under `Footstep` plus lines in `Config.Kinds` and `Config.Materials`.
+- **What it sounds like** (`Surface/Surfaces`): the floor's surface name picks the sounds, apart from the print's kind.
+  - **Surfaces:** Grass, Dirt, Gravel, Stone, Sand, Mud, Snow, Wood, Metal, Grate, Vehicle, Tile, Glass, Carpet.
+  - **Order:** a `FootstepSurface` attribute on the part, then the part's name (only parts drawn by a `SurfaceAppearance`), its MaterialVariant, its material, and last `Fallback` (Stone).
+  - **By texture:** StylizedDirt and StylizedDirt_2 are Mud (Jae), StylizedRock is Gravel (loose stones).
+  - **A new surface** is a folder of takes under `FootstepsSfx` and a line in `Config.Surfaces`.
+- **Landing** (`Landing`): a body coming back down on its feet, in place of a step.
+  - **Which:** the surface's own folder under `LandSfx` (Grass, Dirt, Stone). Gravel shares Dirt's. Every other surface plays one of its own footsteps.
+  - **Weight** (Jae: "too light to be a human body"): the surface plays deeper (`Rate` 0.86), with a soft thud and the clothes over it (`Layers`). A hop keeps them faint.
+  - **Rolled out of** (`Landing.Roll`): cues follow the roll's clip on every client. A dodge plays that clip with no landing before it, so it gets none.
+  - **How loud:** by the drop from the highest point, 1.5 studs (none under it) to 16.
+  - **Not while** swimming, climbing, limp, in a pair scene or in the opening. A limp body's landing is `FallHandler`'s, which plays the surface's sound at its own pitch under two more.
+  - **Measured:** 16 floors, each landing one sound, within 0.004 s of touchdown. Stairs and ramps make steps only.
+  - **Not tested:** a second real player's landings, a drop off a climb, a landing in shallow water.
 
 ### Sounds
 
 Every sound effect lives in `Libraries/SoundLibrary` or as a Sound instance under `Storage.Sounds`, and plays through `GlobalFunctions.SoundService` (`Effects/SoundService/`). Gameplay plays them from the places below, on every client, so nothing extra is networked.
 
 - **Studio sounds** (`Storage.Sounds`, place-only): authored Sound instances, played as clones, so every property and effect child is what the producer set in Studio.
-  - **Paths:** a Sound is its own path (`Environment.GrassInteractSfx`). A Folder with the `Variants` attribute (true) is one path whose Sound children are its takes (`Movement.FootstepsSfx.Grass.Walk` → `Walk1`–`Walk4`), picked like a library entry's ids. Sounds in one folder that share a name are takes of one path too (`Environment.Projectiles.ArrowWhiz`).
-  - **Attributes:** `Pitch` (on the folder or a Sound) strays each play's pitch either way; `StartAt` starts a play that far in (a Sound's own wins over its folder's).
+  - **Paths:** a Sound is its own path (`Environment.GrassInteractSfx`). A Folder with the `Variants` attribute (true) is one path whose Sound children are its takes (`Movement.FootstepsSfx.Grass`, 13 takes), picked like a library entry's ids. Sounds in one folder that share a name are takes of one path too (`Environment.Projectiles.ArrowWhiz`).
+  - **Attributes:** `Pitch` (on the folder or a Sound) strays each play's pitch either way; `StartAt` starts a play that far in; `Lasts` fades it out after that many seconds. A Sound's own wins over its folder's.
+    - `ClothSfx` has `Lasts` 0.5: `JacketMovement4` rustled on for up to 2.6 s, long after the move (Jae).
   - **Precedence:** a Studio path overrides the same library path. Play options still apply: `Volume` replaces, `Gain` multiplies the authored volume.
-  - **Footsteps** moved here (12-10): `Storage.Sounds.Movement.FootstepsSfx.<Grass|Sand|Stone>.<Walk|Run>`, 20 Sounds carrying the old data (volume 0.5, roll-off 8–90, pitch 0.08, start offsets). The `Footsteps` library modules are gone. Measured: changing the template volume to 0.77 gave every played step 0.77.
+  - **Footsteps:** `Storage.Sounds.Movement.FootstepsSfx.<Surface>`, 14 folders of 6 to 17 takes, replaced 2026-12-25 from Jae's `Workspace.__FOOTSTEPS`. Pitch 0.08, roll-off 8–90, volumes levelled by measured loudness.
+  - **Landings:** `Storage.Sounds.Movement.LandSfx.<Grass|Dirt|Stone>`, pitch 0.06.
+  - **The old steps** are in `ServerStorage.Archive`, "FootstepsSfx 2026-12-25".
 
 - **The library** is folders of modules, found by path: folders, module name and keys joined by dots.
   - `Weapons/Dagger.luau`'s `Hit` is `Weapons.Dagger.Hit`; the bow's `Impact.Rock` is `Weapons.Bow.Impact.Rock`.
-  - Categories: `Weapons` (keyed like `WeaponsLibrary`, so the fists are `Melee`), `Abilities` (`Push`, `Grab` = the chokehold, `Tackle` = the dive), `Movement` (`Land.Heavy`, `Land.Limp`), `Mobs` (keyed like `MobLibrary`), `Environment` (`Arenas.<Arena>`: an arena's looped track, named by its `Sounds`).
+  - Categories: `Weapons` (keyed like `WeaponsLibrary`, so the fists are `Melee`), `Abilities` (`Push`, `Grab` = the chokehold, `Tackle` = the dive), `Movement` (`Land.Heavy`), `Mobs` (keyed like `MobLibrary`), `Environment` (`Arenas.<Arena>`: an arena's looped track, named by its `Sounds`).
 - **Adding a sound for something already wired** is data only. For example, `Hit` in `Mobs/Wolf.luau` would play at once on the wolf's bites. A new clip cue is a line in `AnimationVisualsHandler/Config.Sounds`.
   - An entry is `{ Ids = { … } }` plus optional `Volume`, `PlaybackSpeed`, `Pitch`, `Looped`, `StartAt`, `Trim`, `Region` (the stretch of the file a loop keeps to), `RollOffMinDistance`, `RollOffMaxDistance`, `Cycle` (`SoundTypes.Entry`).
   - **`Pitch = 0.08`** makes each play's `PlaybackSpeed` stray up to 8% either way at random (0.92–1.08×, on top of any set speed), so repeats don't sound identical. Player footsteps use it.
@@ -3641,14 +3778,16 @@ Every sound effect lives in `Libraries/SoundLibrary` or as a Sound instance unde
     - `Number` in the play options plays the variant with that number (weapon sounds pass the combo index). Ids count 1, 2, 3… unless the entry lists their own `Numbers` (e.g. `{ 1, 2, 4, 5 }` for "Staff whiff 1, 2, 4, 5"). A number with no sound of its own wraps round the list.
 - **Adding sounds** is data only: an id in a list, a key in a module, or a new module or folder. The service finds it by name.
 - **The utility** (`SoundService:<Method>`):
-  - `Play(path, options?)` returns the `Sound`. Options: `Parent` (plays from that part), `Position` (from a point in the world), neither (2D), `Variant`, `Volume`, `Gain` (times the entry's or Sound's own volume), `PlaybackSpeed`, `Looped`, `StartAt`, `FadeIn`.
+  - `Play(path, options?)` returns the `Sound`. Options: `Parent` (plays from that part), `Position` (from a point in the world), neither (2D), `Variant`, `Volume`, `Gain` (times the entry's or Sound's own volume), `PlaybackSpeed`, `Rate` (times its own speed, so under 1 is deeper), `Looped`, `StartAt`, `FadeIn`.
   - `Get(path)` (the entry), `Paths(prefix?)` (browse the library), `Ids(path)`.
   - `Find(prefix?, scope?)` returns the sounds this machine is playing under a path prefix, optionally only those inside `scope` (a character).
   - `Stop`, `Pause`, `Resume`, `IsPlaying`, and `Tune(target, { Volume, PlaybackSpeed }, fade?)` take a `Sound`, a list from `Find`, or a path prefix. `Stop` takes an optional fade.
   - `StopAll(scope?, fade?)`; `TuneGroup(category, volume, fade?)`.
   - `TryPlay(path?, options?)` is `Play` that stays silent when the path isn't in the library. Convention lookups use it, so a weapon with no `Hit` list yet just plays nothing. `Has(path)` checks.
 - **Where each sound is played:**
-  - **Footsteps:** `FootstepHandler/Sounds` plays `Config.Sounds.Kinds[kind]` (`Movement.FootstepsSfx.<Kind>`) + `.Walk` / `.Run` from the planted leg (`Run` at `RunSpeed` 22 and up). The `Ground` kind uses the Stone sounds. It mutes Roblox's default `Running` sound (`Config.Sounds.Mute`) on the bodies it watches, so steps aren't doubled.
+  - **Footsteps:** `FootstepHandler/Sounds` plays `Movement.FootstepsSfx.<Surface>` from the planted leg. There is no walk and run set: a step grows from 0.4 of its volume at 6 studs/s to all of it at 26.
+  - **Landings:** the same module, see Footsteps → Landing.
+  - **Roblox's own** `Running` and `Landing` sounds (`Config.Sounds.Mute`) go to a silent SoundGroup, so ours aren't doubled. Zeroing the volume wasn't enough: Roblox's script sets it back on a hard landing.
   - **Mob steps:** a `footsteps` gait's optional `sound` plays from the mob on every strike (`StepShakeHandler`).
     - The wolf has a gait for every moving clip: walk, both strafes and backing off play `Mobs.Wolf.Walk`; the gallop and its three dashes play `Mobs.Wolf.Run`.
     - Gaits sharing a path share one sound entry, so giving that entry `Cycle = true` carries one numbered order across directions.
@@ -3720,6 +3859,11 @@ disarms) and `aggro` flips their `Aggressive` attribute — see "The attacking d
 
 `fall 45` lifts the caller 45 studs and lets go, and says what that fall costs with and without a roll.
 It is 30 when no number is given, and it refuses with a roof overhead.
+
+`course [name]` (also `parkour`) puts a test course up over the map and takes the caller to it; `course off` takes it
+away and puts everyone back. A course is any Model with a `PrimaryPart` (where you arrive) in
+`ServerStorage.Courses` (place only), found by name. `Parkour` has walls from 8 to 26 studs, ledges, rough rock and
+gaps to fall short of.
 
 `debug` drives everything debug-gated at once — hitbox volumes, the per-swing hit report and the
 status UI (including the mob brain line any server system can set through the `DebugService.Settings.Overhead`

@@ -25,6 +25,8 @@ export type State = {
 	direction: Vector3,
 	speed: number,
 	began: number,
+	spent: number,
+	grade: number,
 	grounded: number,
 
 	windup: AnimationTrack?,

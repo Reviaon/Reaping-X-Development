@@ -8,7 +8,10 @@
 local CollectionService = game:GetService("CollectionService")
 
 local Jloader = require("@game/ReplicatedStorage/JLoader")
+local Lay = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Lay")
 local ProjectileService = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Combat/ProjectileService")
+
+local Water = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Water")
 
 local Config = require("./Config")
 local Types = require("./Types")
@@ -97,6 +100,12 @@ function Drops.Float(shot: Shot, point: Vector3, heading: Vector3)
 	end)
 end
 
+function Drops.Rest(shot: Shot, result: RaycastResult, velocity: Vector3)
+	leave(shot, function(instance: PVInstance)
+		pickups():Lay(instance, Lay.Surface(result, velocity))
+	end)
+end
+
 local function beside(result: RaycastResult): Vector3
 	return result.Position + result.Normal * Config.Clearance
 end
@@ -104,6 +113,23 @@ end
 function Drops.High(result: RaycastResult): boolean
 	local ground = pickups():Ground(beside(result))
 	return ground == nil or result.Position.Y - ground.Position.Y > Config.MaxHeight
+end
+
+--@ Down through water to the bed under it
+function Drops.Sink(shot: Shot, point: Vector3, heading: Vector3)
+	local settings = ProjectileService.Config.Rebound
+	local bed = Water.Bed(point, settings.Bed)
+
+	if not bed then
+		Drops.Fall(shot, point)
+		return
+	end
+
+	task.delay(bed.Distance / settings.Sink, function()
+		if not shot.Lodged then
+			Drops.Rest(shot, bed, heading)
+		end
+	end)
 end
 
 function Drops.FallFrom(shot: Shot, result: RaycastResult)

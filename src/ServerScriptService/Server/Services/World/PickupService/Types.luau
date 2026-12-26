@@ -28,7 +28,6 @@ export type Place = (kind: string, item: string, surface: CFrame, details: Detai
 export type Config = {
 	Folder: { string },
 	Slack: number,
-	Lift: number,
 	Ground: {
 		Ignored: { { string } },
 		Up: number,

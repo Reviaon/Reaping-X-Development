@@ -1,15 +1,15 @@
 --[[@
-	**Stage**: draws the cursor: the dot in the middle, the sights round it, and the marks over it
-	- **The dot** is always there, and takes its size from whichever sight shows
-	- **Sights** (`Sights/<Name>`, `Config.Sights.<Name>`) are made the first time they are asked for, and fade into one another
+	**Stage**: draws the cursor: the mouse (`Head`) or the ring (`Scope`) in the middle, what the sights put round it, and the marks over it
+	- **Mouse or ring:** the ring while the camera is locked or a weapon is being drawn, the mouse at any other time; one gives way to the other
+	- **Sights** (`Sights/<Name>`, `Config.Sights.<Name>`) say how the ring stands. They are made the first time they are asked for, and pass it smoothly to one another
 ]]
 local Players = game:GetService("Players")
 
-local Ink = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Interface/Ink")
-
 local Config = require("./Config")
+local Head = require("./Head")
 local Marks = require("./Marks")
 local Motion = require("./Motion")
+local Scope = require("./Scope")
 local Types = require("./Types")
 
 local Stage = {}
@@ -53,10 +53,13 @@ function Stage.new(): any
 	local stage = setmetatable({
 		Gui = gui,
 		Root = root,
-		Core = Ink.Dot(pivot(root, "Middle", 2), "Dot"),
+		Head = Head.new(pivot(root, "Mouse", 3)),
+		Scope = Scope.new(pivot(root, "Ring", 2)),
+		Aim = 0,
 		Slots = slots,
 		Marks = Marks.new(gui),
 		Reveal = 1,
+		Away = 0,
 	}, Stage)
 
 	gui.Parent = playerGui
@@ -96,43 +99,73 @@ function Stage.Strike(self: any, kind: Types.MarkKind, point: Vector2?)
 	self.Marks:Strike(kind, point)
 end
 
-function Stage.Step(self: any, dt: number, view: Types.CursorView, point: Vector2, jumped: boolean, hidden: boolean, pressed: boolean, hovering: boolean)
-	local unit = self:Unit()
-	local shown = slotOf(self, view.Sight)
+function Stage.Bare(self: any): boolean
+	return not self.Head.Ready and self.Aim < 0.5
+end
 
-	if shown then
-		shown.View = view
-	end
-
-	self.Root.Position = UDim2.fromOffset(point.X, point.Y)
-	self.Reveal = if jumped then 0 else math.min(self.Reveal + dt / Config.Reveal, 1)
-
-	local seen = if hidden then 0 else Motion.Out(self.Reveal)
-	local across, weight = 0, 0
+local function pose(self: any, chosen: Slot?, frame: Types.StageFrame, seen: number): Types.Pose
+	local tight = frame.Pressed or self.Marks:Showing()
+	local radius, open, opacity, gap, weight = 0, 0, 0, 0, 0
 
 	for _, slot: Slot in self.Slots do
-		slot.Shown = Motion.Ease(slot.Shown, if slot == shown then 1 else 0, Config.Swap, dt)
+		slot.Shown = Motion.Ease(slot.Shown, if slot == chosen then 1 else 0, Config.Swap, frame.Delta)
 
 		local visible = slot.Shown > 0.01
 		slot.Root.Visible = visible
 		if not visible then continue end
 
-		across += slot.Shown * slot.Sight:Step({
+		local share = slot.Shown
+		local stands = slot.Sight:Step({
 			View = slot.View,
-			Shown = slot.Shown * seen,
-			Unit = unit,
-			Delta = dt,
-			Pressed = pressed,
-			Hovering = hovering,
+			Shown = share * seen,
+			Unit = frame.Unit,
+			Delta = frame.Delta,
+			Pressed = tight,
+			Hovering = frame.Hovering,
 		})
-		weight += slot.Shown
+
+		radius += share * stands.Radius
+		open += share * stands.Open
+		opacity += share * stands.Opacity
+		gap += share * (stands.Gap or 0)
+		weight += share
 	end
 
-	if weight > 0 then
-		Ink.SetDot(self.Core, across / weight * unit, Ink.Palette.Bone, seen)
+	if weight <= 0 then return { Radius = 0, Open = 0, Opacity = 0 } end
+
+	return { Radius = radius / weight, Open = open / weight, Opacity = opacity / weight, Gap = gap / weight }
+end
+
+function Stage.Step(self: any, view: Types.CursorView, frame: Types.StageFrame)
+	local dt, point = frame.Delta, frame.Point
+	local chosen = slotOf(self, view.Sight)
+
+	if chosen then
+		chosen.View = view
 	end
 
-	self.Marks:Step(dt, point, unit)
+	self.Root.Position = UDim2.fromOffset(point.X, point.Y)
+	self.Reveal = if frame.Jumped then 0 else math.min(self.Reveal + dt / Config.Reveal, 1)
+
+	local aiming = frame.Locked or Config.Aiming[view.Phase or ""] == true
+	local seen = if frame.Hidden then 0 else Motion.Out(self.Reveal)
+
+	self.Aim = if frame.Jumped then (if aiming then 1 else 0) else Motion.Ease(self.Aim, if aiming then 1 else 0, Config.Swap, dt)
+	self.Away = Motion.Ease(self.Away, if frame.Covering and not self.Marks:Showing() then 1 else 0, Config.Swap, dt)
+
+	local stands = pose(self, chosen, frame, seen)
+	stands.Radius *= Motion.Lerp(Config.Scope.Small, 1, self.Aim)
+
+	self.Scope:Draw(stands, frame.Unit, stands.Opacity * seen * self.Aim * (1 - self.Away))
+	self.Head:Draw({
+		Shown = seen * (1 - self.Aim),
+		Unit = frame.Unit,
+		Delta = dt,
+		Pressed = frame.Pressed,
+		Hovering = frame.Hovering,
+	})
+
+	self.Marks:Step(dt, point, frame.Unit)
 end
 
 return Stage

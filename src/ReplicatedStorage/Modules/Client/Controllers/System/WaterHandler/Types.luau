@@ -50,6 +50,7 @@ export type WadeSettings = {
 	Interval: number,
 	FadeIn: number,
 	FadeOut: number,
+	Pitch: NumberRange,
 	Spray: boolean,
 	Crest: string,
 	CrestSpeed: number,
@@ -206,6 +207,7 @@ export type Config = {
 export type WearSound = {
 	Sound: Sound,
 	Volume: number,
+	Speed: number,
 	Tween: Tween?,
 }
 

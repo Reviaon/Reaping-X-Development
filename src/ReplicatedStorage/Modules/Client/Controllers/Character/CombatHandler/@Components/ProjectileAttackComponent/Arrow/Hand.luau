@@ -1,14 +1,18 @@
 --[[@
 	**Hand**: hides the weapon in this player's hand from the moment it's thrown until the server takes it
+	- One off a stack leaves the rest in the hand, so there the count going down is what says it was taken (`SupplyRules`)
 	- If the server hasn't by `Config.Throw.Confirm`, it refused: the weapon shows again and this client's thrown copy goes
 ]]
 local ProjectileService = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Combat/ProjectileService")
+
+local SupplyRules = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/SupplyRules")
 
 local Config = require("../Config")
 
 type Emptied = {
 	Character: Model,
 	Tool: Tool,
+	Left: number,
 	Parts: { BasePart },
 	Shot: string?,
 	At: number,
@@ -51,6 +55,7 @@ function Hand.Empty(character: Model, state)
 	local emptied: Emptied = {
 		Character = character,
 		Tool = tool,
+		Left = SupplyRules.Left(tool),
 		Parts = partsOf(character),
 		Shot = state.lastShot and state.lastShot.Id,
 		At = os.clock(),
@@ -66,6 +71,11 @@ function Hand.Update(state)
 
 	if emptied.Tool.Parent ~= emptied.Character then
 		state.emptied = nil
+		return
+	end
+
+	if SupplyRules.Left(emptied.Tool) ~= emptied.Left then
+		Hand.Reset(state)
 		return
 	end
 

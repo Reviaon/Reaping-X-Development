@@ -16,7 +16,11 @@
 	- **Footprints** (`Marks`): on soft ground (`Config.Marks.Materials`: sand and its gravel, pebble, dirt, mud, snow, salt) each plant leaves a faint, rounded print the size of the leg's sole, facing the way the foot points
 	  - Always dark black (`Config.Marks.Color`), held a few seconds then faded; pooled, the oldest reused once `Pool` are out
 	- **`Planted`** fires with the character, the leg and its speed on every plant, so anything else can move in time with the feet (`GearHandler`)
-	- **Sounds** (`Sounds`): each plant plays the kind's takes from `Storage.Sounds.Movement.FootstepsSfx` (Studio Sound instances, cloned as authored) from the leg, `Run` at `Config.Sounds.RunSpeed` and over, `Walk` under it
+	- **Sounds** (`Sounds`): each plant plays a random take of the floor's surface (`Surface/Surfaces`) from `Storage.Sounds.Movement.FootstepsSfx` (Studio Sound instances) from the leg, louder the faster the body moves
+	- **Landings** (`Landing`): a body coming back down plays its surface's landing from `LandSfx`, or one footstep of that surface where there is none, louder the further it dropped
+	  - A body has weight: the surface plays deeper, with a soft thud and its clothes over it (`Landing.Layers`), all of it lighter for a hop
+	  - Rolled out of (`Landing.Roll`): the landing, then clothes, a shoulder and the back over the ground, timed to the clip. A dodge plays the same clip with no landing before it, so it stays silent
+	- **Up a wall** (`Walls`): the climb's run is told by its clip, and each foot sounds the wall it lands on; the first is the whole body landing on it
 	- **Pebbles** (`Pebbles`): at sprint speed each plant flicks a few tiny blocks of the floor's material and colour back behind the runner
 	- **Under water** (`Config.Wet`) a foot raises no puff, leaves no print and kicks no pebbles; `WaterHandler/Wade` draws its crest instead
 	- **A new ground** is a new part under `Footstep` and lines in `Config.Kinds` / `Config.Materials`
@@ -30,14 +34,17 @@ FootstepHandler.Planted = Jloader.GlobalFunctions.Signal.new()
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local Clips = require("@self/Clips")
 local Config = require("@self/Config")
 local Ground = require("@self/Surface/Ground")
+local Landing = require("@self/Landing")
 local Marks = require("@self/Visuals/Marks")
 local Pebbles = require("@self/Visuals/Pebbles")
 local Prints = require("@self/Visuals/Prints")
 local Sounds = require("@self/Sounds")
 local Stride = require("@self/Stride")
 local Types = require("@self/Types")
+local Walls = require("@self/Walls")
 
 local FLAT = Vector3.new(1, 0, 1)
 local RESCAN = 0.5
@@ -79,6 +86,7 @@ local function watchOf(character: Model): Types.Watch?
 		Humanoid = humanoid,
 		Feet = feet,
 		Own = Players.LocalPlayer.Character == character,
+		Height = root.Position.Y,
 	}
 	watched[character] = watch
 
@@ -151,6 +159,38 @@ local function still(watch: Types.Watch): boolean
 	end
 
 	return watch.Stilled ~= nil and now - watch.Stilled < Config.StillGrace
+end
+
+local function land(watch: Types.Watch)
+	local now = os.clock()
+	local foot, drop = Landing.Of(watch, now)
+	if not foot then return end
+
+	local ground = Ground.Under(Stride.Tip(foot.Leg)) or Ground.Under(watch.Root.Position)
+	if not ground then return end
+
+	for _, other in watch.Feet do
+		other.PlantedAt = now
+	end
+
+	Sounds.Feet(foot.Leg, ground, drop)
+	watch.RollBy = now + Config.Landing.Roll.Within
+end
+
+local function roll(watch: Types.Watch)
+	if not watch.RollBy then return end
+
+	if os.clock() > watch.RollBy then
+		watch.RollBy = nil
+		return
+	end
+
+	local settings = Config.Landing.Roll
+	local track = Clips.Playing(watch.Humanoid, { [settings.Clip] = true })
+	if not track or track.TimePosition > settings.Early then return end
+
+	watch.RollBy = nil
+	Sounds.Roll(watch.Root, track.TimePosition, track.Speed)
 end
 
 local function step(watch: Types.Watch)
@@ -240,7 +280,10 @@ function FootstepHandler:Load()
 		end
 
 		for _, watch in watched do
+			land(watch)
+			roll(watch)
 			step(watch)
+			Walls.Step(watch)
 		end
 
 		Pebbles.Step(dt)

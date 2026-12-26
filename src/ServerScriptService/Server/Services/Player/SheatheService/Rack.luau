@@ -26,7 +26,7 @@ local function hang(character: Model, container: Model, sheathed: Types.Sheathed
 	if not centre or not limb then return end
 
 	local tool = sheathed.Tool
-	local piece, offset = WeaponModelService.Build(tool.Name, tool:GetAttribute(WeaponTiers.Attribute))
+	local piece, offset = WeaponModelService.Build(GearService.Weapon(tool), tool:GetAttribute(WeaponTiers.Attribute))
 	if not piece then return end
 
 	local pose = sheathed.Pose
@@ -37,7 +37,7 @@ local function hang(character: Model, container: Model, sheathed: Types.Sheathed
 
 	GearService.Hang({
 		Piece = piece,
-		Name = Config.Prefix .. tool.Name,
+		Name = Config.Prefix .. GearService.Weapon(tool),
 		Limb = limb,
 		Offset = placed * WeaponModelService.Offset(pose):Inverse() * offset,
 		Container = container,

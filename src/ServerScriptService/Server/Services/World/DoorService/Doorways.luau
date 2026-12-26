@@ -1,4 +1,5 @@
 local Doors = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Doors")
+local Prompts = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Interface/Prompts")
 
 local Config = require("./Config")
 local Leaf = require("./Leaf")
@@ -23,12 +24,12 @@ local function offer(leaf: Types.Leaf): Types.Doorway
 	anchor.Transparency = 1
 	anchor.Size = Vector3.one * 0.2
 
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = settings.Open
-	prompt.ObjectText = leaf.Kind.Label or settings.Label
-	prompt.MaxActivationDistance = settings.Reach
-	prompt.HoldDuration = settings.Hold
-	prompt.RequiresLineOfSight = false
+	local prompt = Prompts.new({
+		Action = settings.Open,
+		Object = leaf.Kind.Label or settings.Label,
+		Reach = settings.Reach,
+		Hold = settings.Hold,
+	})
 	prompt:AddTag(Doors.Config.Prompt)
 	prompt.Parent = anchor
 

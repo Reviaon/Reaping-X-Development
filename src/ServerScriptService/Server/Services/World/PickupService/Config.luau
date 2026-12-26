@@ -10,7 +10,6 @@ return {
 	Folder = { "World", "Visuals" }, --@ Under Workspace; arrows and footsteps already ignore it
 	Slack = 4, --@ Extra studs past a prompt's reach the server allows for lag
 
-	Lift = 0.05, --@ Studs a placed pickup sits off its surface
 	Ground = {
 		Ignored = { --@ Under Workspace; nothing in these counts as ground
 			{ "World", "Live" },

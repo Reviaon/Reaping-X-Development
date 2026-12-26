@@ -1,3 +1,4 @@
+local FallLibrary = require("@game/ReplicatedStorage/Libraries/CharacterLibrary/FallLibrary")
 local Paint = require("@game/ReplicatedStorage/Libraries/ProjectileLibrary/Paint")
 
 local Types = require("./Types")
@@ -7,11 +8,24 @@ local EARTH = Color3.fromRGB(132, 108, 82)
 
 return {
 	Smooth = 0.05, --@ Seconds a posed body's speed is evened out over
-	Sound = "Movement.Land.Limp",
-	Gain = NumberRange.new(0.7, 1.3), --@ Times its volume, from a fall that barely hurts to a deadly one; so are the next two
+	Body = { "Movement.ThudSfx", "Movement.ClothSfx" }, --@ The weight and the clothes, over the ground's own landing sound (`FootstepHandler`). Folders of Sound instances (place-only), tuned in Studio
+	Gain = NumberRange.new(1, 1.8), --@ Times the volume of all three, from a fall that barely hurts to a deadly one; `Shaken` runs over the same
+	Light = { Speed = NumberRange.new(10, FallLibrary.Falling), Gain = NumberRange.new(0.4, 1) }, --@ Studs/s down a limp body hits the ground at to be heard, and to be heard in full; and the share of the volume over that
+	Again = 0.35, --@ Seconds before the same body is heard hitting it again
 	Shake = "HeavyLand", --@ ShakeLibrary shape, for the one who fell,
 	Shaken = NumberRange.new(0.7, 1.6), --@ times this
 	Dip = 0.9, --@ Studs their view gives under it, as from the hardest landing (`LandComponent`)
+
+	Rush = { --@ A player falling through the air
+		Sound = "Movement.ClothFreefall", --@ A Sound instance (place-only)
+		From = 58, --@ Studs/s down it is started at, unheard,
+		Speed = NumberRange.new(68, 130), --@ and heard over, up to its full volume: 12 studs of fall to 43. A sprint jump comes down at 64
+		Gain = 1.4, --@ Times the sound's own volume there
+		Rate = NumberRange.new(0.94, 1.08), --@ Times its speed over the same
+		Fade = 0.08, --@ Seconds it is cut off in
+		Moved = 400, --@ Studs/s past which another player's body was moved, not falling
+		Barred = { "IsSwimming", "IsClimbing", "InPairScene", "InOpening" }, --@ Character attributes, any one true, under which nothing is falling
+	},
 
 	Dust = {
 		Range = 160, --@ Studs from the camera it is drawn within

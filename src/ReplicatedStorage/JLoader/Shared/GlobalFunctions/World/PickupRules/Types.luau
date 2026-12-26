@@ -1,3 +1,5 @@
+local Prompts = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Interface/Prompts/Types")
+
 export type Prompt = {
 	Action: string,
 	Reach: number,
@@ -10,10 +12,13 @@ export type PromptOverrides = {
 	Hold: number?,
 }
 
+export type Refusal = Prompts.Refusal
+
 export type Rule = {
 	Prompt: PromptOverrides?,
 	Watch: { string }?,
 	Allowed: ((player: Player, offer: Instance) -> boolean)?,
+	Refusal: ((player: Player, offer: Instance) -> Refusal?)?,
 }
 
 export type Content = {

@@ -70,6 +70,7 @@ local function Takes(Sounds: { Sound }, Owner: Instance): SoundTypes.Entry
 		Ids = {},
 		Templates = {},
 		Trim = {},
+		Lasts = {},
 		Pitch = Number(Owner, Config.PitchAttribute),
 		StartAt = Number(Owner, Config.StartAttribute),
 	}
@@ -81,6 +82,7 @@ local function Takes(Sounds: { Sound }, Owner: Instance): SoundTypes.Entry
 			table.insert(Entry.Ids, Id)
 			;(Entry.Templates :: any)[Id] = Sound
 			;(Entry.Trim :: any)[Id] = Number(Sound, Config.StartAttribute)
+			;(Entry.Lasts :: any)[Id] = Number(Sound, Config.LastsAttribute) or Number(Owner, Config.LastsAttribute)
 			Entry.Pitch = Entry.Pitch or Number(Sound, Config.PitchAttribute)
 		end
 	end

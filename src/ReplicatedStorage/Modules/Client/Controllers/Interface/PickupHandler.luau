@@ -1,5 +1,5 @@
 --[[@
-	**PickupHandler**: hides the prompts of pickups this player can't take
+	**PickupHandler**: turns off the prompts of pickups this player can't take, with the reason if there is one
 	- It asks the same `PickupRules` as the server, which still decides when one is triggered
 	- **Checked again** when a prompt streams in, the player gets a new body or dies, their tools change, or an attribute a rule watches changes
 ]]
@@ -10,6 +10,7 @@ local Jloader = require("@game/ReplicatedStorage/JLoader")
 local PickupHandler = Jloader.CreateHandler({ Name = script.Name })
 
 local GearService = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/GearService")
+local Prompts = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Interface/Prompts")
 local PickupRules = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/PickupRules")
 
 local TAG = PickupRules.Config.Tag
@@ -17,9 +18,13 @@ local TAG = PickupRules.Config.Tag
 local started = false
 
 local function check(prompt: Instance)
-	if prompt:IsA("ProximityPrompt") then
-		prompt.Enabled = PickupRules.Allowed(Players.LocalPlayer, prompt)
-	end
+	if not prompt:IsA("ProximityPrompt") then return end
+
+	local player = Players.LocalPlayer
+	local allowed = PickupRules.Allowed(player, prompt)
+
+	prompt.Enabled = allowed
+	Prompts.Refuse(prompt, if allowed then nil else PickupRules.Refusal(player, prompt))
 end
 
 local function refresh()

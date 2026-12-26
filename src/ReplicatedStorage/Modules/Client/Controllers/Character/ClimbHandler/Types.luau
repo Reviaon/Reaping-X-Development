@@ -1,6 +1,6 @@
 local RootMotion = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/RootMotion")
 
-export type State = "Hang" | "Shimmy" | "Reach" | "Lunge" | "Dyno" | "PullUp"
+export type State = "Run" | "Hang" | "Shimmy" | "Reach" | "Lunge" | "Dyno" | "PullUp" | "Catch"
 export type Side = "Left" | "Right"
 
 export type Corner = {
@@ -38,6 +38,7 @@ export type Node = {
 	Stand: (Vector3 | false)?, --@ Where the root ends up over the top, once looked at
 	Fall: number?, --@ Studs down from there to the ground, past a wall too thin to stand on
 	Low: number?, --@ Height the body is already at, for a wall gone over from the ground
+	Speed: number?, --@ Studs/s the body already has up the wall, for a leap out of a run
 	Part: BasePart,
 	Frame: CFrame,
 	Cell: Vector3,
@@ -94,6 +95,36 @@ export type Flight = {
 	Track: AnimationTrack,
 	Until: number,
 	Velocity: Vector3,
+	Onward: boolean?, --@ Out of a run up the wall: with the key still held it goes on over the top
+}
+
+export type Run = {
+	Normal: Vector3,
+	Right: Vector3,
+	Speed: number, --@ Studs/s up,
+	Across: number, --@ to the right,
+	In: number, --@ and toward the wall
+	Gap: number?, --@ Studs further from the face than it is run at
+	Side: number, --@ How far the keys point along the wall
+	Risen: number,
+	Budget: number,
+	Started: number,
+	Loose: number, --@ Seconds the key has been let go for
+	LookAt: number,
+	Goal: Node?,
+	Barred: { [Node]: boolean }, --@ Ledges a leap was found not to reach
+}
+
+--@ A clip of a ledge caught out of a fall: seconds long, until the keys count, and the hand it loses
+export type Grip = { Clip: string, Length: number, Free: number, Off: { Side: Side, From: number, To: number }? }
+
+export type Catch = {
+	Clip: Grip,
+	Track: AnimationTrack?,
+	Started: number,
+	Above: number, --@ Studs over its hang the body still is, or under it
+	Speed: number, --@ Studs/s up
+	Rate: number,
 }
 
 export type Launch = { Clip: string, Path: string, Rate: number, Aim: boolean? }

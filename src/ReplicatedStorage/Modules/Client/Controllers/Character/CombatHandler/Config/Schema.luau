@@ -25,6 +25,7 @@ Schema.Weapon = {
 	throw = "table",
 	flame = "table",
 	plain = "boolean",
+	fists = "boolean",
 }
 
 Schema.Flame = {
@@ -51,6 +52,8 @@ Schema.Projectile = {
 	face_rate = "number",
 	markers = "table",
 	aim_fov = "number",
+	drop_aim = "boolean",
+	drop_marks = "table",
 	aim_lock = "boolean",
 	equip_lock = "boolean",
 	pause_idle = "boolean",
@@ -72,6 +75,7 @@ Schema.Throw.model = nil
 Schema.Throw.quiver = nil
 Schema.Throw.from = "Vector3"
 Schema.Throw.damage = "number"
+Schema.Throw.rebounds = "boolean"
 Schema.Throw.lodge_time = "number"
 
 Schema.ProjectileArmPitch = {

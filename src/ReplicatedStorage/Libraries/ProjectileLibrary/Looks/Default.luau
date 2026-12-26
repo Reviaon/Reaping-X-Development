@@ -36,6 +36,8 @@ return {
 		Sound = "Weapons.Bow.Impact", --@ The struck surface's `Sound` is added to this
 		Pitch = NumberRange.new(0.8, 0.92),
 		Gain = 1.1,
+		Quiet = 0.5, --@ Share of that the gentlest strike is heard at,
+		Full = 160, --@ and the studs a second into the surface it is heard in full from
 		Scale = 1.2, --@ Times the debris a surface throws
 	},
 } :: Types.Look

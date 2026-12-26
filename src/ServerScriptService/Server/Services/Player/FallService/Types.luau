@@ -23,6 +23,7 @@ export type Limp = {
 
 export type Config = {
 	Floor: number,
+	Stood: number,
 	Look: number,
 	Deep: number,
 	Early: number,

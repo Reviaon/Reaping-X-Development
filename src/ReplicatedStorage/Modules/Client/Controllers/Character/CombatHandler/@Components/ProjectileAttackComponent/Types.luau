@@ -25,6 +25,15 @@ export type Stance = {
 	aim_line: string?,
 }
 
+export type Curve = {
+	Service: any,
+	Shot: any,
+	Ray: Ray,
+	Muzzle: Vector3,
+	View: CFrame,
+	Slope: number,
+}
+
 export type CursorStyle = {
 	Sight: string,
 	FollowHits: boolean?,
@@ -43,6 +52,7 @@ export type SightView = {
 	Arrows: number?,
 	Capacity: number?,
 	Steady: boolean,
+	Drops: { number }?,
 }
 
 return {}

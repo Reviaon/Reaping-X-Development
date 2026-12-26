@@ -46,7 +46,7 @@ local ROTATION_SPEED = 20
 local USE_SMOOTH_ROTATION = false
 local RETURN_RATE = 16 --@ How quickly the body comes round to the camera after a sprint let it face its own way; a swing, an aim or a block still faces at once
 local RETURN_SNAP = { IsAttacking = true, IsAiming = true, IsBlocking = true, IsDiving = true }
-local USE_DYNAMIC_INFLUENCE = false
+local USE_DYNAMIC_INFLUENCE = true
 
 --@ Dynamic camera offset (drift) — tune to taste.
 local ORIGIN_FOLLOW_SPEED = 20 --@ how fast the origin part catches up to the torso (lower = more drift)

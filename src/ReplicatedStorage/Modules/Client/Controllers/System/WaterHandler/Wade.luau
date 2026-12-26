@@ -9,6 +9,7 @@ local Types = require("./Types")
 
 local Wade = {}
 
+local random = Random.new()
 local template: Attachment? = nil
 local worn: Types.Wear? = nil
 local params = RaycastParams.new()
@@ -92,7 +93,7 @@ local function wear(root: BasePart): Types.Wear?
 			child.Enabled = false
 			table.insert(emitters, child)
 		elseif child:IsA("Sound") then
-			table.insert(sounds, { Sound = child, Volume = child.Volume })
+			table.insert(sounds, { Sound = child, Volume = child.Volume, Speed = child.PlaybackSpeed })
 			child.Volume = 0
 		end
 	end
@@ -125,6 +126,7 @@ local function switch(current: Types.Wear, on: boolean)
 	for _, entry in current.Sounds do
 		if on then
 			if not entry.Sound.IsPlaying then
+				entry.Sound.PlaybackSpeed = entry.Speed * random:NextNumber(Config.Wade.Pitch.Min, Config.Wade.Pitch.Max)
 				entry.Sound:Play()
 			end
 

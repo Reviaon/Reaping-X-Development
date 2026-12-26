@@ -41,6 +41,7 @@ return function(ClimbHandler)
 		local root: BasePart = self.Root
 		local rays = self:_rays()
 		local travel = math.max(root.AssemblyLinearVelocity:Dot(toward), 0) * Scan.Lead
+		local heavy = self:_heavy()
 
 		for _, degrees in Scan.Fan do
 			local direction = CFrame.Angles(0, math.rad(degrees), 0) * toward * (Scan.Reach + travel)
@@ -48,6 +49,10 @@ return function(ClimbHandler)
 			for _, height in Scan.Heights do
 				self:_found(workspace:Raycast(root.Position + UP * height, direction, rays), degrees == 0)
 			end
+		end
+
+		if heavy then
+			self:_found(workspace:Raycast(root.Position - UP * heavy * Scan.Below, toward * (Scan.Reach + travel), rays), true)
 		end
 	end
 
@@ -177,9 +182,9 @@ return function(ClimbHandler)
 		local now = os.clock()
 		if now < (self.TouchedAt or 0) then return false end
 
-		self.TouchedAt = now + Scan.Touch.Interval
-
 		local root: BasePart = self.Root
+		self.TouchedAt = if root.AssemblyLinearVelocity.Y > -Scan.Touch.Fast then now + Scan.Touch.Interval else now
+
 		local rays = self:_rays()
 		local added = false
 
@@ -187,18 +192,45 @@ return function(ClimbHandler)
 			local hit = workspace:Raycast(root.Position + UP * height, toward * Scan.Touch.Reach, rays)
 			if not hit or not wallish(hit.Normal) or not self:_climbable(hit.Instance) then continue end
 
-			local normal = (hit.Normal * FLAT).Unit
-			local lip: Lip? = self:_findTop(hit.Position, normal)
-			if not lip then continue end
-
-			local run, index = self:_beside(lip, normal)
-
-			if self:_addNode(if #run >= Scan.Run then "Ledge" else "Hold", lip, facing(run, index, normal)) then
+			if self:_read(hit) then
 				added = true
 			end
 		end
 
 		return added
+	end
+
+	--@ The lip over one point on a face, kept as a hold
+	function ClimbHandler:_read(hit: RaycastResult): boolean
+		local normal = (hit.Normal * FLAT).Unit
+		local lip: Lip? = self:_findTop(hit.Position, normal)
+		if not lip then return false end
+
+		local run, index = self:_beside(lip, normal)
+
+		return self:_addNode(if #run >= Scan.Run then "Ledge" else "Hold", lip, facing(run, index, normal))
+	end
+
+	--@ Every lip straight up a wall about to be run, read at once: the run is planned on them. What is to either side comes with the patches
+	function ClimbHandler:_readUp(toward: Vector3, reach: number, high: number)
+		local rays = self:_rays()
+		local position = self.Root.Position
+		local below: RaycastResult? = nil
+
+		for height = 0, high + Scan.Up.Pitch, Scan.Up.Pitch do
+			local hit = workspace:Raycast(position + UP * height, toward * reach, rays)
+			local ends = not hit or hit.Distance - (if below then below.Distance else 0) >= Scan.Lip
+
+			if below and ends and wallish(below.Normal) and self:_climbable(below.Instance) then
+				self:_read(below)
+			end
+
+			if hit and height % Scan.Up.Every < Scan.Up.Pitch then
+				self:_found(hit, true)
+			end
+
+			below = hit
+		end
 	end
 
 	function ClimbHandler:_scanPatch(patch: Types.Patch)

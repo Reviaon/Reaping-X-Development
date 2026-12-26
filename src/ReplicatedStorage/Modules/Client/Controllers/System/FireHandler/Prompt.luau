@@ -3,6 +3,7 @@ local Players = game:GetService("Players")
 local AmmoService = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Combat/AmmoService")
 local CombatConfig = require("@game/ReplicatedStorage/Modules/Client/Controllers/Character/CombatHandler/Config")
 local Fire = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/Fire")
+local Prompts = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Interface/Prompts")
 
 local Config = require("./Config")
 
@@ -37,11 +38,11 @@ local function make(triggered: () -> ()): (Attachment, ProximityPrompt)
 	local made = Instance.new("Attachment")
 	made.Name = "LightHeld"
 
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ObjectText = Config.Prompt.Object
-	prompt.HoldDuration = Config.Prompt.Hold
-	prompt.MaxActivationDistance = Fire.Config.Reach
-	prompt.RequiresLineOfSight = false
+	local prompt = Prompts.new({
+		Action = Config.Prompt.Actions.Fire,
+		Reach = Fire.Config.Reach,
+		Hold = Config.Prompt.Hold,
+	})
 	prompt.Triggered:Connect(triggered)
 	prompt.Parent = made
 

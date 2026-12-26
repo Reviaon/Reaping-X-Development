@@ -75,6 +75,22 @@ return {
 		Heavier = 2, --@ Times its gravity after: it no longer flies straight, so it comes down soon and stays easy to find
 	},
 
+	Rebound = { --@ A shot whose settings say `rebounds` (a rock) sticks in nothing: it bounces, tumbles and comes to rest on the ground. Harmless once it has struck anything
+		Bounce = 0.3, --@ As in `Glance`
+		Slide = 0.6,
+		Stray = 14,
+		Least = 3,
+		Inset = 0.1,
+		Life = 6,
+		Most = 6,
+		Heavier = 2, --@ As in `Skip`
+		Rest = 12, --@ Studs a second into the ground under which it stops there,
+		Floor = 0.7, --@ on ground at least this level (the up share of its normal)
+		Recoil = { Share = 0.1, Least = 8, Most = 16, Up = 0.8 }, --@ Off a body: the share of its speed it comes back with, between these many studs a second, and how far up that leans
+		Sink = 9, --@ Studs a second it goes down through water at, to lie on the bed
+		Bed = 200, --@ Most studs down a bed is looked for
+	},
+
 	Tumble = { Turns = 2, Time = 0.5 }, --@ Full turns end over end a shot turned aside makes, and the seconds they take, before it flies point first again
 
 	Chips = { --@ Bits of a struck surface (`Visual/Chips`)

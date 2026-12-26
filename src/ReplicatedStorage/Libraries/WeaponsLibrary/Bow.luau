@@ -55,6 +55,7 @@ return {
 		},
 		aim_fov = -8,
 		aim_line = "Subtle",
+		drop_aim = true, --@ An arrow comes down straight under the sight's dot, whatever lies behind the target
 		release_shake = "BowRelease",
 		sever_carry = 0.35,
 		unblockable = true, --@ Arrows land through a block and a counter

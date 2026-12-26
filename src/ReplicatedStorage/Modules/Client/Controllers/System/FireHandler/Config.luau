@@ -72,7 +72,6 @@ return {
 
 	Prompt = {
 		Actions = { Arrow = "Light arrow", Torch = "Light torch", Fire = "Light fire" },
-		Object = "Fire",
 		Hold = 0.35, --@ Seconds held
 		Poll = 0.1, --@ Seconds between looks for a fire in reach
 	},

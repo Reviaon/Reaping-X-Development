@@ -195,7 +195,7 @@ local function sound(entry, character: Model): Sound?
 	local root = host:FindFirstChild("HumanoidRootPart")
 	if not root then return nil end
 
-	return GlobalFunctions.SoundService:TryPlay(entry.Sound, { Parent = root, Number = entry.Number })
+	return GlobalFunctions.SoundService:TryPlay(entry.Sound, { Parent = root, Number = entry.Number, Gain = entry.Gain })
 end
 
 local function emit(entry, character: Model, start: CFrame?)
@@ -236,6 +236,34 @@ local function emit(entry, character: Model, start: CFrame?)
 
 	GlobalFunctions.ForgeVFX.emit(effect.Effect)
 	effect:SetRemoval(Config.Lifetime)
+end
+
+--@ What a clip joined part way is taken to have played: everything it is past, but for the last cue of each entry
+local function joined(pending: { { Entry: any, Time: number } }, position: number): { [any]: boolean }
+	local fired: { [any]: boolean } = {}
+	local latest: { [any]: any } = {}
+
+	for _, event in pending do
+		if event.Time > position then continue end
+
+		local before = latest[event.Entry]
+		local later = if before and before.Time > event.Time then before else event
+
+		fired[event] = true
+		latest[event.Entry] = later
+	end
+
+	for entry, event in latest do
+		fired[event] = nil
+
+		for _, other in pending do
+			if other.Entry == entry and other.Time > position and other.Time - position < Config.Joined then
+				fired[event] = true
+			end
+		end
+	end
+
+	return fired
 end
 
 local function onTrack(character: Model, track: AnimationTrack)
@@ -342,12 +370,18 @@ local function onTrack(character: Model, track: AnimationTrack)
 
 	if #pending > 0 then
 		local fired = {}
-		local last = 0
+		local last: number? = nil
 
 		table.insert(connections, RunService.Heartbeat:Connect(function()
 			local position = track.TimePosition
 
-			if position < last then
+			if not last and not track.Looped then
+				fired = joined(pending, position)
+			elseif not last then
+				for _, event in pending do
+					fired[event] = position - event.Time > Config.Passed --@ A loop entered part way in has not just played what comes before
+				end
+			elseif last and position < last then
 				table.clear(fired)
 			end
 

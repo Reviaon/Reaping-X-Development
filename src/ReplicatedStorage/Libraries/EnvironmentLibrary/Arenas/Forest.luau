@@ -70,6 +70,20 @@ return {
 		Day = { Rabbit = RABBITS, Frog = FROGS, Snake = SNAKES, Wolf = WOLVES_BY_DAY },
 		Night = { Rabbit = RABBITS, Snake = SNAKES, Wolf = WOLVES },
 	},
+	Supplies = { --@ What lies on the ground to collect, by `SupplyLibrary` name (`SupplyService/Scatter`)
+		Rock = {
+			Each = NumberRange.new(0, 2), --@ In each square of the arena, 64 studs a side
+			Near = { "Stone" }, --@ Map parts it lies by; a square with none of them gets none,
+			Reach = NumberRange.new(1, 7), --@ this many studs off one
+			Loose = 0.15, --@ but for this share, laid anywhere
+		},
+		Stick = {
+			Each = NumberRange.new(0, 3),
+			Near = { "Trunk" },
+			Reach = NumberRange.new(2, 12),
+			Loose = 0.05,
+		},
+	},
 	DayLength = 960, --@ Real seconds for a whole day
 	StartHour = 8, --@ Hour the clock reads when this arena starts
 	Sky = { --@ Terrain clouds and the wind; a weather's `Sky` changes only the keys it names

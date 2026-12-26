@@ -46,7 +46,7 @@ local Libraries = ReplicatedStorage:WaitForChild("Libraries")
 local AttributesLibrary = require(Libraries.CharacterLibrary.AttributesLibrary)
 local WeaponTiers = require(Libraries:WaitForChild("TierLibrary"):WaitForChild("WeaponTiers"))
 local ResolveTier = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/WeaponModelService/Tiers").Resolve
-local GearConfig = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/GearService/Config")
+local GearService = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/GearService")
 
 --@ WeaponsLibrary is a FOLDER of one ModuleScript per weapon, not a single table.
 --@ The module NAME is the weapon id and must match the Tool's name exactly.
@@ -443,7 +443,7 @@ function CharacterProfile:ApplyRig(Character : Model, Tool : Tool?)
 	CharacterProfile.ClearRig(Character)
 	Character:SetAttribute(WeaponTiers.EquippedAttribute, nil)
 
-	local WeaponName = if Tool and Tool:GetAttribute(GearConfig.Item) == nil then Tool.Name else nil
+	local WeaponName = if Tool and Tool:GetAttribute(GearService.Config.Item) == nil then GearService.Weapon(Tool) else nil
 
 	if not Tool or not WeaponName then
 		Character:SetAttribute("EquippedWeapon", nil)
@@ -545,7 +545,7 @@ function CharacterProfile:RigCharacter(Character : Model)
 
 	self._Trove:Connect(Character.ChildRemoved, function(Child)
 		if not Child:IsA("Tool") then return end
-		if Character:GetAttribute("EquippedWeapon") ~= Child.Name then return end
+		if Character:GetAttribute("EquippedWeapon") ~= GearService.Weapon(Child) then return end
 
 		--@ Fall through to whatever else is still equipped, if anything
 		self:ApplyRig(Character, Character:FindFirstChildOfClass("Tool"))

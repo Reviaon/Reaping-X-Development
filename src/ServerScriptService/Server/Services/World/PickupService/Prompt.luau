@@ -1,11 +1,12 @@
 --[[@
 	**Prompt**: the interaction a pickup offers players beside it
-	- It is Roblox's own ProximityPrompt, by Jae's choice (2026-11-30); its text, reach and hold come from `PickupRules`
+	- It is Roblox's own ProximityPrompt, by Jae's choice (2026-11-30), drawn by each client's `PromptHandler`; its text, reach and hold come from `PickupRules`
 	- It carries what's on offer as attributes, so each client's `PickupHandler` has all it needs once the prompt streams in
 ]]
 local CollectionService = game:GetService("CollectionService")
 
 local PickupRules = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/World/PickupRules")
+local Prompts = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Interface/Prompts")
 
 local Config = require("./Config")
 local Types = require("./Types")
@@ -20,12 +21,12 @@ function Prompt.Attach(part: BasePart, centre: Vector3, offer: Types.Offer, trig
 	anchor.Name = PickupRules.Config.Anchor
 	anchor.Position = part.CFrame:PointToObjectSpace(centre)
 
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = settings.Action
-	prompt.ObjectText = offer.Label or offer.Item
-	prompt.MaxActivationDistance = settings.Reach
-	prompt.HoldDuration = settings.Hold
-	prompt.RequiresLineOfSight = false
+	local prompt = Prompts.new({
+		Action = settings.Action,
+		Object = offer.Label or offer.Item,
+		Reach = settings.Reach,
+		Hold = settings.Hold,
+	})
 
 	local details: Types.Details = offer.Details or {}
 

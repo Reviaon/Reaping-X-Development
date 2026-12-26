@@ -6,6 +6,7 @@ export type Ground = {
 	Color: Color3,
 	Paint: Color3,
 	Kind: string,
+	Surface: string,
 	Wet: boolean,
 }
 
@@ -34,6 +35,12 @@ export type Watch = {
 	Feet: { Foot },
 	Own: boolean,
 	Stilled: number?,
+	Height: number,
+	Air: { Top: number, Since: number }?,
+	WallAt: number?,
+	WallClip: WallClip?,
+	WallTaken: boolean?,
+	RollBy: number?,
 }
 
 export type PebbleSettings = {
@@ -70,10 +77,49 @@ export type Textures = {
 	Surface: Color3,
 }
 
+export type SurfaceSettings = {
+	Attribute: string,
+	Fallback: string,
+	Materials: { [Enum.Material]: string },
+	Variants: { [Enum.Material]: { [string]: string } },
+	Names: { { Part: string, Surface: string } },
+}
+
 export type StepSounds = {
-	Kinds: { [string]: string },
-	RunSpeed: number,
+	Steps: string,
+	Lands: string,
+	Speed: NumberRange,
+	Gain: NumberRange,
 	Mute: { string },
+	Muted: string,
+}
+
+export type LandingSettings = {
+	Shared: { [string]: string },
+	Drop: NumberRange,
+	Gain: NumberRange,
+	Least: number,
+	Moved: number,
+	Barred: { string },
+	Rate: number,
+	Layers: { Layer },
+	Roll: Roll,
+}
+
+export type Layer = { Sound: string, At: number?, Rate: number?, Gain: NumberRange }
+
+export type Roll = {
+	Clip: string,
+	Within: number,
+	Early: number,
+	Cues: { { At: number, Sound: string, Rate: number?, Gain: number } },
+}
+
+export type WallClip = { Speed: number, Lands: number?, Plants: { { Leg: string, At: number } } }
+
+export type WallSettings = {
+	Reach: number,
+	Clips: { [string]: WallClip },
 }
 
 export type Config = {
@@ -101,7 +147,10 @@ export type Config = {
 	RayDepth: number,
 	Wet: number,
 	ColorAttribute: string,
+	Surfaces: SurfaceSettings,
 	Sounds: StepSounds,
+	Landing: LandingSettings,
+	Walls: WallSettings,
 	PrintPool: number,
 	Marks: MarkSettings,
 	Pebbles: PebbleSettings,

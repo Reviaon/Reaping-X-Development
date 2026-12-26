@@ -67,7 +67,7 @@ export type Config = {
 	},
 	Low: { Range: number, Poll: number, Last: number, Least: number, Steps: number, Puff: string },
 	Signals: { Most: number, Poll: number, Lift: number, Last: number, Least: number, Near: number, Widest: number, Clear: number, Far: number, Glow: number, Dusk: number },
-	Prompt: { Actions: { Arrow: string, Torch: string, Fire: string }, Object: string, Hold: number, Poll: number },
+	Prompt: { Actions: { Arrow: string, Torch: string, Fire: string }, Hold: number, Poll: number },
 	Hearths: { Range: number, Most: number, Poll: number },
 	Sounds: { Ignite: string, Burn: string, Hearth: string, Out: string, Fade: number },
 }

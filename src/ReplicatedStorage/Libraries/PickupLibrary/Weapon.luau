@@ -15,7 +15,7 @@ end
 
 local function has(place: Instance?, weapon: unknown, tier: string): boolean
 	for _, tool in GearService.Carried.Tools(place) do
-		if tool.Name == weapon and tierOf(tool) == tier then return true end
+		if GearService.Weapon(tool) == weapon and tierOf(tool) == tier then return true end
 	end
 
 	return false

@@ -86,6 +86,7 @@ return {
 	EffectTimeout = 10,
 	EffectFadeIn = 0.2,
 	EffectFadeOut = 0.4,
+	EffectPitch = NumberRange.new(0.92, 1.08), --@ Times its sounds' speed, drawn again each time they start
 
 	BodyEffect = "Movement.SwimBody", --@ ClientEffects paths, played here and relayed to every other client
 	SplashEffect = "Movement.WaterSplash",

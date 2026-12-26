@@ -2,6 +2,7 @@ local Types = require("./Types")
 
 return {
 	Floor = 5, --@ Studs under the root there must be something solid,
+	Stood = 1.8, --@ and at least this many, unless the body is limp: the root of one on its feet is 3 over the ground
 	Look = 0.5, --@ within this many seconds of the fall ending. With nothing there it was moved or held, not landed
 	Deep = 4.4, --@ Studs of water over that floor that break any fall: the depth a swim starts at (`SwimHandler`'s `StandColumn` + `StandMargin`)
 	Early = 0.5, --@ Seconds before the landing is seen here that a roll out of it may have been reported,

@@ -14,6 +14,8 @@ return {
 	Variants = "Variants", --@ Folder attribute: true makes the folder one sound whose Sound children are its takes (`Movement.FootstepsSfx.Grass.Walk`); otherwise every Sound is its own path (`Environment.GrassInteractSfx`)
 	PitchAttribute = "Pitch", --@ On a Variants folder or a Sound: share each play strays in pitch either way at random
 	StartAttribute = "StartAt", --@ On a Variants folder or a Sound: seconds into the file a play starts (a Sound's own wins)
+	LastsAttribute = "Lasts", --@ Seconds of the take heard, on a Sound or its folder; what follows is faded out
+	LastsFade = 0.12,
 	Separator = ".", --@ Joins path segments
 
 	Defaults = {

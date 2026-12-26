@@ -70,38 +70,43 @@ return {
 		Attribute = "SmearColor", --@ Color3 on a clothing piece that overrides its measured colours
 	},
 
-	Moves = { --@ Clips whose limbs smear, by name under `Storage.Animations`; a field left out takes the number above. Weapon swings are left out: theirs is in the weapon's own VFX
-		MeleeAttack1 = {},
-		MeleeAttack2 = {},
-		MeleeAttack3 = {},
-		MeleeAttack4 = {},
-		MeleeAttack5 = {},
-		MeleeAttack6 = {},
+	Moves = { --@ Groups of clips whose limbs smear, by name under `Storage.Animations`; `On` switches a whole group. A field left out takes the number above. Weapon swings are left out: theirs is in the weapon's own VFX
+		Fighting = {
+			On = true,
+			Clips = {
+				MeleeAttack1 = {},
+				MeleeAttack2 = {},
+				MeleeAttack3 = {},
+				MeleeAttack4 = {},
+				MeleeAttack5 = {},
+				MeleeAttack6 = {},
+				Push = { Floor = 24, Slash = 45 },
+				SprintPush = { Floor = 24, Slash = 45 },
+				TackleDive = { Floor = 26, Slash = 45 },
+				TackleMiss = { Floor = 26, Slash = 45 },
+				TackleHitAttacker = { Floor = 24, Slash = 45 },
+			},
+		},
 
-		UniversalSprintAnim = { Floor = 24, Calm = true, Limbs = LIMBS, Under = LEGS }, --@ `Calm`: for a clip that loops. The limb never goes, and it keeps one set of teeth a swing in its true colour, because drawings on every stride flicker. `Under`: the limbs that still smear while a stronger clip (a held weapon) has the rest
-
-		UniversalJumpAnim = { Floor = 24, Slash = 40 },
-		UniversalSprintJump = { Floor = 24, Slash = 60, Most = 4, Leap = { 0.08, 0.2 } }, --@ `Leap`: moments of the clip, in seconds, that every limb is drawn, along its path through the air, body and all. For a leap, where the body is fast and the limbs are not. Also the jump out of a slide
-		UniversalSprintFall = { Floor = 26, Calm = true, Under = LEGS },
-		UniversalLightLand = { Floor = 24, Slash = 45 },
-		UniversalHeavyLand = { Floor = 26, Slash = 45 },
-
-		DiveForward = { Floor = 26, Slash = 45 },
-		DiveLeft = { Floor = 26, Slash = 45 },
-		DiveRight = { Floor = 26, Slash = 45 },
-		DiveBackward = { Floor = 26, Slash = 45 },
-
-		SlideWindup = { Floor = 24, Slash = 45 },
-
-		SwimBoost = { Floor = 30, Slash = 45 },
-		SwimDive = { Floor = 30, Slash = 45 },
-		SwimDive2 = { Floor = 30, Slash = 45 },
-
-		Push = { Floor = 24, Slash = 45 },
-		SprintPush = { Floor = 24, Slash = 45 },
-		TackleDive = { Floor = 26, Slash = 45 },
-		TackleMiss = { Floor = 26, Slash = 45 },
-		TackleHitAttacker = { Floor = 24, Slash = 45 },
-		UniversalRecoveryAnimation = { Floor = 26, Slash = 45 },
+		Movement = { --@ Off since playtesters took it for a dropped frame rate, and it did not suit the game's style
+			On = false,
+			Clips = {
+				UniversalSprintAnim = { Floor = 24, Calm = true, Limbs = LIMBS, Under = LEGS }, --@ `Calm`: for a clip that loops. The limb never goes, and it keeps one set of teeth a swing in its true colour, because drawings on every stride flicker. `Under`: the limbs that still smear while a stronger clip (a held weapon) has the rest
+				UniversalJumpAnim = { Floor = 24, Slash = 40 },
+				UniversalSprintJump = { Floor = 24, Slash = 60, Most = 4, Leap = { 0.08, 0.2 } }, --@ `Leap`: moments of the clip, in seconds, that every limb is drawn, along its path through the air, body and all. For a leap, where the body is fast and the limbs are not. Also the jump out of a slide
+				UniversalSprintFall = { Floor = 26, Calm = true, Under = LEGS },
+				UniversalLightLand = { Floor = 24, Slash = 45 },
+				UniversalHeavyLand = { Floor = 26, Slash = 45 },
+				DiveForward = { Floor = 26, Slash = 45 },
+				DiveLeft = { Floor = 26, Slash = 45 },
+				DiveRight = { Floor = 26, Slash = 45 },
+				DiveBackward = { Floor = 26, Slash = 45 },
+				SlideWindup = { Floor = 24, Slash = 45 },
+				SwimBoost = { Floor = 30, Slash = 45 },
+				SwimDive = { Floor = 30, Slash = 45 },
+				SwimDive2 = { Floor = 30, Slash = 45 },
+				UniversalRecoveryAnimation = { Floor = 26, Slash = 45 },
+			},
+		},
 	},
 } :: Types.Config

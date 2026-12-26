@@ -6,6 +6,27 @@ export type Limp = {
 	Height: number,
 	Down: number,
 	Fall: FallLibrary.Fall,
+	Again: number,
+}
+
+export type Faller = {
+	Root: BasePart,
+	Height: number,
+	Down: number,
+	Sound: Sound?,
+	Volume: number,
+	Speed: number,
+}
+
+export type RushSettings = {
+	Sound: string,
+	From: number,
+	Speed: NumberRange,
+	Gain: number,
+	Rate: NumberRange,
+	Fade: number,
+	Moved: number,
+	Barred: { string },
 }
 
 export type DustSettings = {
@@ -22,11 +43,14 @@ export type DustSettings = {
 
 export type Config = {
 	Smooth: number,
-	Sound: string,
+	Body: { string },
 	Gain: NumberRange,
+	Light: { Speed: NumberRange, Gain: NumberRange },
+	Again: number,
 	Shake: string,
 	Shaken: NumberRange,
 	Dip: number,
+	Rush: RushSettings,
 	Dust: DustSettings,
 }
 

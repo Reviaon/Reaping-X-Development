@@ -42,6 +42,15 @@ export type Bounce = {
 
 export type Skip = Bounce & { Speed: number, Heavier: number }
 
+export type Rebound = Bounce & {
+	Heavier: number,
+	Rest: number,
+	Floor: number,
+	Recoil: { Share: number, Least: number, Most: number, Up: number },
+	Sink: number,
+	Bed: number,
+}
+
 export type Sway = { Angle: number, Rate: number, Settle: number }
 
 export type Body = { Tip: CFrame, Rest: CFrame, Length: number }
@@ -82,6 +91,7 @@ export type Config = {
 	Water: Sink,
 	Glance: Bounce,
 	Skip: Skip,
+	Rebound: Rebound,
 	Tumble: { Turns: number, Time: number },
 	Chips: { Most: number, Fall: number, Drag: number, Reach: number, Shrink: number },
 	Impact: { Full: number, Least: number, Range: number, Lift: number },

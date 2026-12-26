@@ -1,5 +1,6 @@
 local RunService = game:GetService("RunService")
 
+local RagdollService = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Combat/RagdollService")
 local FallLibrary = require("@game/ReplicatedStorage/Libraries/CharacterLibrary/FallLibrary")
 
 local Config = require("./Config")
@@ -11,15 +12,17 @@ local bodies: { [Instance]: Types.Body } = {}
 
 local SOLES = { Vector3.zero, Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis }
 
---@ The middle of a body can hang over an edge its feet are on.
+--@ The middle of a body can hang over an edge its feet are on. One that is up against the edge with its chest, on the way to catching it, is on nothing
 local function floorUnder(character: Instance, root: BasePart): Vector3?
 	local params = RaycastParams.new()
 	params.FilterDescendantsInstances = { character }
 	params.RespectCanCollide = true
 
+	local least = if character:GetAttribute(RagdollService.Settings.EnabledAttribute) then 0 else Config.Stood
+
 	for _, offset in SOLES do
 		local hit = workspace:Raycast(root.Position + offset, Vector3.yAxis * -Config.Floor, params)
-		if hit then return hit.Position end
+		if hit and hit.Distance >= least then return hit.Position end
 	end
 
 	return nil

@@ -44,14 +44,103 @@ return {
 	Wet = 0.2, --@ Studs of water over a floor from which nothing dry comes off it: no puffs, prints or pebbles, no dust under a slide or a fallen body
 	ColorAttribute = "FootstepColor", --@ Color3 attribute on a floor part that sets its print colour outright, over `Textures`
 
-	Sounds = { --@ A step sound from the planted leg, picked by the ground's kind and the speed
-		Kinds = { --@ Kind -> sound path the gait name is added to; a kind left out is silent. The takes are Sound instances under Storage.Sounds.Movement.FootstepsSfx.<Kind>.<Walk|Run> (place-only), tuned in Studio
-			Grass = "Movement.FootstepsSfx.Grass",
-			Sand = "Movement.FootstepsSfx.Sand",
-			Ground = "Movement.FootstepsSfx.Stone",
+	Surfaces = { --@ What a floor sounds like: the name of its folder of takes under `Sounds.Steps`. A new surface is a new folder there and a line here
+		Attribute = "FootstepSurface", --@ String attribute on a floor part that names its surface outright
+		Fallback = "Stone",
+		Materials = {
+			[Enum.Material.Grass] = "Grass",
+			[Enum.Material.LeafyGrass] = "Grass",
+			[Enum.Material.Ground] = "Dirt",
+			[Enum.Material.Pebble] = "Gravel",
+			[Enum.Material.Sand] = "Sand",
+			[Enum.Material.Salt] = "Sand",
+			[Enum.Material.Mud] = "Mud",
+			[Enum.Material.Snow] = "Snow",
+			[Enum.Material.Glacier] = "Snow",
+			[Enum.Material.Wood] = "Wood",
+			[Enum.Material.WoodPlanks] = "Wood",
+			[Enum.Material.Metal] = "Metal",
+			[Enum.Material.CorrodedMetal] = "Metal",
+			[Enum.Material.Foil] = "Metal",
+			[Enum.Material.DiamondPlate] = "Grate",
+			[Enum.Material.Marble] = "Tile",
+			[Enum.Material.CeramicTiles] = "Tile",
+			[Enum.Material.ClayRoofTiles] = "Tile",
+			[Enum.Material.RoofShingles] = "Tile",
+			[Enum.Material.Glass] = "Glass",
+			[Enum.Material.Ice] = "Glass",
+			[Enum.Material.Carpet] = "Carpet",
+			[Enum.Material.Fabric] = "Carpet",
+			[Enum.Material.Leather] = "Carpet",
+			[Enum.Material.Cardboard] = "Carpet",
 		},
-		RunSpeed = 22, --@ Studs/s across the floor a step counts as running (`.Run`), under it walking (`.Walk`)
-		Mute = { "Running" }, --@ Roblox's default character sounds on the root, silenced on watched bodies so steps aren't doubled
+		Variants = { --@ Material -> MaterialVariant -> surface, for a texture that isn't what its material says
+			[Enum.Material.Plastic] = {
+				["wood wall"] = "Wood",
+				["Wood grey"] = "Wood",
+				carpet = "Carpet",
+				tiles = "Tile",
+			},
+			[Enum.Material.Ground] = { StylizedDirt = "Mud", StylizedDirt_2 = "Mud" }, --@ Jae: it looks like mud
+			[Enum.Material.Rock] = { StylizedRock = "Gravel" }, --@ Loose stones; the other rock textures are solid
+		},
+		Names = { --@ A piece of the part's name, in lower case -> surface, for parts drawn by a SurfaceAppearance; the first found wins
+			{ Part = "carpet", Surface = "Carpet" },
+			{ Part = "cardboard", Surface = "Carpet" },
+			{ Part = "book", Surface = "Carpet" },
+			{ Part = "tile", Surface = "Tile" },
+			{ Part = "cage", Surface = "Grate" },
+			{ Part = "car body", Surface = "Vehicle" },
+			{ Part = "car interior", Surface = "Vehicle" },
+			{ Part = "metal", Surface = "Metal" },
+			{ Part = "treadmill", Surface = "Metal" },
+			{ Part = "wood", Surface = "Wood" },
+			{ Part = "trunk", Surface = "Wood" },
+		},
+	},
+
+	Sounds = { --@ Sound instances (place-only), tuned in Studio: a folder of takes for each surface, one picked at random and strayed in pitch by the folder's `Pitch`
+		Steps = "Movement.FootstepsSfx",
+		Lands = "Movement.LandSfx",
+		Speed = NumberRange.new(6, 26), --@ Studs/s across the floor over which a step grows
+		Gain = NumberRange.new(0.4, 1), --@ from this share of its volume to this one: a crouch is quiet, a sprint is full
+		Mute = { "Running", "Landing" }, --@ Roblox's default character sounds on the root, silenced on watched bodies so ours aren't doubled,
+		Muted = "Muted", --@ in a SoundGroup of this name
+	},
+
+	Landing = { --@ A body coming back down: the surface's own sound under `Sounds.Lands`, or one of its footsteps where it has none, with `Layers` over it
+		Shared = { Gravel = "Dirt" }, --@ Surface -> the one whose landing it uses
+		Drop = NumberRange.new(1.5, 16), --@ Studs down from its highest point: under the first there is no landing, and the second is the loudest. A standing jump drops about 7
+		Gain = NumberRange.new(0.8, 1.6), --@ Times the sound's volume over that
+		Rate = 0.86, --@ Times the surface's own speed on the feet: deeper, as a grown body
+		Layers = { --@ On the feet only; a limp body brings its own (`FallHandler`). Gain over the same drops
+			{ Sound = "Movement.ThudSfx", Rate = 0.82, Gain = NumberRange.new(0.2, 0.8) }, --@ Its weight
+			{ Sound = "Movement.ClothSfx", At = 0.05, Rate = 0.95, Gain = NumberRange.new(0.25, 0.7) }, --@ Its clothes, as the knees give
+		},
+		Roll = { --@ A landing rolled out of (`RollHandler`)
+			Clip = "DiveForward", --@ The dodge's clip too, so it only counts as it starts on a touchdown:
+			Within = 0.3, --@ seconds of one,
+			Early = 0.35, --@ and no further into the clip than this
+			Cues = { --@ Seconds into the clip, each running into the next: folding over, a shoulder on the ground, the back over it, and up
+				{ At = 0.14, Sound = "Movement.ClothSfx", Gain = 0.6 },
+				{ At = 0.42, Sound = "Movement.ThudSfx", Rate = 0.9, Gain = 0.45 },
+				{ At = 0.46, Sound = "Movement.ClothSfx", Gain = 0.9 },
+				{ At = 0.62, Sound = "Movement.ClothSfx", Rate = 1.05, Gain = 0.4 },
+			},
+		},
+		Least = 0.12, --@ Seconds it must have been off the ground
+		Moved = 0.02, --@ Studs up or down in a frame that make another player's body worth a look; a level one costs no ray
+		Barred = { "IsSwimming", "IsClimbing", "RagdollEnabled", "InPairScene", "InOpening" }, --@ Character attributes, any one true, under which it isn't landing on its feet. A limp body is `FallHandler`'s
+	},
+
+	Walls = { --@ Feet on a wall (`ClimbHandler`), in the wall's own sound
+		Reach = 3, --@ Studs ahead of a foot the wall is looked for
+		Clips = { --@ Seconds into each clip a foot takes the wall, and the studs/s it sounds like. `Lands`: the first is the whole body coming onto the wall, as from a drop of that many studs
+			WallRun = { Speed = 26, Lands = 9, Plants = { { Leg = "Right Leg", At = 0.07 }, { Leg = "Left Leg", At = 0.4033 } } }, --@ A sprint's, as each one is a hard drive
+			ClimbCatch = { Speed = 30, Plants = { { Leg = "Left Leg", At = 0.22 }, { Leg = "Right Leg", At = 0.26 }, { Leg = "Right Leg", At = 0.66 } } }, --@ Both feet slam in, one slips and is put back
+			ClimbCatchLeft = { Speed = 30, Plants = { { Leg = "Left Leg", At = 0.7 }, { Leg = "Right Leg", At = 0.86 } } },
+			ClimbCatchRight = { Speed = 30, Plants = { { Leg = "Right Leg", At = 0.7 }, { Leg = "Left Leg", At = 0.86 } } },
+		},
 	},
 
 	PrintPool = 8, --@ Copies of each kind's part, used in turn, so a recolour never repaints prints still fading

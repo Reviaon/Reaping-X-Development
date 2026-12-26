@@ -159,6 +159,7 @@ export type Config = {
 	EffectTimeout: number,
 	EffectFadeIn: number,
 	EffectFadeOut: number,
+	EffectPitch: NumberRange,
 	BodyEffect: string,
 	SplashEffect: string,
 	SplashSpeed: number,
@@ -226,7 +227,7 @@ export type Worn = {
 	Attachment: Attachment,
 	Rest: Vector3,
 	Emitters: { ParticleEmitter },
-	Sounds: { { Sound: Sound, Volume: number } },
+	Sounds: { { Sound: Sound, Volume: number, Speed: number } },
 	Active: boolean,
 }
 

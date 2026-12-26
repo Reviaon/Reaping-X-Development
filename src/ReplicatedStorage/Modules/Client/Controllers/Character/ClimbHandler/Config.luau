@@ -8,7 +8,7 @@ return {
 
 	Refused = { --@ Nothing is grabbed under these
 		"IsSwimming", "IsRagdolled", "IsStunned", "GuardBroken", "IsAttacking", "IsBlocking", "IsAiming", "IsDiving", "IsSliding",
-		"IsLandRolling", "IsLanding", "IsTackling", "IsPushing", "IsSprintPushing", "IsCarrying", "IsPlacing", "IsGettingUp", "IsEngulfed", "InPairScene", "InOpening",
+		"IsLanding", "IsTackling", "IsPushing", "IsSprintPushing", "IsCarrying", "IsPlacing", "IsGettingUp", "IsEngulfed", "InPairScene", "InOpening",
 	},
 	Broken = { "IsRagdolled", "IsStunned", "GuardBroken", "IsTackling", "IsEngulfed", "InPairScene", "InOpening" }, --@ These tear a climber off. So does losing any health
 
@@ -37,11 +37,14 @@ return {
 			Interval = 0.03,
 			Reach = 3.2,
 			Heights = { 4, 2.6, 1.2 }, --@ Above the root; between them they see every lip that can be caught
+			Fast = 40, --@ Falling at this many studs/s it is every frame, since the hands are only level with a ledge for two or three
 		},
 		Reach = 7, --@ How far ahead a face is looked for in the air
 		Lead = 0.2, --@ Seconds of travel added to that
+		Below = 0.15, --@ In a fall, the face the body will be at in this many seconds is read first
 		Fan = { 0, 35, -35 }, --@ Degrees either side of the way the keys point
 		Heights = { -3, 0.5, 3, 5.5, 8 }, --@ Above the root. Straight ahead and highest is read first, since a jump leaves little time
+		Up = { Pitch = 0.8, Every = 5 }, --@ Between rays straight up a wall about to be run, and between the patches opened on the way
 		Around = { --@ The patches kept ready round the one in hand, in patches right and up, the likeliest first
 			Vector2.new(0, 0), Vector2.new(0, 1), Vector2.new(1, 0), Vector2.new(-1, 0), Vector2.new(0, -1),
 			Vector2.new(1, 1), Vector2.new(-1, 1), Vector2.new(1, -1), Vector2.new(-1, -1),
@@ -126,19 +129,45 @@ return {
 		Out = { Stiffness = 150, Damping = 24 }, --@ In to the face from however far off it was caught
 	},
 
-	Catch = { --@ Taking a ledge out of the air: a key held toward it, and the hands near enough
+	Catch = { --@ Taking a ledge out of the air: a key held toward it, or falling into it with none held, and the hands near enough
 		Low = 1, --@ Least a ledge may be above the root
 		High = 4.2, --@ and most
 		Across = 2.7,
 		Facing = 0.4, --@ How squarely the keys must point at it
 		Rise = 6, --@ Not while still going up faster than this: a jump that clears the ledge should
-		Fall = 46, --@ Nor while falling faster: about 5 studs of drop, past which nobody's hands hold
+		Fallen = 25, --@ Studs fallen past which nobody's hands hold. A sprint jump to a ledge level with its take-off reaches it 10 down, and to one 15 lower, 24
+		Bare = 55, --@ Studs/s down from which it is a fall: more than a standing jump lands at (50). The hands go out with no key held, and take the weight in a hang even with Space held
+		Drift = 4, --@ With none held, the way the body moves is where it reaches if it moves at least this fast, else the way it faces
 		Lockout = 0.35, --@ The hold just lost can't be caught again for this long
 		LetGo = 0.45, --@ Nothing is caught this soon after letting go on purpose
-		Give = 0.45, --@ Studs the view gives as the weight comes onto the hands, at the fastest catch
+		Give = 0.8, --@ Studs the view gives as the weight comes onto the hands, at the fastest catch
+
+		Weight = { --@ What a fall does to the arms that stop it. The times are the clips' own (`tools/climb-catch.luau`)
+			From = 35, --@ Studs/s down from which they feel it: 3 studs fallen
+			Bump = 0.1, --@ Seconds that speed still counts once the wall has stopped the body
+			Low = 0.1, --@ Least the ledge may then be above the root: the hands have it on the way past
+			Torn = 9, --@ Studs fallen from which one hand is torn off
+			Stretch = 0.55, --@ Studs past its hang the body is let down at most, on top of what the clip stretches
+			Least = 14, --@ How hard it is drawn back under the hands, a second
+			Grip = 0.06, --@ Seconds a hand takes to close on the ledge, or to be torn off it
+			Fade = 0.05,
+			Clips = {
+				Both = { Clip = "ClimbCatch", Length = 0.9, Free = 0.5 },
+				Left = { Clip = "ClimbCatchLeft", Length = 1.45, Free = 1, Off = { Side = "Right", From = 0.2, To = 0.9 } }, --@ Named for the hand that holds
+				Right = { Clip = "ClimbCatchRight", Length = 1.45, Free = 1, Off = { Side = "Left", From = 0.2, To = 0.9 } },
+			},
+			Brace = { --@ The hands going out for it
+				Clip = "ClimbReach",
+				Ahead = 0.25, --@ Seconds before they are level with a ledge
+				Level = 1.2, --@ Studs above the root that clip has them
+				Linger = 0.1, --@ Seconds they stay out once nothing is coming
+				Fade = 0.1,
+			},
+		},
 	},
 
 	LetGo = { Enum.KeyCode.C, Enum.KeyCode.ButtonB },
+	Sink = 0.15, --@ Seconds down is held, with no hold below to go to, before that lets go too
 	Leap = { Enum.KeyCode.Space, Enum.KeyCode.ButtonA },
 	Buffer = 0.4, --@ Seconds a Space pressed too early is remembered, with the way held then; it goes off the moment the hands are free
 	WindUp = 0.07, --@ Seconds of a leap's clip kept before the body sets off. The rest is crouch, felt as a late key
@@ -258,7 +287,85 @@ return {
 		},
 	},
 
+	WallRun = { --@ Up a face too tall to vault, into whatever its top calls for: over it, a leap, or a hang. Walked up to, run at or leapt at, it goes as high
+		Clip = { --@ `WallRun`: two strides to a loop, played at the pace it was made for
+			Length = 0.6667,
+			Plants = { Right = 0.07, Left = 0.4033 }, --@ Seconds into it each foot takes the wall
+			Lead = 0.05, --@ Seconds before that it is joined on, for the foot already in front
+		},
+		Out = 1.3, --@ How far off the face the root runs, at which the clip's feet are on it
+
+		From = { --@ What starts one
+			Speed = 14, --@ Studs/s into the wall from which its speed still counts
+			Late = 0.25, --@ this many seconds after the wall has stopped the body. A walk is 10, a sprint 30
+			Foot = { Near = 2.4, PerStud = 0.1 }, --@ Studs from the wall for Space on foot, and this much more for every stud/s
+			Air = { Speed = 8, Near = 1.6, PerStud = 0.07 }, --@ The same for a leap that meets one, going at least this fast into it
+			Leaving = 30, --@ Going up faster than this it has left the floor: the steepest slope is run up slower
+			Fall = 12, --@ Not while falling faster than this
+		},
+		Face = { --@ and what sort of wall
+			Heights = { 0, 3, 4.6 }, --@ It must be there at all of these above the root. A lower top is caught or vaulted
+			Lean = 0.4, --@ Least upright a face may be, as how far its normal points up or down
+			Break = 1.5, --@ Most its depth may differ between those
+			Width = 0.7, --@ Either side it must also be there
+			Facing = 0.8, --@ How squarely it must be run at
+			Clear = 2.5, --@ Studs clear overhead
+		},
+
+		Rise = { Most = 13, Least = 3 }, --@ Studs over the ground a run carries the body, what a leap had already risen included; and the least it adds to one
+		Speed = { First = 17, Last = 8, Side = 5, Rate = 18 }, --@ Studs/s up as it begins and ends, and along the wall with a side key held. The feet were animated at about 14
+		Responsiveness = 200,
+
+		Follow = { --@ How the body keeps to the face
+			Heights = { -1.5, 1.2 }, --@ Where the face is felt for, from the root
+			Reach = 2,
+			Most = 9,
+			Rate = 15,
+			Turn = 9,
+			Coming = 3, --@ Still this far off it,
+			Held = 0.6, --@ the climb is slowed by this share, so the first foot lands before the body goes up
+			Margin = 0.3,
+		},
+
+		Held = 0.38, --@ How squarely the keys must point into the wall to go on
+		Release = 0.12, --@ Seconds without that and it is over: a hold in reach is taken, or the body drops off
+		Crest = 2.6, --@ The top this far above the root is gone over: just where the vault's hands have it at that speed
+		Past = 0.7, --@ Studs the hands may pass a ledge with room on top before it is hung from after all
+		Onward = 14, --@ Studs/s it goes into the vault with, of which `PullUp.Carry` is left on top
+		Off = 4, --@ Studs/s out from the wall as a run with nowhere to go drops off
+
+		Goal = {
+			Interval = 0.06,
+			Across = 6, --@ Studs to the side a ledge may be,
+			Deep = 3, --@ and nearer or further than the face
+			Facing = 0.6,
+			Looks = 3, --@ Tops checked for room in one go
+			Top = 5, --@ What room on top is worth, in studs across
+			PerAcross = 1.2,
+			PerUp = 0.3,
+			Pull = 4, --@ Studs to the side the side keys ask for
+		},
+
+		Leap = {
+			Best = 6, --@ Studs up to the hang the leap is made from
+			Early = 0.5, --@ and how much before that it may go
+			Either = 5, --@ From this near either foot will do
+			Least = 2.4, --@ Studs run before it, at the start's best guess
+			After = 0.2, --@ Seconds run before it
+			Short = 1.5, --@ Any nearer and the hands take it without one
+			Under = 4.5, --@ This near above it is run all the way,
+			Beside = 1.5, --@ if it isn't further to the side than this
+			Fresh = 0.1, --@ Space pressed later than this into the run leaps at once
+		},
+		Push = { --@ The foot each leap's clip leaves the wall from
+			Up = "Right", Left = "Right", Right = "Left",
+			Straight = 24, --@ Degrees off straight up that still count as up
+			Lasts = 0.1, --@ Seconds a foot drives for
+		},
+	},
+
 	Clips = {
+		Run = "WallRun",
 		Hang = "CatHang",
 		HangFree = "CatHangOverhang",
 		ShimmyLeft = "ClimbShimmyLeft",

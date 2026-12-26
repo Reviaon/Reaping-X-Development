@@ -4,14 +4,26 @@ return {
 
 	MinEntrySpeed = 24, --@ Flat studs/s the run needs to drop into a slide; slower, the crouch key just crouches
 	EntryBoost = 16, --@ Studs/s the drop adds on top of the run; a 35 studs/s sprint drops in at 51 (12 read slightly slow)
-	MaxSpeed = 60, --@ Studs/s cap, downhill included
+	MaxSpeed = 60, --@ Studs/s cap on dropping in; only a slope takes it past this
 
 	Friction = 17, --@ Studs/s² lost on flat ground, times the floor's material share; from a 34 studs/s sprint on flat grass 2.0 s and 57 studs
 	GravityScale = 0.4, --@ Share of world gravity that pulls the slide along a slope, both ways
 	EndSpeed = 11, --@ Studs/s the slide stands up below
 	MinTime = 0.4, --@ Seconds before it may stand up on speed
-	MaxTime = 2.4, --@ Seconds one slide lasts at most, even downhill
+	MaxTime = 2.4, --@ Seconds one slide lasts at most; downhill none of it is spent
 	Cooldown = 2.5, --@ Seconds after a slide before the next can start
+
+	Downhill = { --@ Ground that falls away the way the slide goes keeps it going, faster the steeper it is, for as long as it lasts
+		Grade = 0.07, --@ Rise over run from which it counts as downhill (0.07 is 4 degrees),
+		Full = 0.25, --@ and as fully downhill (14 degrees)
+		Friction = 0.3, --@ Share of the friction left there. From about 8 degrees the slide gains speed
+		MaxSpeed = 88, --@ Studs/s
+		Recover = 1.5, --@ Seconds of `MaxTime` given back for each one spent going down, so the level ground after it has a slide left in it
+		Smooth = 10, --@ How fast the slope is taken in; higher is quicker, and lets every bump through
+		Rest = 3, --@ Studs from the root to the floor on a level one,
+		Reach = 3, --@ how many more it may drop away by under a slide this fast for the body to be kept on it instead of flying off,
+		Speed = 60, --@ and that speed; slower reaches less
+	},
 
 	TurnRate = 150, --@ Degrees per second the movement keys (or a held key under a turning camera) bend the slide; at the 47 studs/s drop that carves about an 18-stud radius (60 read as locked to one direction)
 	TurnCost = 0.2, --@ Share of speed lost per 180 degrees turned
@@ -74,6 +86,12 @@ return {
 	CameraDrop = -1.3, --@ Studs the camera sinks with the body through the slide; rises back as it ends (`CameraHandler:HoldHeight`)
 
 	Fov = -8, --@ Degrees held on the camera's FOV through the slide (sprint holds -15)
+	Rush = { --@ The view opening up as a slope speeds the slide up, on top of `Fov`
+		Speed = NumberRange.new(48, 88), --@ Studs/s it opens over
+		Fov = 30, --@ Degrees wider at the most
+		Open = 2.5, --@ How fast it follows a gain,
+		Close = 3.5, --@ and a loss, which goes on after the slide has ended
+	},
 
 	Dust = "Movement.SlideDust", --@ ClientEffects path of the dust laid under the slide, played here and relayed to every other client; "" for none
 }

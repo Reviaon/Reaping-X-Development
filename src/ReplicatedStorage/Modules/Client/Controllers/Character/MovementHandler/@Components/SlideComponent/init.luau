@@ -128,7 +128,7 @@ local function step(state: State, dt: number)
 	end
 
 	Motion.Face(state, dt)
-	Feel.Step(state)
+	Feel.Step(state, dt)
 
 	state.velocity.VectorVelocity = state.direction * state.speed
 end
@@ -182,6 +182,8 @@ function SlideComponent:Activate(controller, _fade: number?, onEnd: ((reason: Re
 		direction = Motion.UnitOr(run, look),
 		speed = math.min(run.Magnitude + Config.EntryBoost, Config.MaxSpeed),
 		began = now,
+		spent = 0,
+		grade = 0,
 		grounded = now,
 
 		finished = false,
@@ -193,6 +195,7 @@ function SlideComponent:Activate(controller, _fade: number?, onEnd: ((reason: Re
 		existing:Destroy()
 	end
 
+	Motion.Begin(state)
 	scope(controller).active = state
 
 	controller.StatusService:SetStatus(character, Config.Status, true, nil, Config.Source)

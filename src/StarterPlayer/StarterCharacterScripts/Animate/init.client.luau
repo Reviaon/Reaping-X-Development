@@ -448,7 +448,7 @@ end
 
 function getTool()	
 	for _, kid in ipairs(Figure:GetChildren()) do
-		if kid.className == "Tool" then return kid end
+		if kid.className == "Tool" and kid:GetAttribute("WeaponId") == nil then return kid end --@ What's collected (`SupplyService`) hangs in the hand, with no pose of its own
 	end
 	return nil
 end

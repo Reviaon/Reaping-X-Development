@@ -24,6 +24,7 @@ export type Config = {
 	Joint: string,
 	SwayTag: string,
 	SwayAttribute: string,
+	Weapon: string,
 	Item: string,
 }
 

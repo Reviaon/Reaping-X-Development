@@ -33,6 +33,7 @@ function Phase.Resolve(controller, state): Types.SightView?
 		Arrows = AmmoService.Count(character),
 		Capacity = AmmoService.Capacity(character),
 		Steady = controller.StatusService:CheckStatuses(character, Config.Steady),
+		Drops = state.drops,
 	}
 end
 

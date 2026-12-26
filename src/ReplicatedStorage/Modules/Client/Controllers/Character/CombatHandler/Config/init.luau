@@ -7,8 +7,9 @@ local Ranged = require("@self/Ranged")
 local Scaling = require("@self/Scaling")
 local Schema = require("@self/Schema")
 
-local GearConfig = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/GearService/Config")
+local GearService = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/GearService")
 
+local GearConfig = GearService.Config
 local ResolveIndexed = Scaling.ResolveIndexed
 local ResolveNumber = Scaling.ResolveNumber
 
@@ -59,9 +60,10 @@ function CombatConfig:WeaponListener(controller, trove, onChanged: (weaponId: st
 	if not Character then return end
 
 	local existing = Character:FindFirstChildOfClass("Tool")
-	if existing and self.WeaponConfig[existing.Name] then
-		controller:Set("EquippedWeapon", existing.Name)
-		if onChanged then onChanged(existing.Name) end
+	local worn = existing and GearService.Weapon(existing)
+	if worn and self.WeaponConfig[worn] then
+		controller:Set("EquippedWeapon", worn)
+		if onChanged then onChanged(worn) end
 	end
 
 	self:UpdateWeaponConfig(controller)
@@ -74,20 +76,22 @@ function CombatConfig:WeaponListener(controller, trove, onChanged: (weaponId: st
 			return
 		end
 
-		if not self.WeaponConfig[child.Name] then
+		local weapon = GearService.Weapon(child)
+
+		if not self.WeaponConfig[weapon] then
 			warn("[CombatConfig] Tool '" .. child.Name .. "' has no WeaponConfig entry, ignoring.")
 			return
 		end
 
-		controller:Set("EquippedWeapon", child.Name)
+		controller:Set("EquippedWeapon", weapon)
 		self:UpdateWeaponConfig(controller)
 
-		if onChanged then onChanged(child.Name) end
+		if onChanged then onChanged(weapon) end
 	end)
 
 	trove:Connect(Character.ChildRemoved, function(child)
 		if not child:IsA("Tool") then return end
-		if controller:Get("EquippedWeapon") == child.Name then
+		if controller:Get("EquippedWeapon") == GearService.Weapon(child) then
 			controller:Remove("EquippedWeapon")
 
 			self:UpdateWeaponConfig(controller)
@@ -149,12 +153,14 @@ function CombatConfig:ResolveEquippedWeapon(controller): string?
 		return attrWeapon
 	end
 
-	return equippedTool.Name
+	return GearService.Weapon(equippedTool)
 end
 
 function CombatConfig:ResolveWeaponId(controller): string
 	local equipped = self:ResolveEquippedWeapon(controller)
-	if equipped then
+	local data = equipped and self.WeaponConfig[equipped]
+
+	if equipped and not (data and data.fists) then
 		return equipped
 	end
 

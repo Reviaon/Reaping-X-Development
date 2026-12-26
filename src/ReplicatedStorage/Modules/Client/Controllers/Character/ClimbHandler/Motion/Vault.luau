@@ -71,7 +71,7 @@ return function(ClimbHandler)
 		return nil, 0, 0
 	end
 
-	--@ Space on foot: over whatever is in front, however far down the other side
+	--@ Space on foot: over whatever is in front, however far down the other side, or up what is too tall for that
 	function ClimbHandler:_vault()
 		if self.Active or self.Spent or self.Humanoid.FloorMaterial == Enum.Material.Air or os.clock() < (self.NoCatchUntil or 0) then return end
 		if self.Character:GetAttribute("IsCrouching") or not self:_allowed() then return end
@@ -81,6 +81,8 @@ return function(ClimbHandler)
 
 		if node then
 			self:Start(node, true)
+		elseif toward then
+			self:_runUp(toward, false)
 		end
 	end
 
@@ -94,6 +96,15 @@ return function(ClimbHandler)
 		end
 
 		return false
+	end
+
+	--@ Out of a run up the wall, on over the top in one go while the key into it is still held. Let go of, it hangs
+	function ClimbHandler:_onward(node: Node)
+		local toward: Vector3? = self:_toward()
+		if not toward or -toward:Dot(node.Normal) < Settings.WallRun.Held then return end
+
+		self.Came = -node.Normal * Settings.WallRun.Onward
+		self:_over(if self:_leaping() then nil else Vault.Auto.Drop)
 	end
 
 	--@ When the clip's body is as far up as this one already is
@@ -118,6 +129,7 @@ return function(ClimbHandler)
 		self:_endStep()
 		self.Node = node
 		self.Move = nil
+		self.Run = nil
 		self:_movers(false)
 		self:_setState("PullUp")
 

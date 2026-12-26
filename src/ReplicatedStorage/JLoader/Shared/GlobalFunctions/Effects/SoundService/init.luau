@@ -2,6 +2,7 @@ local ContentProvider = game:GetService("ContentProvider")
 local TweenService = game:GetService("TweenService")
 
 local SoundTypes = require("./SoundTypes")
+local Config = require("@self/Config")
 local Registry = require("@self/Registry")
 local Emitter = require("@self/Emitter")
 local Tracker = require("@self/Tracker")
@@ -88,6 +89,16 @@ function SoundService:Play(Path: string, Options: SoundTypes.PlayOptions?): Soun
 	end
 
 	Sound:Play()
+
+	local Lasts = Entry.Lasts and Entry.Lasts[Id]
+	if Lasts and not Sound.Looped then
+		task.delay(Lasts / math.max(Sound.PlaybackSpeed, 0.05), function()
+			if Sound.Parent then
+				self:Stop(Sound, Config.LastsFade)
+			end
+		end)
+	end
+
 	return Sound
 end
 

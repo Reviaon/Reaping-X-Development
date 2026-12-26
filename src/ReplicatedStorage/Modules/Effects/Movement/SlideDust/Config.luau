@@ -9,5 +9,5 @@ return {
 	Repaint = 0.1, --@ Seconds between floor colour checks
 	Turn = 1, --@ Flat studs/s the body must move for the dust to turn with it; slower keeps the last facing
 	Linger = 1.6, --@ Seconds a finished slide's dust stays so its last particles play out (the longest Recolor lives 1.5)
-	Timeout = 6, --@ Seconds a slide's dust stays at most if its stop never arrives (a slide lasts 2.4 at most)
+	Timeout = 30, --@ Seconds a slide's dust stays at most if its stop never arrives; a long slope keeps one going
 } :: Types.Config

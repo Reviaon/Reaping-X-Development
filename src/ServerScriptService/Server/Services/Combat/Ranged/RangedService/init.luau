@@ -441,7 +441,9 @@ function RangedService:Strike(shot, character: Model, victim: Model, hitPosition
 		Jloader.GetService("FireService"):Ignite(victim, if limb then limb.Name else hitPosition, nil, character)
 	end
 
-	if shot.Id then
+	if shot.Rebounds then
+		Ricochet.Rebound(self, shot, character, hitPosition, velocity, settings.Ricochet)
+	elseif shot.Id then
 		getLandingService():Lodge(shot, victim)
 	end
 

@@ -59,13 +59,15 @@ local function burst(kind: string, surface: ProjectileLibrary.Surface, point: Ve
 	end)
 end
 
-local function heard(look: ProjectileLibrary.Look, surface: ProjectileLibrary.Surface, point: Vector3, share: number)
+local function heard(look: ProjectileLibrary.Look, surface: ProjectileLibrary.Surface, point: Vector3, into: number)
 	local settings = look.Impact
+	local least = settings.Quiet
+	local share = math.clamp(into / settings.Full, 0, 1)
 
 	SoundService:TryPlay(surface.Heard or `{settings.Sound}.{surface.Sound}`, {
 		Position = point,
 		PlaybackSpeed = random:NextNumber(settings.Pitch.Min, settings.Pitch.Max),
-		Gain = settings.Gain * (0.5 + 0.5 * share),
+		Gain = settings.Gain * (least + (1 - least) * share),
 	})
 end
 
@@ -75,7 +77,7 @@ function Impact.Strike(look: ProjectileLibrary.Look, result: RaycastResult, velo
 	local into = math.abs(velocity:Dot(result.Normal))
 	local share = math.clamp(into / Config.Impact.Full, Config.Impact.Least, 1)
 
-	heard(look, surface, result.Position, share)
+	heard(look, surface, result.Position, into)
 
 	if (workspace.CurrentCamera.CFrame.Position - result.Position).Magnitude > Config.Impact.Range then return end
 

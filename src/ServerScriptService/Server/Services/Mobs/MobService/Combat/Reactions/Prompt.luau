@@ -1,10 +1,11 @@
 --[[@
 	**Prompt**: the interaction a mob offers the players beside it
-	- **For now** it is Roblox's own ProximityPrompt; this module is the only place that knows, so the proper UI replaces it here and nothing else changes
+	- It is a ProximityPrompt from `Prompts`, drawn by each client's `PromptHandler` like every other
 	- **Offer:** `Prompt.Offer(mob, offer, answered)` puts it up `offer.offset` studs from the mob's root; `answered(character)` runs on the server for a living player who triggers it from within `offer.reach`
 	- **One at a time:** a second offer replaces the first; `Prompt.Withdraw(mob)` takes it down, and it goes with the mob
 ]]
 local MobTypes = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Character/MobTypes")
+local Prompts = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Interface/Prompts")
 local Perception = require("../../Senses/Perception")
 
 local NAME = "MobPrompt"
@@ -31,12 +32,12 @@ function Prompt.Offer(mob, offer: MobTypes.Offer, answered: (character: Model) -
 	anchor.Name = NAME
 	anchor.Position = offer.offset or Vector3.zero
 
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = offer.action
-	prompt.ObjectText = offer.object or ""
-	prompt.MaxActivationDistance = offer.reach
-	prompt.HoldDuration = offer.press or 0
-	prompt.RequiresLineOfSight = false
+	local prompt = Prompts.new({
+		Action = offer.action,
+		Object = offer.object,
+		Reach = offer.reach,
+		Hold = offer.press,
+	})
 	prompt.Parent = anchor
 
 	prompt.Triggered:Connect(function(player)

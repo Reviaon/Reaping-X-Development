@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Jloader = require("@game/ReplicatedStorage/JLoader")
 local Config = require("@self/Config")
 
+local random = Random.new()
 local template: Attachment? = nil
 
 local function fetch(): Attachment?
@@ -84,7 +85,7 @@ return function(info)
 			end
 		elseif descendant:IsA("Sound") then
 			descendant.Volume *= volume
-			descendant.PlaybackSpeed *= pitch
+			descendant.PlaybackSpeed *= pitch * random:NextNumber(Config.Stray.Min, Config.Stray.Max)
 			descendant:Play()
 		end
 	end

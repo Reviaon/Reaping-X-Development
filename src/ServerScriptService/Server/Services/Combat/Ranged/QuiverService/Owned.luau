@@ -5,7 +5,7 @@ local Owned = {}
 
 local function firstIn(place: Instance?): string?
 	for _, tool in GearService.Carried.Tools(place) do
-		local data = CombatConfig.WeaponConfig[tool.Name]
+		local data = CombatConfig.WeaponConfig[GearService.Weapon(tool)]
 		local name = data and data.projectile and data.projectile.quiver
 
 		if typeof(name) == "string" then return name end
