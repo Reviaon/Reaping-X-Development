@@ -56,6 +56,8 @@ return {
 		aim_fov = -8,
 		aim_line = "Subtle",
 		drop_aim = true, --@ An arrow comes down straight under the sight's dot, whatever lies behind the target
+		hold_shake = 1, --@ The arms tire at full draw and tremble more the longer it is held; the aim itself stays steady
+		lean = true, --@ Q and E lean out to the side while aiming
 		release_shake = "BowRelease",
 		sever_carry = 0.35,
 		unblockable = true, --@ Arrows land through a block and a counter
@@ -104,7 +106,8 @@ return {
 					},
 				},
 				under = { "draw", "fire" }, --@ Phases that play over the hold clip, which keeps their legs
-				aim_line = "Sight", --@ Crouched, the aim line is a straight faded sight with no drop or landing marker: exact on direction, but range is the archer's call. The arrow still flies its arc
+				hold_shake = 0.5, --@ Braced: half the standing shake
+				flight = { speed = 1.2, gravity = 0.4 }, --@ Shares of the tier's own: a flatter, faster arrow that falls about a quarter as far
 				speeds = {
 					draw = 7 / 18, --@ The 0.58 s crouched draw stretched to the standing draw's 1.5 s
 				},

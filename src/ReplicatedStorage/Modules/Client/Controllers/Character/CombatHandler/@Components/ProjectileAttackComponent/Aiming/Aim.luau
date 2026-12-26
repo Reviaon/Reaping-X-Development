@@ -3,6 +3,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Config = require("../Config")
 local Drop = require("./Drop")
+local Types = require("../Types")
 
 local Aim = {}
 
@@ -74,11 +75,11 @@ function Aim.Point(controller, projectile): Vector3
 	return controller.ProjectileService.Surface(ray.Origin, point) or point
 end
 
-local function pointFor(controller, state, projectile, muzzle: Vector3?): Vector3
+local function pointFor(controller, state, projectile, muzzle: Vector3?, stance: string?): Vector3
 	if projectile.drop_aim ~= true or not muzzle then return Aim.Point(controller, projectile) end
 
 	local ray, from = sight(projectile)
-	local curve = Drop.Curve(controller, projectile, muzzle, ray)
+	local curve = Drop.Curve(controller, projectile, muzzle, ray, stance)
 
 	state.drops = if typeof(projectile.drop_marks) == "table" then Drop.Marks(curve, projectile.drop_marks, from) else nil
 
@@ -103,13 +104,13 @@ local function turnFor(root: BasePart, muzzle: Vector3?, axis: Vector3?, distanc
 	return math.atan2(through.X, -through.Y)
 end
 
-function Aim.Face(controller, state, projectile, dt: number, muzzle: Vector3?, axis: Vector3?)
+function Aim.Face(controller, state, projectile, dt: number, muzzle: Vector3?, axis: Vector3?, stance: string?)
 	local root = controller.HumanoidRootPart
 	local Humanoid = controller.Humanoid
 	if not root or not Humanoid then return end
 
-	local point = pointFor(controller, state, projectile, muzzle)
 	local origin = root.Position
+	local point = pointFor(controller, state, projectile, muzzle, stance)
 	local offset = point - origin
 	local flat = Vector3.new(offset.X, 0, offset.Z)
 
@@ -161,7 +162,22 @@ local function across(Character: Model, torso: BasePart, pivot: Vector3, angle: 
 	return CFrame.new(pivot) * CFrame.fromAxisAngle(axis, angle) * CFrame.new(-pivot)
 end
 
-function Aim.PitchArms(Character: Model, view, settings, target: number, dt: number)
+--@ The tremble of tired arms, which turns both of them and what they hold as one
+local function trembling(Character: Model, torso: BasePart, pivot: Vector3, shake: Types.Turn?): CFrame?
+	local pitch = shake and across(Character, torso, pivot, shake.Pitch)
+
+	return if shake and pitch then pitch * CFrame.new(pivot) * CFrame.Angles(0, shake.Yaw, 0) * CFrame.new(-pivot) else nil
+end
+
+--@ Where something the arms hold would be without the tremble, so the aim is taken from steady arms
+function Aim.Steady(Character: Model, view, at: CFrame): CFrame
+	local torso = Character:FindFirstChild("Torso")
+	if not view.armShake or not torso or not torso:IsA("BasePart") then return at end
+
+	return torso.CFrame * view.armShake:Inverse() * torso.CFrame:Inverse() * at
+end
+
+function Aim.PitchArms(Character: Model, view, settings, target: number, dt: number, shake: Types.Turn?)
 	local torso = Character:FindFirstChild("Torso")
 	if not torso or typeof(settings) ~= "table" then return end
 
@@ -179,6 +195,7 @@ function Aim.PitchArms(Character: Model, view, settings, target: number, dt: num
 
 	view.armPitch = current
 	view.armSettings = settings
+	view.armShake = nil
 	view.baseC0 = view.baseC0 or setmetatable({}, { __mode = "k" })
 
 	local joints: { Motor6D } = {}
@@ -191,7 +208,7 @@ function Aim.PitchArms(Character: Model, view, settings, target: number, dt: num
 		local base = view.baseC0[joint]
 
 		if not base then
-			if current == 0 then continue end
+			if current == 0 and not shake then continue end
 
 			base = joint.C0
 			view.baseC0[joint] = base
@@ -203,17 +220,30 @@ function Aim.PitchArms(Character: Model, view, settings, target: number, dt: num
 
 	if #joints == 0 then return end
 
-	local turn = if settings.axis == pitch.AcrossAim then across(Character, torso, pivot / #joints, current) else nil
+	pivot /= #joints
+
+	local aimed = settings.axis == pitch.AcrossAim
+	local turn = if aimed then across(Character, torso, pivot, current) else nil
+	local tremble = if aimed then trembling(Character, torso, pivot, shake) else nil
+
+	if turn and tremble then
+		turn = tremble * turn
+		view.armShake = tremble
+	end
 
 	for _, joint in joints do
 		local base = view.baseC0[joint]
 
 		joint.C0 = if turn then turn * base else CFrame.new(base.Position) * CFrame.Angles(current, 0, 0) * base.Rotation
 
-		if current == 0 then
+		if current == 0 and not tremble then
 			view.baseC0[joint] = nil
 		end
 	end
+end
+
+function Aim.ArmsMoved(view): boolean
+	return (view.armPitch or 0) ~= 0 or view.armShake ~= nil
 end
 
 function Aim.RestoreArms(view)
@@ -225,6 +255,7 @@ function Aim.RestoreArms(view)
 
 	view.baseC0 = nil
 	view.armPitch = 0
+	view.armShake = nil
 end
 
 function Aim.SendPitch(controller, state)

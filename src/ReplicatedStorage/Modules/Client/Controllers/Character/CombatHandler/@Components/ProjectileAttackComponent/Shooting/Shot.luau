@@ -7,6 +7,8 @@ local Fire = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Wor
 local Config = require("../Config")
 local Weapon = require("../Weapon")
 local Aim = require("../Aiming/Aim")
+local Peek = require("../Aiming/Peek")
+local Stance = require("../Pose/Stance")
 local Nock = require("../Arrow/Nock")
 local Sounds = require("./Sounds")
 local Cursor = require("../Aiming/Cursor")
@@ -28,13 +30,20 @@ local function victimOf(instance: Instance?): Model?
 end
 
 local function clear(controller, root: BasePart, tip: Vector3): Vector3
-	local from = root.Position + Vector3.yAxis * Config.FallbackOriginHeight
+	local from = root.Position + Vector3.yAxis * Config.FallbackOriginHeight + Peek.Lead(controller, root)
 	local reach = tip - from
 	if reach.Magnitude < Config.MinShotDistance then return tip end
 
 	local result = workspace:Raycast(from, reach, controller.ProjectileService.Params({ Shooter = controller.Character }))
 
 	return if result then result.Position - reach.Unit * Config.MuzzleSkin else tip
+end
+
+--@ The nocked arrow's tip as steady arms would hold it
+local function tipOf(controller, state, projectile): CFrame?
+	local arrow = Nock.Arrow(state, projectile)
+
+	return if arrow then Aim.Steady(controller.Character, state, controller.ProjectileService.Tip(arrow)) else nil
 end
 
 local function muzzleOf(controller, state, projectile, root: BasePart): Vector3?
@@ -45,8 +54,8 @@ local function muzzleOf(controller, state, projectile, root: BasePart): Vector3?
 		return root.CFrame * pitched
 	end
 
-	local arrow = Nock.Arrow(state, projectile)
-	return if arrow then controller.ProjectileService.Tip(arrow).Position else nil
+	local tip = tipOf(controller, state, projectile)
+	return if tip then tip.Position else nil
 end
 
 local function originOf(controller, state, projectile, root: BasePart): Vector3
@@ -64,10 +73,9 @@ function Shot.Muzzle(controller, state, projectile): (Vector3?, Vector3?)
 		return muzzleOf(controller, state, projectile, root), nil
 	end
 
-	local arrow = Nock.Arrow(state, projectile)
-	if not arrow then return nil, nil end
+	local tip = tipOf(controller, state, projectile)
+	if not tip then return nil, nil end
 
-	local tip = controller.ProjectileService.Tip(arrow)
 	return tip.Position, tip.XVector
 end
 
@@ -83,7 +91,7 @@ function Shot.Build(controller, state, projectile)
 		direction = root.CFrame.LookVector
 	end
 
-	return controller.ProjectileService.NewShot(origin, direction, projectile, controller.Character)
+	return controller.ProjectileService.NewShot(origin, direction, projectile, controller.Character, nil, Stance.Name(controller, projectile))
 end
 
 function Shot.Fire(controller, state, projectile)
@@ -102,7 +110,7 @@ function Shot.Fire(controller, state, projectile)
 	controller.ProjectileService.Kindle(shot, Fire.IsLit(controller.Character))
 
 	if relay then
-		relay.ReportShot:Fire(weaponId, shot.Origin, shot.Direction, shot.FiredAt, id)
+		relay.ReportShot:Fire(weaponId, shot.Origin, shot.Direction, shot.FiredAt, id, shot.Stance)
 	end
 
 	controller.ProjectileService.Fire(shot, {
@@ -120,7 +128,7 @@ function Shot.Fire(controller, state, projectile)
 	})
 end
 
-function Shot.Observe(controller, shooter, weaponId, origin, direction, firedAt, id, tier, litAt, speed)
+function Shot.Observe(controller, shooter, weaponId, origin, direction, firedAt, id, tier, litAt, speed, stance)
 	if shooter == controller.Character then return end
 	if typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3" or typeof(firedAt) ~= "number" then return end
 
@@ -135,7 +143,7 @@ function Shot.Observe(controller, shooter, weaponId, origin, direction, firedAt,
 	if typeof(speed) == "number" then
 		shot = controller.ProjectileService.Fallen(origin, direction, speed, projectile, named)
 	else
-		shot = controller.ProjectileService.NewShot(origin, direction, projectile, thrower, named)
+		shot = controller.ProjectileService.NewShot(origin, direction, projectile, thrower, named, if typeof(stance) == "string" then stance else nil)
 		Sounds.Release(thrower, projectile)
 	end
 

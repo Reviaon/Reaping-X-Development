@@ -10,8 +10,8 @@ local Types = require("../Types")
 
 local Drop = {}
 
-function Drop.Curve(controller, projectile, muzzle: Vector3, ray: Ray): Types.Curve
-	local shot = controller.ProjectileService.NewShot(muzzle, ray.Direction, projectile, controller.Character)
+function Drop.Curve(controller, projectile, muzzle: Vector3, ray: Ray, stance: string?): Types.Curve
+	local shot = controller.ProjectileService.NewShot(muzzle, ray.Direction, projectile, controller.Character, nil, stance)
 
 	local view = workspace.CurrentCamera.CFrame
 	local ahead = view:VectorToObjectSpace(ray.Direction)

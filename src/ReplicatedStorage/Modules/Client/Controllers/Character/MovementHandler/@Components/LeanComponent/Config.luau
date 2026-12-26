@@ -22,6 +22,18 @@ return {
 	OwnerAttribute = "RootJointOwner", --@ Set by whatever has taken the root joint (the swim); Lean stands aside while it's there
 	UprightDuringImpulse = true,
 
+	Peek = { --@ Leaning out while aiming (`Peek`), at its fullest
+		Scope = "Peek", --@ Controller scope whose `Share` says how far this player leans
+		Attribute = "ProjectileLean", --@ The same for others, from the server
+		Hips = { "Left Hip", "Right Hip" },
+		Pivot = Vector3.new(0, -1, 0), --@ In the torso: the waist it tips over at
+		Tilt = math.rad(24),
+		Sink = 0.2, --@ Studs the torso drops, which keeps it from lifting off the far leg
+		Rate = 13, --@ How quickly another player's lean is followed
+		Still = 0.01,
+		Snap = { "IsRagdolled", "InPairScene", "IsClimbing", "IsSwimming" }, --@ Something else has the body: the lean is gone at once
+	},
+
 	Others = { --@ Everyone else's lean, worked out here from how they move; nothing is sent
 		Range = 70, --@ Studs from the camera
 		LeastRange = 0.4, --@ Share of that kept at the lowest Detail scale

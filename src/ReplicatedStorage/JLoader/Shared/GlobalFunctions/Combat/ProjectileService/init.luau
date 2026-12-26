@@ -70,25 +70,38 @@ function ProjectileService.Tier(projectile, shooter: Model?)
 	return tierSettings(projectile, ProjectileService.TierName(shooter))
 end
 
-function ProjectileService.NewShot(origin: Vector3, direction: Vector3, projectile, shooter: Model?, tierName: string?)
+--@ How one of the weapon's `stances` changes a shot's flight, as shares of the weapon's own numbers
+local function flightOf(projectile, stance: string?): { [string]: number }?
+	if not stance or typeof(projectile.stances) ~= "table" then return nil end
+
+	for _, entry in projectile.stances do
+		if entry.status == stance then return entry.flight end
+	end
+
+	return nil
+end
+
+function ProjectileService.NewShot(origin: Vector3, direction: Vector3, projectile, shooter: Model?, tierName: string?, stance: string?)
 	local name = tierName or ProjectileService.TierName(shooter)
 	local tier = tierSettings(projectile, name)
-	local gravity = pick(tier, projectile, "gravity", Config.Defaults.Gravity)
+	local flight = flightOf(projectile, stance)
+	local gravity = pick(tier, projectile, "gravity", Config.Defaults.Gravity) * (flight and flight.gravity or 1)
 
 	return {
 		Origin = origin,
 		Direction = direction.Unit,
-		Speed = pick(tier, projectile, "speed", Config.Defaults.Speed),
+		Speed = pick(tier, projectile, "speed", Config.Defaults.Speed) * (flight and flight.speed or 1),
 		Gravity = Vector3.new(0, -workspace.Gravity * gravity, 0),
 		MaxRange = if typeof(projectile.max_range) == "number" then projectile.max_range else Config.Defaults.Range,
 		Model = projectile.model,
 		Thrown = projectile.thrown,
 		Tier = name,
+		Stance = if flight then stance else nil,
 		Depth = projectile.stick_depth,
 		Radius = if typeof(projectile.hit_radius) == "number" then projectile.hit_radius else Config.Bodies.Radius,
 		Impale = if typeof(projectile.impale) == "table" then projectile.impale.depth else nil,
 		Look = projectile.look or projectile.thrown or projectile.model,
-		Drag = pick(tier, projectile, "drag", Config.Defaults.Drag),
+		Drag = pick(tier, projectile, "drag", Config.Defaults.Drag) * (flight and flight.drag or 1),
 		Flammable = projectile.flammable == true,
 		Rebounds = projectile.rebounds == true,
 		Shooter = shooter,

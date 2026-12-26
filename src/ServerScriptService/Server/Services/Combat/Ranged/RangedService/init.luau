@@ -7,7 +7,7 @@ local GlobalFunctions = Jloader.GlobalFunctions
 local RangedService = Jloader.CreateService({
 	Name = script.Name,
 	Signals = {
-		Remote = { "ReportShot", "ReportProjectileHit", "AimState", "AimPitch", "Shot" },
+		Remote = { "ReportShot", "ReportProjectileHit", "AimState", "AimPitch", "AimLean", "Shot" },
 		Basic = { "Fired" },
 	},
 })
@@ -33,6 +33,7 @@ RangedService.Settings = {
 	ShotGrace = 2,
 	AimStateCooldown = 1 / 20,
 	AimPitchCooldown = 1 / 12,
+	AimLeanCooldown = 1 / 20,
 	LimbTolerance = 3,
 	SeverLift = 20,
 	SeveredGroup = "Default",
@@ -61,6 +62,7 @@ local shots = {}
 local lastShot = {}
 local lastAimState = {}
 local lastAimPitch = {}
+local lastAimLean = {}
 local history = {}
 
 local combatService = nil
@@ -192,7 +194,7 @@ local function prune(player: Player, now: number)
 	end
 end
 
-function RangedService:HandleShot(player: Player, weaponId, origin, direction, clientTime, localId)
+function RangedService:HandleShot(player: Player, weaponId, origin, direction, clientTime, localId, stance)
 	local settings = self.Settings
 	local character = player and player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -222,7 +224,7 @@ function RangedService:HandleShot(player: Player, weaponId, origin, direction, c
 	shots[player] = shots[player] or {}
 	if shots[player][localId] then return end
 
-	local shot = GlobalFunctions.ProjectileService.NewShot(origin, direction, projectile, character)
+	local shot = GlobalFunctions.ProjectileService.NewShot(origin, direction, projectile, character, nil, if typeof(stance) == "string" then stance else nil)
 
 	local spent, drop = Spend.Take(player, character, projectile)
 	if not spent then return end
@@ -236,7 +238,7 @@ function RangedService:HandleShot(player: Player, weaponId, origin, direction, c
 	shots[player][localId] = shot
 	lastShot[player] = now
 
-	self.Shot:FireExcept(player, character, weaponId, origin, shot.Direction, shot.FiredAt, shot.Id, shot.Tier, shot.LitAt)
+	self.Shot:FireExcept(player, character, weaponId, origin, shot.Direction, shot.FiredAt, shot.Id, shot.Tier, shot.LitAt, nil, shot.Stance)
 	self.Fired:Fire(character, origin, shot.Direction)
 	Jloader.GetService("GlassService"):Shot(shot)
 	Jloader.GetService("FireService"):Shot(shot)
@@ -506,6 +508,17 @@ function RangedService:HandleAimPitch(player: Player, pitch)
 	character:SetAttribute("ProjectilePitch", math.clamp(pitch, -limit, limit))
 end
 
+function RangedService:HandleAimLean(player: Player, lean)
+	local character = player and player.Character
+	if not character or typeof(lean) ~= "number" or lean ~= lean then return end
+
+	local now = os.clock()
+	if lastAimLean[player] and now - lastAimLean[player] < self.Settings.AimLeanCooldown and lean ~= 0 then return end
+
+	lastAimLean[player] = now
+	character:SetAttribute("ProjectileLean", if lean == 0 then nil else math.clamp(lean, -1, 1))
+end
+
 function RangedService:HandleAimState(player: Player, phase, nocked)
 	local character = player and player.Character
 	if not character then return end
@@ -544,6 +557,10 @@ function RangedService:Init()
 		self:HandleAimPitch(player, ...)
 	end)
 
+	self.AimLean:Connect(function(player, ...)
+		self:HandleAimLean(player, ...)
+	end)
+
 	RunService.Heartbeat:Connect(record)
 
 	Players.PlayerRemoving:Connect(function(player)
@@ -551,6 +568,7 @@ function RangedService:Init()
 		lastShot[player] = nil
 		lastAimState[player] = nil
 		lastAimPitch[player] = nil
+		lastAimLean[player] = nil
 	end)
 end
 

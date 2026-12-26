@@ -16,18 +16,6 @@ export type Arc = {
 	EdgeSweep: UIGradient,
 }
 
-export type GlyphLook = {
-	Turn: number,
-	Thickness: number,
-	Edge: number,
-	Strokes: { { number } },
-}
-
-export type Glyph = {
-	Look: GlyphLook,
-	Strokes: { Stroke },
-}
-
 export type Picture = {
 	Label: ImageLabel,
 	Sweep: UIGradient,

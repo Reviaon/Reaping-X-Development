@@ -86,6 +86,8 @@ local inputActions = {
 		[Enum.KeyCode.R] = {
 			canHold = false,
 			action = function(controller)
+				if CombatHandler:ReloadRanged(controller) then return end
+
 				CombatHandler:TryHeavyAttack(controller)
 			end,
 		},
@@ -282,6 +284,14 @@ function CombatHandler:ReleaseRanged(controller, button: Enum.UserInputType): bo
 	local component = CombatHandler.components["ProjectileAttackComponent"]
 
 	return component ~= nil and component:Release(controller, button)
+end
+
+function CombatHandler:ReloadRanged(controller): boolean
+	local component = CombatHandler.components["ProjectileAttackComponent"]
+
+	return component ~= nil and component:Reload(controller, function()
+		CombatHandler:TryAttackBranch(controller, "Projectile")
+	end)
 end
 
 function CombatHandler:PollRanged(controller)

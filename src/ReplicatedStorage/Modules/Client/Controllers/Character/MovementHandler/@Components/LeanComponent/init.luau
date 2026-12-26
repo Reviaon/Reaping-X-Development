@@ -2,6 +2,7 @@
 	**LeanComponent**: the body leans into its run, back from a stop and into a turn, and turns to a diagonal
 	- **`Body`** measures how one body really moves and springs its root joint after it, on top of whatever clip plays
 	- **Own body:** upright under `UprightStatuses` and through impulses; the diagonal turn comes from `StrafeComponent`
+	- **`Peek`** adds the lean out to one side while aiming the bow
 	- **`Others`** does the same for players near the camera. The root joint isn't replicated, so before this nobody saw anyone else lean
 ]]
 local Body = require("@self/Body")
@@ -46,7 +47,7 @@ function LeanComponent:Update(controller, dt: number, turn: number)
 	end
 
 	Body.Measure(body, dt, true)
-	Body.Lean(body, dt, heldUpright(controller, body), turn)
+	Body.Lean(body, dt, heldUpright(controller, body), turn, Body.Peeking(body, controller:Scope(Config.Peek.Scope).Share))
 end
 
 function LeanComponent:Init(controller)

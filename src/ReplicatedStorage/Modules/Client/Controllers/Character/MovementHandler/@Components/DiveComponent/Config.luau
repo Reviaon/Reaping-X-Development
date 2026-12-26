@@ -18,6 +18,7 @@ return {
 
 	Binds = { "W", "A", "S", "D", "Q" },
 	BindAliases = { Q = "W" },
+	Peeking = { Scope = "Peek", Binds = { "A", "S", "D" } }, --@ While aiming a weapon that leans (`ProjectileAttackComponent/Aiming/Peek`), Q alone leans instead of rolling forward; these still dodge
 
 	BlockingDirections = { S = true, W = true, A = true, D = true },
 

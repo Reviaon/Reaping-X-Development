@@ -78,6 +78,33 @@ return {
 
 	Drop = { Step = 20 }, --@ Studs between looks along the curve a weapon with `drop_aim` aims down
 
+	Shake = { --@ Arms tiring at full draw (`Shake`), for a weapon with `hold_shake`; angles are degrees at its strongest
+		Rest = 0.8, --@ Seconds of full draw before it starts
+		Builds = 4.5, --@ Seconds it takes to reach its strongest
+		Drift = 1, --@ Slow wandering of the arms
+		Pace = 0.55, --@ How quickly they wander
+		Tremble = 0.5, --@ Fine shaking on top
+		Rates = Vector2.new(7.3, 10.9), --@ Shakes a second, two uneven ones together
+		Swell = 1.3, --@ How quickly the fine shaking comes and goes
+		Across = 0.7, --@ Share of it that goes sideways
+		Follow = 12, --@ How quickly it follows a change of stance, and settles after the shot
+		Still = 0.01,
+		Low = { Attribute = "Sneaking", Share = 0.5 }, --@ Another archer who is crouched, which only the server's word tells
+	},
+
+	Peek = { --@ Leaning out while aiming a weapon with `lean` (`Peek`); how the body looks is `LeanComponent`'s
+		Scope = "Peek",
+		Keys = { Left = Enum.KeyCode.Q, Right = Enum.KeyCode.E },
+		Dodge = { Key = Enum.KeyCode.Q, With = { Enum.KeyCode.A, Enum.KeyCode.S, Enum.KeyCode.D } }, --@ This key with any of these is a dodge, not a lean; the same keys as `DiveComponent/Config.Peeking`
+		Off = { IsSliding = true },
+		Snap = { IsRagdolled = true, InPairScene = true, IsSwimming = true, IsClimbing = true }, --@ Something else has the body: the lean is gone at once
+		Pull = 13, --@ How quickly it leans out and back
+		Still = 0.002,
+		Room = { Height = 1, Radius = 0.8, Reach = 1, Skin = 0.1 }, --@ Looked along beside the archer; `Reach` is how far the shoulders go
+		Camera = { Left = -3.4, Right = 3.2, Radius = 0.4 }, --@ Studs to the side of the archer the camera sits while leaning, past the leaned head; the shift lock's own is 2
+		Send = { Interval = 0.1, Steps = 10 },
+	},
+
 	AimKey = "ProjectileAim", --@ What this component's camera holds are named
 	EquipKey = "ProjectileEquipped", --@ The camera hold kept while a weapon with `equip_lock` is in hand
 

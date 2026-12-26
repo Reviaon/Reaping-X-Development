@@ -204,7 +204,8 @@ function DiveComponent:Activate(controller)
 	local _root = _character:FindFirstChild("HumanoidRootPart")
 	if not _root then return end
 
-	local _heldbind = controller.InputHandler:GetKeysDown(Config.Binds)
+	local _peeking = controller:Scope(Config.Peeking.Scope).Ready == true
+	local _heldbind = controller.InputHandler:GetKeysDown(if _peeking then Config.Peeking.Binds else Config.Binds)
 	if not _heldbind then return end
 
 	local _isSprinting = controller.StatusService:CheckStatuses(_character, { IsSprinting = true })

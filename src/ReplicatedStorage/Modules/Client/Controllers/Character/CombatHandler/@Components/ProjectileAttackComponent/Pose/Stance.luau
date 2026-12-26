@@ -20,6 +20,12 @@ function Stance.Of(controller, projectile): Types.Stance?
 	return nil
 end
 
+function Stance.Name(controller, projectile): string?
+	local stance = Stance.Of(controller, projectile)
+
+	return if stance then stance.status else nil
+end
+
 function Stance.Direction(controller): Types.Direction?
 	local Humanoid = controller.Humanoid
 	local Root = controller.HumanoidRootPart

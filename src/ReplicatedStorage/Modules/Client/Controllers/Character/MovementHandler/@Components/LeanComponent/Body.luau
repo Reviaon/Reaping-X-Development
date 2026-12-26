@@ -1,4 +1,5 @@
 local Config = require("./Config")
+local Peek = require("./Peek")
 local Types = require("./Types")
 
 type Body = Types.Body
@@ -42,6 +43,8 @@ function Body.Of(character: Model): Body?
 		SideSpeed = 0,
 		Turn = 0,
 		Rested = true,
+		Peek = 0,
+		Hips = Peek.Hips(character:FindFirstChild("Torso")),
 		Direction = nil,
 	}
 end
@@ -57,6 +60,7 @@ function Body.Clear(body: Body)
 	body.Pitch, body.PitchSpeed = 0, 0
 	body.Side, body.SideSpeed = 0, 0
 	body.Turn = 0
+	Peek.Clear(body)
 
 	if not body.Rested then
 		body.Rested = true
@@ -97,7 +101,18 @@ local function targets(body: Body): (number, number)
 	return math.clamp(pitch, -limit.Forward, limit.Back), math.clamp(side, -limit.Side, limit.Side)
 end
 
-function Body.Lean(body: Body, dt: number, upright: boolean, turn: number)
+--@ How far this body leans out, or none while something else has it
+function Body.Peeking(body: Body, share: unknown): number
+	if typeof(share) ~= "number" then return 0 end
+
+	for _, status in Config.Peek.Snap do
+		if body.Character:GetAttribute(status) == true then return 0 end
+	end
+
+	return share
+end
+
+function Body.Lean(body: Body, dt: number, upright: boolean, turn: number, peek: number)
 	local pitch, side = 0, 0
 
 	if upright then
@@ -111,7 +126,7 @@ function Body.Lean(body: Body, dt: number, upright: boolean, turn: number)
 	body.Turn += (turn - body.Turn) * follow(Config.TurnRate, dt)
 
 	local epsilon = Config.RestEpsilon
-	local settled = pitch == 0 and side == 0 and turn == 0
+	local settled = pitch == 0 and side == 0 and turn == 0 and peek == 0
 		and math.abs(body.Pitch) < epsilon
 		and math.abs(body.Side) < epsilon
 		and math.abs(body.Turn) < epsilon
@@ -121,6 +136,7 @@ function Body.Lean(body: Body, dt: number, upright: boolean, turn: number)
 		if not body.Rested then
 			body.Rested = true
 			body.Pitch, body.PitchSpeed, body.Side, body.SideSpeed, body.Turn = 0, 0, 0, 0, 0
+			Peek.Clear(body)
 			body.Joint.C0 = body.Rest
 		end
 
@@ -128,7 +144,7 @@ function Body.Lean(body: Body, dt: number, upright: boolean, turn: number)
 	end
 
 	body.Rested = false
-	body.Joint.C0 = CFrame.Angles(body.Pitch, 0, body.Side) * CFrame.Angles(0, body.Turn, 0) * body.Rest
+	body.Joint.C0 = Peek.Pose(body, CFrame.Angles(body.Pitch, 0, body.Side) * CFrame.Angles(0, body.Turn, 0) * body.Rest, peek)
 end
 
 return Body

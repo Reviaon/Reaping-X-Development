@@ -1,6 +1,6 @@
 --[[@
 	**Ink**: the few plain marks the game's drawn interface is made of
-	- **Marks:** `Dot`, `Stroke` (square ended), `Arc` (a whole ring at 360 degrees), `Glyph` (a tiny picture made of strokes), `Text`, and `Picture` for the rare worn or scuffed shape that strokes can't make (a white image, tinted; with its size in pixels given, a round one stretches into a pill with round ends); each is made once, then drawn every frame with `Set<Mark>`; `Load` waits for pictures and says whether they all came
+	- **Marks:** `Dot`, `Stroke` (square ended), `Arc` (a whole ring at 360 degrees), `Text`, and `Picture` for the rare worn or scuffed shape that strokes can't make (a white image, tinted; with its size in pixels given, a round one stretches into a pill with round ends); each is made once, then drawn every frame with `Set<Mark>`; `Load` waits for pictures and says whether they all came
 	- **One look:** two colours and one typeface (`Config`), so everything drawn with it belongs together
 	- **Crisp:** straight marks are whole, even pixels (or a single one, for a hairline), so nothing blurs or sits off its middle; angles are degrees clockwise from the right
 ]]
@@ -207,38 +207,6 @@ function Ink.SetPicture(picture: Types.Picture, width: number, height: number, c
 	end
 
 	aim(picture.Sweep, from or 0, shown)
-end
-
-function Ink.Glyph(parent: Instance, name: string, look: Types.GlyphLook): Types.Glyph
-	local strokes = {}
-
-	for index in look.Strokes do
-		strokes[index] = Ink.Stroke(parent, `{name}{index}`)
-	end
-
-	return { Look = look, Strokes = strokes }
-end
-
-function Ink.SetGlyph(glyph: Types.Glyph, x: number, y: number, unit: number, color: Color3, alpha: number)
-	local look = glyph.Look
-	local facing = math.rad(look.Turn)
-	local cos, sin = math.cos(facing) * unit, math.sin(facing) * unit
-
-	for index, stroke in glyph.Strokes do
-		local along, across, length, turn = table.unpack(look.Strokes[index])
-
-		Ink.SetStroke(
-			stroke,
-			math.round(x + cos * along - sin * across),
-			math.round(y + sin * along + cos * across),
-			length * unit,
-			look.Thickness * unit,
-			color,
-			alpha,
-			look.Turn + turn,
-			look.Edge * unit
-		)
-	end
 end
 
 function Ink.Text(parent: Instance, name: string, text: string, look: Types.TextLook, unit: number): Types.Text

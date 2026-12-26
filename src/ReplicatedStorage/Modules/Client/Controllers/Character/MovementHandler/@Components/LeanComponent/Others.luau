@@ -90,7 +90,14 @@ function Others.Step(dt: number)
 		Body.Measure(body, dt)
 
 		local straight = upright(body)
-		Body.Lean(body, dt, straight, if straight then 0 else turnOf(body))
+		local goal = Body.Peeking(body, character:GetAttribute(Config.Peek.Attribute))
+		local peek = body.Peek + (goal - body.Peek) * (1 - math.exp(-Config.Peek.Rate * dt))
+
+		if goal == 0 and math.abs(peek) < Config.Peek.Still then
+			peek = 0
+		end
+
+		Body.Lean(body, dt, straight, if straight then 0 else turnOf(body), peek)
 	end
 end
 

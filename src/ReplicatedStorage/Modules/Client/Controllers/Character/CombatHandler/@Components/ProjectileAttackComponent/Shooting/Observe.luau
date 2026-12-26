@@ -1,6 +1,7 @@
 local Config = require("../Config")
 local Weapon = require("../Weapon")
 local Aim = require("../Aiming/Aim")
+local Shake = require("../Aiming/Shake")
 local Ember = require("../Arrow/Ember")
 local Nock = require("../Arrow/Nock")
 local Quiver = require("../Arrow/Quiver")
@@ -63,7 +64,7 @@ function Observe.Step(controller, dt: number)
 				Ember.Drop(view)
 			end
 
-			if view and view.armSettings and (view.armPitch or 0) ~= 0 then
+			if view and view.armSettings and Aim.ArmsMoved(view) then
 				Aim.PitchArms(character, view, view.armSettings, 0, dt)
 			end
 
@@ -76,9 +77,16 @@ function Observe.Step(controller, dt: number)
 		end
 
 		local pitch = character:GetAttribute("ProjectilePitch")
-		Aim.PitchArms(character, view, projectile.arm_pitch, if typeof(pitch) == "number" then math.rad(pitch) else 0, dt)
-
 		local at = character:GetAttribute("ProjectileStateAt") or 0
+
+		Aim.PitchArms(
+			character,
+			view,
+			projectile.arm_pitch,
+			if typeof(pitch) == "number" then math.rad(pitch) else 0,
+			dt,
+			Shake.Seen(character, projectile, phase, workspace:GetServerTimeNow() - at)
+		)
 
 		if view.at ~= at or view.phase ~= phase then
 			if phase == "Idle" and cutShort(view) then

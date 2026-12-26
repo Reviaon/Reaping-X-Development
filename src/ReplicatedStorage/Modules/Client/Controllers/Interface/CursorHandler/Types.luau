@@ -118,7 +118,9 @@ export type DrawLook = {
 
 export type CountLook = {
 	Look: Ink.TextLook,
-	Icon: Ink.GlyphLook,
+	Image: string,
+	Size: number,
+	Least: number,
 	X: number,
 	Y: number,
 	Gap: number,

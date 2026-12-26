@@ -62,6 +62,8 @@ Schema.Projectile = {
 	unblockable = "boolean",
 	arm_pitch = "table",
 	aim_line = "string",
+	hold_shake = "number",
+	lean = "boolean",
 	stick_depth = "number",
 	hit_radius = "number",
 	impale = "table",
@@ -110,6 +112,14 @@ Schema.ProjectileStance = {
 	under = "table",
 	speeds = "table",
 	aim_line = "string",
+	hold_shake = "number",
+	flight = "table",
+}
+
+Schema.ProjectileFlight = {
+	speed = "number",
+	gravity = "number",
+	drag = "number",
 }
 
 Schema.ProjectileMoving = {
@@ -305,6 +315,10 @@ local function validateStance(weapon: string, label: string, stance)
 
 	if typeof(stance.speeds) == "table" then
 		validateShape(weapon, `{label}speeds.`, stance.speeds, Schema.ProjectileStarts)
+	end
+
+	if typeof(stance.flight) == "table" then
+		validateShape(weapon, `{label}flight.`, stance.flight, Schema.ProjectileFlight)
 	end
 
 	if typeof(stance.moving) == "table" then

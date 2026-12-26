@@ -3,6 +3,7 @@
 	- **Left click** held draws, then holds the aim; letting go looses the arrow, and one let go mid-draw looses as the draw ends
 	- **Right click** cancels
 	- After a shot, keeping left click held loads another arrow and draws again
+	- **R** loads an arrow without drawing it (`Reload`); pressed as an arrow is loosed, it loads the next one right after
 ]]
 local UserInputService = game:GetService("UserInputService")
 
@@ -17,13 +18,14 @@ local TRIGGER = Enum.UserInputType.MouseButton1
 local CANCEL = Enum.UserInputType.MouseButton2
 
 function Draw.Ready(controller, state): boolean
-	if state.blocked then return false end
+	if state.blocked and not state.reload then return false end
 
 	return state.nocked or AmmoService.CanDraw(controller.Character)
 end
 
 function Draw.Start(state): string
-	state.held = true
+	state.held = not state.reload
+	state.reload = false
 
 	return if state.nocked then "Drawing" else "Reloading"
 end
@@ -64,6 +66,16 @@ function Draw.Release(controller, state, button: Types.Button): boolean
 	return false
 end
 
+function Draw.Reload(_controller, state, begin: Types.Begin)
+	if state.phase == "Firing" then
+		state.reload = true
+	elseif state.phase == "Idle" and not state.nocked then
+		state.reload = true
+		begin()
+		state.reload = false
+	end
+end
+
 function Draw.Step(controller, state)
 	if state.held and not UserInputService:IsMouseButtonPressed(TRIGGER) then
 		Draw.Release(controller, state, TRIGGER)
@@ -80,10 +92,15 @@ function Draw.Next(controller, state): string?
 		return if state.held then "Drawing" else nil
 	end
 
-	return if state.held and AmmoService.CanDraw(controller.Character) then "Reloading" else nil
+	local wanted = state.held or state.reload
+	state.reload = false
+
+	return if wanted and AmmoService.CanDraw(controller.Character) then "Reloading" else nil
 end
 
 function Draw.Stopped(state)
+	state.reload = false
+
 	if state.phase == "Firing" and not state.released then
 		state.nocked = true
 	elseif state.phase == "Reloading" then

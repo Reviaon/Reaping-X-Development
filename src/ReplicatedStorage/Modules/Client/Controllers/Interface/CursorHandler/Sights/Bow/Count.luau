@@ -1,5 +1,5 @@
 --[[@
-	**Count**: an arrow and how many are left, beside the bow's sight
+	**Count**: a worn arrow of the same metal as the mouse and how many are left, beside the bow's sight
 	- **Shown** for a moment when the count changes, and for as long as few are left; red at none
 ]]
 local Ink = require("@game/ReplicatedStorage/JLoader/Shared/GlobalFunctions/Interface/Ink")
@@ -10,7 +10,9 @@ local Count = {}
 Count.__index = Count
 
 function Count.new(parent: Instance, look: Types.CountLook): any
-	return setmetatable({ Look = look, Parent = parent, Icon = Ink.Glyph(parent, "Arrow", look.Icon), Age = 0, Unit = 0 }, Count)
+	task.spawn(Ink.Load, { look.Image })
+
+	return setmetatable({ Look = look, Parent = parent, Icon = Ink.Picture(parent, "Arrow", look.Image), Age = 0, Unit = 0 }, Count)
 end
 
 local function textFor(self: any, unit: number)
@@ -35,9 +37,9 @@ function Count.Step(self: any, frame: Types.SightFrame)
 	if count ~= self.Count then
 		self.Count = count
 		self.Age = 0
-		self.Color = if count == 0 then Ink.Palette.Blood else look.Look.Color
+		self.Tint = if count == 0 then Ink.Palette.Blood else Ink.Palette.White
 		self.Text.Label.Text = if count then tostring(count) else ""
-		self.Text.Label.TextColor3 = self.Color
+		self.Text.Label.TextColor3 = if count == 0 then Ink.Palette.Blood else look.Look.Color
 	end
 
 	self.Age += frame.Delta
@@ -45,10 +47,12 @@ function Count.Step(self: any, frame: Types.SightFrame)
 	local staying = count ~= nil and count <= look.Low
 	local alpha = if staying then 1 else 1 - math.clamp((self.Age - look.Hold) / look.Fade, 0, 1)
 	local shown = if count then alpha * frame.Shown else 0
-	local y = math.round(look.Y * unit)
+	local scale = math.max(unit, look.Least)
+	local x, y = math.round(look.X * scale), math.round(look.Y * scale)
 
-	Ink.SetGlyph(self.Icon, math.round(look.X * unit), y, unit, self.Color or look.Look.Color, shown)
-	Ink.SetText(self.Text, math.round((look.X + look.Gap) * unit), UDim.new(0, y), shown)
+	self.Icon.Label.Position = UDim2.fromOffset(x, y)
+	Ink.SetPicture(self.Icon, look.Size * scale, look.Size * scale, self.Tint or Ink.Palette.White, shown)
+	Ink.SetText(self.Text, x + math.round(look.Gap * scale), UDim.new(0, y), shown)
 end
 
 return Count

@@ -100,23 +100,12 @@ local Bow: Types.BowLook = { --@ Every `In` is the share of the string's pull a 
 	},
 	Count = { --@ Arrows left, beside the sight
 		Look = { Weight = Enum.FontWeight.Medium, Size = 15, Color = Palette.Bone },
-		Icon = { --@ An arrow, pointing up to the right
-			Turn = -45,
-			Thickness = 1,
-			Edge = 0.5,
-			Strokes = { --@ Along and across the arrow from its middle, length, and turn from its line
-				{ 0, 0, 14, 0 }, --@ Shaft
-				{ 5, -2, 5, 45 }, --@ Head
-				{ 5, 2, 5, -45 },
-				{ -7, -1.5, 4, 45 }, --@ Feathers
-				{ -7, 1.5, 4, -45 },
-				{ -4, -1.5, 4, 45 },
-				{ -4, 1.5, 4, -45 },
-			},
-		},
-		X = 28, --@ Middle of the arrow
+		Image = "rbxassetid://131306345081790", --@ A worn arrow, pointing up to the right
+		Size = 22, --@ The whole image, shadow and all
+		Least = 1, --@ As the mouse: never under real size, where its shaft fades into the ground
+		X = 30, --@ Middle of the arrow
 		Y = 14,
-		Gap = 11, --@ From there to the number
+		Gap = 13, --@ From there to the number
 		Low = 2, --@ At this many or fewer it stays up
 		Hold = 1.4, --@ Otherwise it shows this long after the count changes
 		Fade = 0.35,

@@ -772,6 +772,26 @@ Notes that are not obvious:
 - **Why the crouch broke before:** the standing bow clips leave the legs unkeyed but key the `Torso` upright, so a crouched archer's torso popped up over crouched legs.
 - **Timing:** `speeds.draw = 7 / 18` stretches the 0.58 s crouched draw to the standing draw's 1.5 s, so the charge sound and other players' nock timing stay in step. The crouched fire runs 0.75 s against the standing 0.67 s.
 
+### Bow handling
+
+What the archer can do while aiming, all in `ProjectileAttackComponent`.
+
+- **Crouched shots fly flatter.** A stance's `flight` holds shares of the weapon's own `speed`, `gravity` and `drag` (`ProjectileService.NewShot`).
+  - The bow's `IsCrouching` stance is `speed 1.2, gravity 0.4`: the arrow falls about a quarter as far as a standing shot.
+  - The shot carries its stance name, so the server and every other client fly the same arrow.
+- **Tired arms** (`Aiming/Shake`): at full draw the arms, bow and arrow start to tremble after 0.8 s, and are at their worst 4.5 s later.
+  - **Only to look at** (Jae, 2026-12-25). `Aim.Steady` takes the tremble back out before the aim line, its dot and the shot are worked out.
+  - `hold_shake` is the weapon's share of it; a stance's own replaces it (crouched 0.5). Other players see it too, and nothing is sent for it.
+- **Leaning** (`Aiming/Peek`): hold Q or E while aiming a weapon with `lean = true`.
+  - **Only the upper body tilts** (24° at the waist). `LeanComponent/Peek` undoes the tilt in the hips, so the legs stay as their clip has them.
+  - **The camera** goes past the leaned head to that side (`Config.Peek.Camera`). A wall stops both it and the lean short.
+  - **Q alone no longer rolls forward** while aiming. Q with A, S or D still dodges (`DiveComponent/Config.Peeking`).
+  - **Item prompts are off** while aiming, since E leans.
+  - Others get the lean from the server as the attribute `ProjectileLean`.
+- **R loads an arrow** without drawing it (`Styles/Draw.Reload`). Pressed as an arrow is loosed, it loads the next one right after.
+  - Clicking with no arrow on the string still loads and draws.
+  - A style without `Reload` (throws) leaves the key to the heavy attack.
+
 ### Arrows and quivers
 
 - **The arrow** is one mesh in three kinds of place: `Storage.Models.Projectiles.Arrow` (in flight and on the ground), under the rig's `Bow`, and under each bow tier. It runs along its Y axis with the head at -Y, so two attachments describe it and no code assumes its shape:
@@ -873,11 +893,15 @@ The Spear, Trident, Dagger and Rock can be thrown. A thrown weapon leaves its ow
 - **Shift lock** (`Scope`, `Sights/Lock`): one thin ring, solid at the bottom and worn away at the top, "almost like a half scope" (Jae).
   - It is drawn live, not an image. `Open` is how much of the top is gone, and `Config.Scope.Wear` dims it unevenly.
   - It closes a little over an item in reach. `CursorHandler:Over(true)` hides it, so it never covers a prompt's letter.
-- **Aim** (`Sights/Bow`, `Sights/Throw`, both through `Draw`): the shift lock's own ring. It opens as a draw starts, closes with the draw, and is whole at full draw. **A whole ring means shoot.**
+- **Bow** (`Sights/Bow`, 2026-12-25, after The Last of Us Part I): a dot in a small cup, with a line to each side.
+  - **Built by the pull:** the shift lock's ring shrinks to the cup, the dot comes in, and the side lines (`Rail`) grow for as long as the string is pulled. The cup's gap closes at full draw: that means shoot.
+  - **Let go** and it flies apart; cancel, and it runs back. Every part's share of the pull is in `Config.Sights.Bow`.
+  - **Distance marks** under the dot were tried and taken out (Jae). A weapon with `drop_marks = { 50, 100, 150 }` still gets them.
+- **Throwables** (`Sights/Throw`, through `Draw`): the shift lock's own ring. It opens as a draw starts, closes with the draw, and is whole at full draw. **A whole ring means shoot.**
   - It is thrown open for a moment as the shot goes, and is dim with nothing to shoot.
   - Crouching makes it smaller.
   - It also shows with the camera free, but only while drawing (`Config.Aiming`); the mouse returns after.
-  - **Arrows left** (`Bow/Count`): a tiny arrow and a number beside it. It shows for a moment when the count changes, stays up at 2 or fewer, and is red at 0.
+  - **Arrows left** (`Bow/Count`): a small worn arrow, of the same metal as the mouse (`Cursor_Arrow`), and a number beside it. Like the mouse, it never draws under its real size. It shows for a moment when the count changes, stays up at 2 or fewer, and is red at 0.
 - **Every part must tell the player something** (Jae), and a first-time player should get it unaided. Show a state by moving what is already there.
 - **Hit marks** (`Marks`): four worn slivers of the mouse's metal on the diagonals, points inward, on any hit the local player lands (`Effects/Combat/Hit.Dealt`). Melee marks at once; projectiles only when the server lands the hit.
   - **Hit** is white and brief. **Head shot** is red and held. **Kill** is red, longer, and held longest. A lesser mark never cuts off a greater one.
@@ -930,11 +954,14 @@ Everything a player can use in the world looks the same: pickups, doors, fires, 
 - **Progress** follows the phase's own `phaseStart` / `phaseLength`, so tiers' draw speeds carry over.
 - **Release:** `CursorHandler:Kick(sight)` plays it once per shot. After a throw the mouse or the plain shift lock returns, since the weapon is gone.
 - **Aiming:** the sight follows the cursor; no weapon forces ShiftLock. Both locks remain opt-in per weapon: `aim_lock` aims from the middle of the screen with ShiftLock's view once a draw or windup starts, and `equip_lock` keeps that view the whole time the weapon is in hand (camera hold `Config.EquipKey`).
+- **Drop** (`Aiming/Drop`, weapons with `drop_aim`; the bow): an arrow comes down straight under the dot.
+  - **Why:** the camera sits 2 studs beside the archer. Aimed over a target at a far wall, an arrow used to pass it 1 to 2 studs to the side.
+  - **How:** it looks along the arrow's fall under the dot, and sends the arrow to line up at the first thing there.
 - **Facing:** while aiming, the held arrow is pointed straight down the aim line by its own `Tip` frame (position plus X axis, `Shot.Muzzle`), whatever angle the bow clips hold it at.
   - **Turn:** `Aim.Face` turns the archer by the angle that puts the aim point on the line along the arrow's axis.
   - **Pitch:** the arms (`Aim.ArrowPitch`) add the difference between the line's pitch to the aim point and the arrow's own pitch.
   - A throw has no held arrow, so it lines up its `from` point instead. Mid-reload (no arrow on the string) it falls back to the shoulder.
-- **Crouched sight** (Jae, 2026-12-20): a stance's `aim_line` replaces the weapon's while that stance holds. The bow's `IsCrouching` stance uses `Sight` (`AimLineService/Styles/Sight`): a straight line along the shot that fades out over `Length` 90 studs, with no landing marker. It shows exactly where the shot points but not how far it drops, so range is the archer's call; the arrow still flies its arc.
+- **Crouched sight** (Jae, 2026-12-25): the same aim line as standing, with its landing dot. It replaced the straight `Sight` line, which had no dot. `Sight` is still in `AimLineService/Styles`, and any stance can ask for it with `aim_line`.
   - **Straight styles** (`Straight = true`) draw without gravity and trace a straight ray, ending early where it meets a surface. `Length` caps them in studs.
   - Measured while holding a draw: standing, the arc with its marker; pressing C, the straight line (start direction equal to the line's own, end fully faded) with no marker; letting go of C, the arc and marker again.
 

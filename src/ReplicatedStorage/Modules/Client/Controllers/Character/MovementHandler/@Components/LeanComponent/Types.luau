@@ -16,8 +16,21 @@ export type Config = {
 	UprightStatuses: { string },
 	OwnerAttribute: string,
 	UprightDuringImpulse: boolean,
+	Peek: {
+		Scope: string,
+		Attribute: string,
+		Hips: { string },
+		Pivot: Vector3,
+		Tilt: number,
+		Sink: number,
+		Rate: number,
+		Still: number,
+		Snap: { string },
+	},
 	Others: { Range: number, LeastRange: number, Rescan: number, Least: number, Most: number, TurnUnder: number, Upright: { string } },
 }
+
+export type Hip = { Joint: Motor6D, Rest: CFrame }
 
 export type Body = {
 	Character: Model,
@@ -34,6 +47,8 @@ export type Body = {
 	SideSpeed: number,
 	Turn: number,
 	Rested: boolean,
+	Peek: number,
+	Hips: { Hip },
 	Direction: any,
 }
 
